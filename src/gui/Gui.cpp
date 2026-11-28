@@ -1,5 +1,6 @@
 #include "viewer/gui/Gui.hpp"
 
+#include "FontEngineInterfaceHarfBuzz.h"
 #include "GuiRenderer.hpp"
 
 #include "viewer/core/Log.hpp"
@@ -206,6 +207,11 @@ std::unique_ptr<Gui> Gui::create(SDL_GPUDevice* device, const Options& options)
         return nullptr;
     }
     Rml::SetSystemInterface(gui->system_.get());
+    // HarfBuzz shaping (ligatures, emoji sequences, scripts that join), in
+    // fallback fonts too.
+    auto* fontEngine = new FontEngineInterfaceHarfBuzz();
+    gui->fontEngine_.reset(fontEngine);
+    Rml::SetFontEngineInterface(fontEngine);
     Rml::SetRenderInterface(gui->renderer_.get());
     if(!Rml::Initialise())
     {
@@ -214,30 +220,27 @@ std::unique_ptr<Gui> Gui::create(SDL_GPUDevice* device, const Options& options)
     }
     gui->initialised_ = true;
     // The built-in fonts (kept by the text module for as long as the
-    // program runs, as RmlUi needs), all fallback faces: RmlUi tries them
-    // in this order for characters a document's own font lacks, so Inter
-    // first, then Twemoji in color for U+1F000 to U+1FFFF only (as the
-    // official viewer has its emoji font draw only those: symbols such as
-    // U+263A stay DejaVu's), then DejaVu Sans for what Inter has no glyph
-    // for.
-    const std::span<const uint8_t> inter = text::Font::builtinData();
-    if(!Rml::LoadFontFace(Rml::Span<const Rml::byte>(inter.data(), inter.size()), "Inter",
-                          Rml::Style::FontStyle::Normal, Rml::Style::FontWeight::Auto, true))
+    // program runs, as RmlUi needs), all fallback faces: the font engine
+    // tries them in this order for characters a document's own font lacks
+    // (Inter, then DejaVu Sans, then the system's as they're found), but
+    // Twemoji, the emoji face, first for emoji (U+1F000 to U+1FFFF, or
+    // asked for with U+FE0F: as world text does) and last for the rest.
+    fontEngine->SetEmojiFamily("Twemoji");
+    struct Face
     {
-        log::error("the interface's font didn't load");
-    }
-    const std::span<const uint8_t> emoji = text::Font::builtinEmojiRangeData();
-    if(emoji.empty() ||
-       !Rml::LoadFontFace(Rml::Span<const Rml::byte>(emoji.data(), emoji.size()), "Twemoji",
-                          Rml::Style::FontStyle::Normal, Rml::Style::FontWeight::Auto, true))
+        std::span<const uint8_t> data;
+        const char* family;
+    };
+    for(const Face& face : {Face{text::Font::builtinData(), "Inter"},
+                            Face{text::Font::builtinFallbackData(), "DejaVu Sans"},
+                            Face{text::Font::builtinEmojiData(), "Twemoji"}})
     {
-        log::error("the interface's emoji font didn't load");
-    }
-    const std::span<const uint8_t> dejavu = text::Font::builtinFallbackData();
-    if(!Rml::LoadFontFace(Rml::Span<const Rml::byte>(dejavu.data(), dejavu.size()), "DejaVu Sans",
-                          Rml::Style::FontStyle::Normal, Rml::Style::FontWeight::Auto, true))
-    {
-        log::error("the interface's fallback font didn't load");
+        if(!Rml::LoadFontFace(Rml::Span<const Rml::byte>(face.data.data(), face.data.size()),
+                              face.family, Rml::Style::FontStyle::Normal,
+                              Rml::Style::FontWeight::Auto, true))
+        {
+            log::error("the interface's font {} didn't load", face.family);
+        }
     }
     // RmlUi can't ask for a font when it misses a character, so the
     // system's fonts for a character or two of each script the built-in

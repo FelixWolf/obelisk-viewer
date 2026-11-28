@@ -36,6 +36,7 @@ namespace Rml
 {
 class Context;
 class ElementDocument;
+class FontEngineInterface;
 } // namespace Rml
 
 namespace viewer::gui
@@ -132,6 +133,8 @@ private:
     std::jthread fontFinder_; // finding them for the scripts (create)
     std::unique_ptr<System> system_;
     std::unique_ptr<Renderer> renderer_;
+    // Shapes text (HarfBuzz), fallback fonts and emoji sequences too.
+    std::unique_ptr<Rml::FontEngineInterface> fontEngine_;
     bool initialised_ = false;
 };
 

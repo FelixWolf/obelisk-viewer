@@ -1,12 +1,13 @@
 #pragma once
 
-// A TrueType font (stb_truetype): metrics, glyph lookup, kerning, and glyph
+// A TrueType font (stb_truetype, shaped with HarfBuzz): metrics, glyph lookup,
 // bitmaps. Sizes are in pixels per em, as point sizes are (10 points at 96
 // dpi: 13.33 pixels), not the height of a line.
 
 #include <cstdint>
 #include <memory>
 #include <span>
+#include <string_view>
 #include <vector>
 
 namespace viewer::text
@@ -31,11 +32,6 @@ public:
     // Second Life viewer's TwemojiSVG, and its file.
     static std::shared_ptr<const Font> builtinEmoji();
     static std::span<const uint8_t> builtinEmojiData();
-    // Its file with only U+1F000 to U+1FFFF in its character map, those the
-    // official viewer draws with its emoji font (LLStringOps::isEmoji), for
-    // an engine that can only try fonts in order (RmlUi). Built once, there
-    // for as long as the program runs.
-    static std::span<const uint8_t> builtinEmojiRangeData();
     ~Font();
 
     Font(const Font&) = delete;
@@ -60,7 +56,24 @@ public:
     std::span<const uint8_t> data() const;
     int faceIndex() const;
     float advance(int glyph, float pixelSize) const;
-    float kerning(int left, int right, float pixelSize) const;
+
+    // `text[start, start + length)` shaped at `pixelSize` (HarfBuzz:
+    // ligatures, emoji sequences, joining scripts, marks, kerning), the rest
+    // of `text` its context; its script and direction guessed from it.
+    // Glyphs in drawing order (left to right, so a right-to-left run's
+    // last character first), each with the index in `text` of the
+    // character it's drawn for (its cluster's first) and where it goes from
+    // the pen (pixels, y down).
+    struct Shaped
+    {
+        int glyph = 0;
+        size_t cluster = 0;
+        float advance = 0.0f;
+        float dx = 0.0f;
+        float dy = 0.0f;
+    };
+    std::vector<Shaped> shape(std::u32string_view text, size_t start, size_t length,
+                              float pixelSize) const;
 
     // A glyph's coverage, one byte a pixel, or for a color glyph its
     // colors (RGBA, premultiplied, sRGB-encoded), with where its top left

@@ -416,6 +416,24 @@ CPMAddPackage(
     "SKIP_INSTALL_ALL ON"
 )
 
+# --- HarfBuzz: text shaping (emoji sequences, ligatures, scripts that join) --
+# Built from its single-file amalgamation, with FreeType (the interface's
+# font engine shapes FreeType faces; world text shapes from font data).
+CPMAddPackage(
+  NAME harfbuzz
+  GITHUB_REPOSITORY harfbuzz/harfbuzz
+  GIT_TAG 15.1.0
+  DOWNLOAD_ONLY YES
+)
+if(harfbuzz_ADDED)
+  add_library(viewer_harfbuzz STATIC ${harfbuzz_SOURCE_DIR}/src/harfbuzz.cc)
+  target_include_directories(viewer_harfbuzz SYSTEM PUBLIC ${harfbuzz_SOURCE_DIR}/src)
+  target_compile_definitions(viewer_harfbuzz PRIVATE HAVE_FREETYPE=1)
+  target_link_libraries(viewer_harfbuzz PUBLIC freetype)
+  set_target_properties(viewer_harfbuzz PROPERTIES POSITION_INDEPENDENT_CODE ON)
+  add_library(viewer::harfbuzz ALIAS viewer_harfbuzz)
+endif()
+
 # --- LunaSVG: RmlUi's SVG plugin draws <svg> images with it (icons) ---------
 # 2.x: its rasterizer (plutovg) is bundled; RmlUi 6.1 uses its 2.x API.
 CPMAddPackage(
@@ -590,6 +608,7 @@ endif()
 viewer_license("SDL" "${SDL3_SOURCE_DIR}/LICENSE.txt")
 viewer_license("Dear ImGui" "${imgui_SOURCE_DIR}/LICENSE.txt")
 viewer_license("RmlUi" "${RmlUi_SOURCE_DIR}/LICENSE.txt")
+viewer_license("HarfBuzz" "${harfbuzz_SOURCE_DIR}/COPYING")
 viewer_license("LunaSVG" "${lunasvg_SOURCE_DIR}/LICENSE")
 # Dual-licensed: we take the FreeType License.
 viewer_license("FreeType" "${freetype_SOURCE_DIR}/docs/FTL.TXT")
