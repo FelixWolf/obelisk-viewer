@@ -57,10 +57,14 @@ struct LabelVertex
 {
     glm::vec4 position; // clip space
     glm::vec2 uv;
-    uint32_t color; // RGBA8
-    uint32_t padding = 0;
+    uint32_t color;     // RGBA8
+    uint32_t flags = 0; // kColorGlyph: the atlas's colors, not `color`'s
 };
 static_assert(sizeof(LabelVertex) == 32);
+
+// A glyph drawn in its own colors (an emoji's), only faded by its vertex
+// color's alpha.
+constexpr uint32_t kColorGlyph = 1;
 
 uint32_t packColor(const glm::vec4& c)
 {
@@ -116,7 +120,7 @@ void Renderer::uploadLabels(SDL_GPUCommandBuffer* commands, const Scene& scene,
     {
         SDL_GPUTextureCreateInfo info = {};
         info.type = SDL_GPU_TEXTURETYPE_2D;
-        info.format = SDL_GPU_TEXTUREFORMAT_R8_UNORM;
+        info.format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
         info.usage = SDL_GPU_TEXTUREUSAGE_SAMPLER;
         info.width = kAtlasSize;
         info.height = kAtlasSize;
@@ -125,7 +129,7 @@ void Renderer::uploadLabels(SDL_GPUCommandBuffer* commands, const Scene& scene,
         glyphTexture_ = SDL_CreateGPUTexture(device_, &info);
         SDL_GPUTransferBufferCreateInfo transfer = {};
         transfer.usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD;
-        transfer.size = kAtlasSize * kAtlasSize;
+        transfer.size = kAtlasSize * kAtlasSize * 4;
         glyphTransfer_ = SDL_CreateGPUTransferBuffer(device_, &transfer);
         if(!glyphTexture_ || !glyphTransfer_)
         {
@@ -192,14 +196,14 @@ void Renderer::uploadLabels(SDL_GPUCommandBuffer* commands, const Scene& scene,
         return clip;
     };
     auto quad = [&](glm::vec2 topLeft, glm::vec2 extent, glm::vec2 uv0, glm::vec2 uv1,
-                    uint32_t color, float depth)
+                    uint32_t color, float depth, uint32_t flags = 0)
     {
-        const LabelVertex v00{toClip(topLeft, depth), uv0, color};
+        const LabelVertex v00{toClip(topLeft, depth), uv0, color, flags};
         const LabelVertex v10{
-            toClip({topLeft.x + extent.x, topLeft.y}, depth), {uv1.x, uv0.y}, color};
+            toClip({topLeft.x + extent.x, topLeft.y}, depth), {uv1.x, uv0.y}, color, flags};
         const LabelVertex v01{
-            toClip({topLeft.x, topLeft.y + extent.y}, depth), {uv0.x, uv1.y}, color};
-        const LabelVertex v11{toClip(topLeft + extent, depth), uv1, color};
+            toClip({topLeft.x, topLeft.y + extent.y}, depth), {uv0.x, uv1.y}, color, flags};
+        const LabelVertex v11{toClip(topLeft + extent, depth), uv1, color, flags};
         vertices.insert(vertices.end(), {v00, v10, v11, v00, v11, v01});
     };
     // A rounded box: the disc's quarters at the corners (the bottom ones
@@ -293,10 +297,12 @@ void Renderer::uploadLabels(SDL_GPUCommandBuffer* commands, const Scene& scene,
                 const text::TextLayout layout = text::layoutText(*glyphs_, fonts_, t.text, options);
                 done = done && layout.complete;
                 const uint32_t color = packColor(t.color);
+                const uint32_t white = packColor(glm::vec4(1.0f, 1.0f, 1.0f, t.color.a));
                 const glm::vec2 origin = t.center - layout.size * 0.5f;
                 for(const text::PlacedGlyph& g : layout.glyphs)
                 {
-                    quad(origin + g.position, g.size, g.uv0, g.uv1, color, 0.0f);
+                    quad(origin + g.position, g.size, g.uv0, g.uv1, g.color ? white : color, 0.0f,
+                         g.color ? kColorGlyph : 0);
                 }
             }
             for(const Panel::Box& b : p.over)
@@ -379,6 +385,7 @@ void Renderer::uploadLabels(SDL_GPUCommandBuffer* commands, const Scene& scene,
         const glm::vec4& color = l.line->color;
         const float strength = shadowStrength(color);
         const uint32_t textColor = packColor(color);
+        const uint32_t white = packColor(glm::vec4(1.0f, 1.0f, 1.0f, color.a));
         const uint32_t shadowColor = packColor(glm::vec4(0.0f, 0.0f, 0.0f, color.a * strength));
         for(const text::PlacedGlyph& g : l.layout.glyphs)
         {
@@ -387,7 +394,8 @@ void Renderer::uploadLabels(SDL_GPUCommandBuffer* commands, const Scene& scene,
             {
                 quad(topLeft + glm::vec2(1.0f, 1.0f), g.size, g.uv0, g.uv1, shadowColor, depth);
             }
-            quad(topLeft, g.size, g.uv0, g.uv1, textColor, depth);
+            quad(topLeft, g.size, g.uv0, g.uv1, g.color ? white : textColor, depth,
+                 g.color ? kColorGlyph : 0);
         }
     };
     // Floating text: lines stacked up from the last, whose baseline is
@@ -580,8 +588,8 @@ void Renderer::uploadLabels(SDL_GPUCommandBuffer* commands, const Scene& scene,
     // Glyphs new to the atlas: the rows they're in.
     if(const auto rows = glyphs_->takeChanged())
     {
-        const uint32_t offset = rows->y * kAtlasSize;
-        const uint32_t count = rows->height * kAtlasSize;
+        const uint32_t offset = rows->y * kAtlasSize * 4;
+        const uint32_t count = rows->height * kAtlasSize * 4;
         auto* staging =
             static_cast<uint8_t*>(SDL_MapGPUTransferBuffer(device_, glyphTransfer_, true));
         std::memcpy(staging, glyphs_->pixels().data() + offset, count);

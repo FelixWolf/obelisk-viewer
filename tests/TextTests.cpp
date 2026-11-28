@@ -131,6 +131,68 @@ TEST_CASE("Text: system fonts, found per character, draw it")
     CHECK(system.find(U'\uFFFF') == nullptr);
 }
 
+TEST_CASE("Text: emoji are drawn in color from Twemoji")
+{
+    const FontStack fonts = FontStack::builtin();
+    REQUIRE_FALSE(fonts.empty());
+    REQUIRE(fonts.emoji() != nullptr);
+    const Font& emoji = *fonts.emoji();
+
+    // U+1F600 goes to the emoji font first (DejaVu has it in black and
+    // white); U+263A only if asked for (U+FE0F), U+1F600 not if text is.
+    CHECK(fonts.find(U'\U0001F600').font == &emoji);
+    CHECK(fonts.find(U'\u263A').font != &emoji);
+    CHECK(fonts.find(U'\u263A', Presentation::Emoji).font == &emoji);
+    CHECK(fonts.find(U'\U0001F600', Presentation::Text).font != &emoji);
+    CHECK(fonts.find(U'A', Presentation::Emoji).font == &fonts.primary());
+
+    // Its glyphs are layers, drawn in color, premultiplied.
+    const int smile = emoji.glyphIndex(U'\U0001F600');
+    REQUIRE(smile != 0);
+    CHECK(emoji.hasColor(smile));
+    CHECK_FALSE(fonts.primary().hasColor(fonts.primary().glyphIndex(U'A')));
+    const Font::Bitmap bitmap = emoji.rasterize(smile, 32.0f);
+    CHECK(bitmap.color);
+    REQUIRE(bitmap.width > 20);
+    REQUIRE(bitmap.pixels.size() == static_cast<size_t>(bitmap.width * bitmap.height) * 4);
+    bool colored = false;
+    bool premultiplied = true;
+    for(size_t i = 0; i < bitmap.pixels.size(); i += 4)
+    {
+        const uint8_t* p = &bitmap.pixels[i];
+        colored = colored || (p[3] > 200 && p[0] != p[2]);
+        premultiplied = premultiplied && p[0] <= p[3] && p[1] <= p[3] && p[2] <= p[3];
+    }
+    CHECK(colored); // a yellow face
+    CHECK(premultiplied);
+
+    // Laid out: the emoji's glyph is a color one, the letters' aren't, and
+    // what's never drawn (variation selectors, joiners, tags) takes no room.
+    GlyphAtlas atlas(256);
+    LayoutOptions options;
+    options.pixelSize = 16.0f;
+    const TextLayout mixed = layoutText(atlas, fonts, "a\U0001F600b\u2764\uFE0F", options);
+    REQUIRE(mixed.glyphs.size() == 4);
+    CHECK_FALSE(mixed.glyphs[0].color);
+    CHECK(mixed.glyphs[1].color);
+    CHECK_FALSE(mixed.glyphs[2].color);
+    CHECK(mixed.glyphs[3].color); // U+2764 asked for as emoji
+    const float plain = layoutText(atlas, fonts, "ab", options).size.x;
+    CHECK(layoutText(atlas, fonts, "a\u200D\uFE0F\U000E0067b", options).size.x == plain);
+    CHECK(layoutText(atlas, fonts, "a\u200D\uFE0F\U000E0067b", options).glyphs.size() == 2);
+
+    // The interface's copy maps only U+1F000 to U+1FFFF.
+    const auto range = Font::builtinEmojiRangeData();
+    REQUIRE_FALSE(range.empty());
+    const auto ranged = Font::load(std::vector<uint8_t>(range.begin(), range.end()));
+    REQUIRE(ranged);
+    CHECK(ranged->glyphIndex(U'\U0001F600') == smile);
+    CHECK(ranged->glyphIndex(U'\U0001F44D') == emoji.glyphIndex(U'\U0001F44D'));
+    CHECK(ranged->glyphIndex(U'\u263A') == 0);
+    CHECK(ranged->glyphIndex(U'0') == 0);
+    CHECK(ranged->hasColor(smile));
+}
+
 TEST_CASE("Text: the glyph atlas reuses glyphs, reports changes, and fills up")
 {
     const auto font = Font::builtin();
@@ -173,7 +235,8 @@ TEST_CASE("Text: the atlas's disc is round, full in the middle")
     {
         const glm::vec2 p =
             disc->uv0 * 64.0f + glm::vec2(static_cast<float>(x), static_cast<float>(y));
-        return atlas.pixels()[static_cast<size_t>(p.y) * 64 + static_cast<size_t>(p.x)];
+        // Coverage: white, premultiplied, so every channel is the alpha.
+        return atlas.pixels()[(static_cast<size_t>(p.y) * 64 + static_cast<size_t>(p.x)) * 4 + 3];
     };
     CHECK(at(6, 6) == 255); // the middle
     CHECK(at(0, 6) > 0);    // the edge, halfway down

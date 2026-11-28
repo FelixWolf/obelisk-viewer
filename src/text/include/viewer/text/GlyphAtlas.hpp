@@ -1,6 +1,7 @@
 #pragma once
 
-// Glyph bitmaps packed into one coverage image (one byte a pixel), for
+// Glyph bitmaps packed into one image (RGBA, premultiplied: a coverage
+// glyph white with its coverage as alpha, a color one its colors), for
 // drawing text as textured quads. Glyphs are rasterized the first time
 // they're asked for, at the size asked for, into rows ("shelves") of the
 // image. When it's full nothing more fits until it's cleared, which drops
@@ -27,6 +28,8 @@ struct Glyph
     // Where it is in the atlas (0..1).
     glm::vec2 uv0{0.0f};
     glm::vec2 uv1{0.0f};
+    // Drawn in its own colors (Font::hasColor), not the text's.
+    bool color = false;
 };
 
 class GlyphAtlas
@@ -46,7 +49,7 @@ public:
     void clear();
 
     uint32_t size() const { return size_; }
-    // The image, size() x size(), row by row.
+    // The image, size() x size(), row by row, four bytes a pixel (RGBA).
     const std::vector<uint8_t>& pixels() const { return pixels_; }
     // The rows changed since the last call (y, height), if any.
     struct Rows
@@ -69,8 +72,9 @@ private:
         size_t operator()(const Key& k) const;
     };
     // Packs a bitmap into the atlas under `key`; null if it doesn't fit.
+    // `bitmap` is coverage (a byte a pixel) or, if `color`, RGBA.
     const Glyph* place(const Key& key, uint32_t width, uint32_t height, const uint8_t* bitmap,
-                       glm::vec2 offset);
+                       glm::vec2 offset, bool color);
     uint32_t size_ = 0;
     std::vector<uint8_t> pixels_;
     std::unordered_map<Key, Glyph, KeyHash> glyphs_;

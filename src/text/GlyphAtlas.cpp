@@ -24,7 +24,8 @@ size_t GlyphAtlas::KeyHash::operator()(const Key& k) const
     return h;
 }
 
-GlyphAtlas::GlyphAtlas(uint32_t size) : size_(size), pixels_(static_cast<size_t>(size) * size, 0)
+GlyphAtlas::GlyphAtlas(uint32_t size)
+    : size_(size), pixels_(static_cast<size_t>(size) * size * 4, 0)
 {
     clear();
 }
@@ -50,7 +51,8 @@ const Glyph* GlyphAtlas::glyph(const Font& font, float pixelSize, int glyphIndex
     const Font::Bitmap bitmap = font.rasterize(glyphIndex, static_cast<float>(key.size) / 64.0f);
     return place(key, static_cast<uint32_t>(bitmap.width), static_cast<uint32_t>(bitmap.height),
                  bitmap.pixels.data(),
-                 glm::vec2(static_cast<float>(bitmap.left), static_cast<float>(bitmap.top)));
+                 glm::vec2(static_cast<float>(bitmap.left), static_cast<float>(bitmap.top)),
+                 bitmap.color);
 }
 
 const Glyph* GlyphAtlas::disc(float radius)
@@ -85,14 +87,16 @@ const Glyph* GlyphAtlas::disc(float radius)
             bitmap[y * side + x] = static_cast<uint8_t>(inside * 255 / (kSamples * kSamples));
         }
     }
-    return place(key, side, side, bitmap.data(), glm::vec2(-static_cast<float>(half) - 0.5f));
+    return place(key, side, side, bitmap.data(), glm::vec2(-static_cast<float>(half) - 0.5f),
+                 false);
 }
 
 const Glyph* GlyphAtlas::place(const Key& key, uint32_t width, uint32_t height,
-                               const uint8_t* bitmap, glm::vec2 offset)
+                               const uint8_t* bitmap, glm::vec2 offset, bool color)
 {
     Glyph glyph;
     glyph.offset = offset;
+    glyph.color = color;
     if(width > 0 && height > 0)
     {
         if(width + 2 * kPadding > size_ || height + 2 * kPadding > size_)
@@ -112,7 +116,16 @@ const Glyph* GlyphAtlas::place(const Key& key, uint32_t width, uint32_t height,
         }
         for(uint32_t y = 0; y < height; y++)
         {
-            std::memcpy(&pixels_[(shelfY_ + y) * size_ + shelfX_], &bitmap[y * width], width);
+            uint8_t* row = &pixels_[((shelfY_ + y) * size_ + shelfX_) * 4];
+            if(color)
+            {
+                std::memcpy(row, &bitmap[y * width * 4], width * 4);
+                continue;
+            }
+            for(uint32_t x = 0; x < width; x++)
+            {
+                std::memset(row + x * 4, bitmap[y * width + x], 4);
+            }
         }
         const float scale = 1.0f / static_cast<float>(size_);
         glyph.size = glm::vec2(static_cast<float>(width), static_cast<float>(height));

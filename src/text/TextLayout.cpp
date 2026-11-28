@@ -17,6 +17,16 @@ bool isBreak(char32_t c)
     return c == U'\n' || c == U'\r';
 }
 
+// Default ignorable characters, never drawn: the soft hyphen, joiners,
+// direction marks, variation selectors, tags and the like.
+bool isIgnorable(char32_t c)
+{
+    return c == 0x00AD || c == 0x034F || c == 0x061C || (c >= 0x180B && c <= 0x180F) ||
+           (c >= 0x200B && c <= 0x200F) || (c >= 0x202A && c <= 0x202E) ||
+           (c >= 0x2060 && c <= 0x206F) || (c >= 0xFE00 && c <= 0xFE0F) || c == 0xFEFF ||
+           (c >= 0x1D173 && c <= 0x1D17A) || (c >= 0xE0000 && c <= 0xE0FFF);
+}
+
 bool isSpace(char32_t c)
 {
     return c == U' ' || c == U'\t' || c == 0x3000;
@@ -153,13 +163,17 @@ TextLayout layoutText(GlyphAtlas& atlas, const FontStack& fonts, std::string_vie
             for(size_t i = start; i < end; i++)
             {
                 const char32_t c = text[i];
-                if(c < 0x20 && c != U'\t')
+                if((c < 0x20 && c != U'\t') || isIgnorable(c))
                 {
-                    continue; // other control characters
+                    continue; // other control characters, and those never drawn
                 }
                 Item item;
                 item.space = isSpace(c);
-                const FontStack::Pick pick = fonts.find(c == U'\t' ? U' ' : c);
+                const char32_t next = i + 1 < end ? text[i + 1] : 0;
+                const Presentation presentation = next == 0xFE0F   ? Presentation::Emoji
+                                                  : next == 0xFE0E ? Presentation::Text
+                                                                   : Presentation::Default;
+                const FontStack::Pick pick = fonts.find(c == U'\t' ? U' ' : c, presentation);
                 item.font = pick.font;
                 item.glyph = pick.glyph;
                 if(previous)
@@ -280,6 +294,7 @@ TextLayout layoutText(GlyphAtlas& atlas, const FontStack& fonts, std::string_vie
             placed.size = glyph->size;
             placed.uv0 = glyph->uv0;
             placed.uv1 = glyph->uv1;
+            placed.color = glyph->color;
             layout.glyphs.push_back(placed);
         }
     }
