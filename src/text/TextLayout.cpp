@@ -1,8 +1,10 @@
 #include "viewer/text/TextLayout.hpp"
 
+#include "viewer/text/Clusters.hpp"
+
 #include <algorithm>
 #include <cmath>
-#include <optional>
+#include <cstdint>
 
 namespace viewer::text
 {
@@ -17,16 +19,6 @@ bool isBreak(char32_t c)
     return c == U'\n' || c == U'\r';
 }
 
-// Default ignorable characters, never drawn: the soft hyphen, joiners,
-// direction marks, variation selectors, tags and the like.
-bool isIgnorable(char32_t c)
-{
-    return c == 0x00AD || c == 0x034F || c == 0x061C || (c >= 0x180B && c <= 0x180F) ||
-           (c >= 0x200B && c <= 0x200F) || (c >= 0x202A && c <= 0x202E) ||
-           (c >= 0x2060 && c <= 0x206F) || (c >= 0xFE00 && c <= 0xFE0F) || c == 0xFEFF ||
-           (c >= 0x1D173 && c <= 0x1D17A) || (c >= 0xE0000 && c <= 0xE0FFF);
-}
-
 bool isSpace(char32_t c)
 {
     return c == U' ' || c == U'\t' || c == 0x3000;
@@ -39,7 +31,10 @@ struct Item
     int glyph = 0;
     float x = 0.0f; // pen position, from the line's start
     float advance = 0.0f;
+    float dx = 0.0f; // where it goes from the pen (marks, ...)
+    float dy = 0.0f;
     bool space = false;
+    bool clusterStart = true; // a line may be cut before it
 };
 
 } // namespace
@@ -111,10 +106,55 @@ std::u32string decodeUtf8(std::string_view utf8)
 namespace
 {
 
-// Kerning between neighbours from the same font (none across fonts).
-float kern(const Item& left, const Item& right, float size)
+// A line's characters as glyphs, unwrapped: cut into clusters, each drawn
+// by the font the stack picks for its first character, runs of clusters
+// with the same font and script shaped together.
+std::vector<Item> shapeLine(const FontStack& fonts, std::u32string_view chars, float size)
 {
-    return left.font == right.font ? left.font->kerning(left.glyph, right.glyph, size) : 0.0f;
+    struct Run
+    {
+        const Font* font = nullptr;
+        uint32_t script = 0;
+        size_t start = 0;
+        size_t end = 0;
+    };
+    std::vector<Run> runs;
+    for(const Cluster& cluster : clusters(chars))
+    {
+        const char32_t base = chars[cluster.start];
+        const Font* font = fonts.find(base, cluster.presentation).font;
+        const uint32_t script = scriptOf(base);
+        if(!runs.empty() && runs.back().font == font &&
+           (script == 0 || runs.back().script == 0 || runs.back().script == script))
+        {
+            runs.back().end = cluster.end;
+            if(runs.back().script == 0)
+            {
+                runs.back().script = script;
+            }
+            continue;
+        }
+        runs.push_back({font, script, cluster.start, cluster.end});
+    }
+    std::vector<Item> items;
+    for(const Run& run : runs)
+    {
+        size_t previous = SIZE_MAX;
+        for(const Font::Shaped& g : run.font->shape(chars, run.start, run.end - run.start, size))
+        {
+            Item item;
+            item.font = run.font;
+            item.glyph = g.glyph;
+            item.advance = g.advance;
+            item.dx = g.dx;
+            item.dy = g.dy;
+            item.space = isSpace(chars[g.cluster]);
+            item.clusterStart = g.cluster != previous;
+            previous = g.cluster;
+            items.push_back(item);
+        }
+    }
+    return items;
 }
 
 } // namespace
@@ -157,40 +197,43 @@ TextLayout layoutText(GlyphAtlas& atlas, const FontStack& fonts, std::string_vie
         }
         if(end > start || !options.skipEmptyLines)
         {
-            std::vector<Item> line;
-            std::optional<Item> previous;
-            float pen = 0.0f;
+            // Its characters, tabs as spaces, other control characters
+            // gone, as glyphs.
+            std::u32string chars;
             for(size_t i = start; i < end; i++)
             {
-                const char32_t c = text[i];
-                if((c < 0x20 && c != U'\t') || isIgnorable(c))
+                if(text[i] >= 0x20 || text[i] == U'\t')
                 {
-                    continue; // other control characters, and those never drawn
+                    chars.push_back(text[i] == U'\t' ? U' ' : text[i]);
                 }
-                Item item;
-                item.space = isSpace(c);
-                const char32_t next = i + 1 < end ? text[i + 1] : 0;
-                const Presentation presentation = next == 0xFE0F   ? Presentation::Emoji
-                                                  : next == 0xFE0E ? Presentation::Text
-                                                                   : Presentation::Default;
-                const FontStack::Pick pick = fonts.find(c == U'\t' ? U' ' : c, presentation);
-                item.font = pick.font;
-                item.glyph = pick.glyph;
-                if(previous)
-                {
-                    pen += kern(*previous, item, size);
-                }
-                item.advance = item.font->advance(item.glyph, size);
+            }
+            const std::vector<Item> items = shapeLine(fonts, chars, size);
+            std::vector<Item> line;
+            float pen = 0.0f;
+            for(size_t i = 0; i < items.size(); i++)
+            {
+                Item item = items[i];
                 if(pen + item.advance > options.maxWidth && !line.empty() && !item.space)
                 {
                     // Wrap: after the line's last space if it has one (that
-                    // space and any before it go), else here.
+                    // space and any before it go), else here, or before
+                    // this glyph's cluster if it's within one.
                     size_t cut = line.size();
+                    bool spaced = false;
                     for(size_t k = line.size(); k > 0; k--)
                     {
                         if(line[k - 1].space)
                         {
                             cut = k;
+                            spaced = true;
+                            break;
+                        }
+                    }
+                    for(size_t k = line.size(); !spaced && !item.clusterStart && k > 0; k--)
+                    {
+                        if(line[k - 1].clusterStart)
+                        {
+                            cut = k - 1;
                             break;
                         }
                     }
@@ -213,20 +256,14 @@ TextLayout layoutText(GlyphAtlas& atlas, const FontStack& fonts, std::string_vie
                         it.x -= shift;
                     }
                     pen = line.empty() ? 0.0f : line.back().x + line.back().advance;
-                    if(!line.empty())
-                    {
-                        pen += kern(line.back(), item, size);
-                    }
                 }
-                if(item.space && line.empty() && !lines.empty() && i > start)
+                if(item.space && line.empty() && !lines.empty() && i > 0)
                 {
-                    previous.reset(); // spaces a wrap left at a line's start
-                    continue;
+                    continue; // spaces a wrap left at a line's start
                 }
                 item.x = pen;
                 pen += item.advance;
                 line.push_back(item);
-                previous = item;
             }
             lines.push_back(std::move(line));
         }
@@ -289,8 +326,8 @@ TextLayout layoutText(GlyphAtlas& atlas, const FontStack& fonts, std::string_vie
                 continue;
             }
             PlacedGlyph placed;
-            placed.position =
-                glm::vec2(std::round(x0 + item.x) + glyph->offset.x, baseline + glyph->offset.y);
+            placed.position = glm::vec2(std::round(x0 + item.x + item.dx) + glyph->offset.x,
+                                        std::round(baseline + item.dy) + glyph->offset.y);
             placed.size = glyph->size;
             placed.uv0 = glyph->uv0;
             placed.uv1 = glyph->uv1;

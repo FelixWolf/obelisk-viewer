@@ -4,6 +4,8 @@
 
 #include "EmbeddedFonts.hpp"
 
+#include <hb.h>
+
 #define STB_TRUETYPE_IMPLEMENTATION
 #define STBTT_STATIC
 #include <stb_truetype.h>
@@ -11,7 +13,6 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
-#include <cstring>
 #include <iterator>
 
 namespace viewer::text
@@ -31,97 +32,6 @@ uint32_t u32(const uint8_t* p)
            static_cast<uint32_t>(p[2]) << 8 | p[3];
 }
 
-void put16(std::vector<uint8_t>& out, uint32_t v)
-{
-    out.push_back(static_cast<uint8_t>(v >> 8));
-    out.push_back(static_cast<uint8_t>(v));
-}
-
-void put32(std::vector<uint8_t>& out, uint32_t v)
-{
-    put16(out, v >> 16);
-    put16(out, v & 0xFFFF);
-}
-
-void set32(std::vector<uint8_t>& out, size_t at, uint32_t v)
-{
-    out[at] = static_cast<uint8_t>(v >> 24);
-    out[at + 1] = static_cast<uint8_t>(v >> 16);
-    out[at + 2] = static_cast<uint8_t>(v >> 8);
-    out[at + 3] = static_cast<uint8_t>(v);
-}
-
-// `font` (one face, not a collection) with a character map of only the
-// characters it has from `first` to `last` (a format 12 subtable, appended,
-// the table directory pointed at it; the old map's bytes stay, unused).
-std::vector<uint8_t> withCharacters(std::span<const uint8_t> font, char32_t first, char32_t last)
-{
-    stbtt_fontinfo info{};
-    if(font.size() < 12 || !stbtt_InitFont(&info, font.data(), 0))
-    {
-        return {};
-    }
-    struct Group
-    {
-        uint32_t start = 0;
-        uint32_t end = 0;
-        uint32_t glyph = 0;
-    };
-    std::vector<Group> groups;
-    for(char32_t c = first; c <= last; c++)
-    {
-        const int glyph = stbtt_FindGlyphIndex(&info, static_cast<int>(c));
-        if(glyph == 0)
-        {
-            continue;
-        }
-        const auto g = static_cast<uint32_t>(glyph);
-        if(!groups.empty() && groups.back().end + 1 == c &&
-           groups.back().glyph + (c - groups.back().start) == g)
-        {
-            groups.back().end = c;
-        }
-        else
-        {
-            groups.push_back({c, c, g});
-        }
-    }
-    std::vector<uint8_t> out(font.begin(), font.end());
-    while(out.size() % 4 != 0)
-    {
-        out.push_back(0);
-    }
-    const auto offset = static_cast<uint32_t>(out.size());
-    put16(out, 0);  // version
-    put16(out, 1);  // one subtable
-    put16(out, 3);  // Windows,
-    put16(out, 10); // full Unicode
-    put32(out, 12);
-    put16(out, 12); // format 12
-    put16(out, 0);
-    put32(out, static_cast<uint32_t>(16 + 12 * groups.size()));
-    put32(out, 0); // language
-    put32(out, static_cast<uint32_t>(groups.size()));
-    for(const Group& g : groups)
-    {
-        put32(out, g.start);
-        put32(out, g.end);
-        put32(out, g.glyph);
-    }
-    const uint16_t tables = u16(out.data() + 4);
-    for(uint16_t i = 0; i < tables; i++)
-    {
-        const size_t record = 12 + 16 * static_cast<size_t>(i);
-        if(record + 16 <= font.size() && std::memcmp(out.data() + record, "cmap", 4) == 0)
-        {
-            set32(out, record + 8, offset);
-            set32(out, record + 12, static_cast<uint32_t>(out.size()) - offset);
-            return out;
-        }
-    }
-    return {};
-}
-
 } // namespace
 
 struct Font::Impl
@@ -132,6 +42,10 @@ struct Font::Impl
     int descent = 0;
     int lineGap = 0;
     int faceIndex = 0;
+    // HarfBuzz's view of `data`, for shaping (Font::shape makes a font of
+    // each size from `shaper`).
+    hb_face_t* shapeFace = nullptr;
+    hb_font_t* shaper = nullptr;
     // Color layers (COLR v0): where its base glyph records and layer
     // records are in `data` (none if no records), and the first palette
     // (CPAL), RGBA, sRGB-encoded, not premultiplied.
@@ -171,6 +85,12 @@ struct Font::Impl
             }
         }
         return {0, 0};
+    }
+
+    ~Impl()
+    {
+        hb_font_destroy(shaper);
+        hb_face_destroy(shapeFace);
     }
 
     void readColor()
@@ -237,6 +157,12 @@ std::shared_ptr<const Font> Font::load(std::vector<uint8_t> data, int faceIndex)
     }
     stbtt_GetFontVMetrics(&f.info, &f.ascent, &f.descent, &f.lineGap);
     f.readColor();
+    hb_blob_t* blob = hb_blob_create(reinterpret_cast<const char*>(f.data.data()),
+                                     static_cast<unsigned int>(f.data.size()),
+                                     HB_MEMORY_MODE_READONLY, nullptr, nullptr);
+    f.shapeFace = hb_face_create(blob, static_cast<unsigned int>(faceIndex));
+    hb_blob_destroy(blob);
+    f.shaper = hb_font_create(f.shapeFace);
     return font;
 }
 
@@ -271,13 +197,6 @@ std::shared_ptr<const Font> Font::builtinEmoji()
 std::span<const uint8_t> Font::builtinEmojiData()
 {
     return embedded::kTwemojiMozillaTtf;
-}
-
-std::span<const uint8_t> Font::builtinEmojiRangeData()
-{
-    static const std::vector<uint8_t> data =
-        withCharacters(embedded::kTwemojiMozillaTtf, 0x1F000, 0x1FFFF);
-    return data;
 }
 
 Font::Metrics Font::metrics(float pixelSize) const
@@ -320,10 +239,41 @@ float Font::advance(int glyph, float pixelSize) const
     return static_cast<float>(advance) * stbtt_ScaleForMappingEmToPixels(&impl_->info, pixelSize);
 }
 
-float Font::kerning(int left, int right, float pixelSize) const
+std::vector<Font::Shaped> Font::shape(std::u32string_view text, size_t start, size_t length,
+                                      float pixelSize) const
 {
-    const int kern = stbtt_GetGlyphKernAdvance(&impl_->info, left, right);
-    return static_cast<float>(kern) * stbtt_ScaleForMappingEmToPixels(&impl_->info, pixelSize);
+    std::vector<Shaped> out;
+    if(length == 0 || start + length > text.size())
+    {
+        return out;
+    }
+    // Positions in 64ths of a pixel.
+    hb_font_t* font = hb_font_create_sub_font(impl_->shaper);
+    const auto scale = static_cast<int>(std::lround(pixelSize * 64.0f));
+    hb_font_set_scale(font, scale, scale);
+    hb_buffer_t* buffer = hb_buffer_create();
+    hb_buffer_add_utf32(buffer, reinterpret_cast<const uint32_t*>(text.data()),
+                        static_cast<int>(text.size()), static_cast<unsigned int>(start),
+                        static_cast<int>(length));
+    hb_buffer_guess_segment_properties(buffer);
+    hb_shape(font, buffer, nullptr, 0);
+    unsigned int count = 0;
+    const hb_glyph_info_t* infos = hb_buffer_get_glyph_infos(buffer, &count);
+    const hb_glyph_position_t* positions = hb_buffer_get_glyph_positions(buffer, &count);
+    out.reserve(count);
+    for(unsigned int i = 0; i < count; i++)
+    {
+        Shaped g;
+        g.glyph = static_cast<int>(infos[i].codepoint);
+        g.cluster = infos[i].cluster;
+        g.advance = static_cast<float>(positions[i].x_advance) / 64.0f;
+        g.dx = static_cast<float>(positions[i].x_offset) / 64.0f;
+        g.dy = -static_cast<float>(positions[i].y_offset) / 64.0f;
+        out.push_back(g);
+    }
+    hb_buffer_destroy(buffer);
+    hb_font_destroy(font);
+    return out;
 }
 
 Font::Bitmap Font::rasterize(int glyph, float pixelSize) const

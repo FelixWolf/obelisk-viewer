@@ -17,6 +17,7 @@ add_custom_command(
 
 add_library(viewer_text STATIC
   ${font_header}
+  Clusters.cpp
   Font.cpp
   GlyphAtlas.cpp
   SystemFonts.cpp
@@ -30,7 +31,7 @@ target_include_directories(viewer_text
 )
 target_link_libraries(viewer_text
   PUBLIC glm::glm
-  PRIVATE viewer::stb viewer_warnings
+  PRIVATE viewer::stb viewer::harfbuzz viewer_warnings
 )
 # System fonts: fontconfig is loaded at run time on Linux (dlopen);
 # DirectWrite on Windows.

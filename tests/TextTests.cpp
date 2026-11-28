@@ -1,3 +1,4 @@
+#include "viewer/text/Clusters.hpp"
 #include "viewer/text/Font.hpp"
 #include "viewer/text/GlyphAtlas.hpp"
 #include "viewer/text/SystemFonts.hpp"
@@ -180,17 +181,81 @@ TEST_CASE("Text: emoji are drawn in color from Twemoji")
     const float plain = layoutText(atlas, fonts, "ab", options).size.x;
     CHECK(layoutText(atlas, fonts, "a\u200D\uFE0F\U000E0067b", options).size.x == plain);
     CHECK(layoutText(atlas, fonts, "a\u200D\uFE0F\U000E0067b", options).glyphs.size() == 2);
+}
 
-    // The interface's copy maps only U+1F000 to U+1FFFF.
-    const auto range = Font::builtinEmojiRangeData();
-    REQUIRE_FALSE(range.empty());
-    const auto ranged = Font::load(std::vector<uint8_t>(range.begin(), range.end()));
-    REQUIRE(ranged);
-    CHECK(ranged->glyphIndex(U'\U0001F600') == smile);
-    CHECK(ranged->glyphIndex(U'\U0001F44D') == emoji.glyphIndex(U'\U0001F44D'));
-    CHECK(ranged->glyphIndex(U'\u263A') == 0);
-    CHECK(ranged->glyphIndex(U'0') == 0);
-    CHECK(ranged->hasColor(smile));
+TEST_CASE("Text: clusters keep marks, joiners, modifiers, tags and flags with their base")
+{
+    const auto spans = [](std::u32string_view text)
+    {
+        std::vector<std::pair<size_t, size_t>> out;
+        for(const Cluster& c : clusters(text))
+        {
+            out.emplace_back(c.start, c.end);
+        }
+        return out;
+    };
+    using Spans = std::vector<std::pair<size_t, size_t>>;
+    CHECK(spans(U"ab") == Spans{{0, 1}, {1, 2}});
+    CHECK(spans(U"e\u0301x") == Spans{{0, 2}, {2, 3}});                           // a mark
+    CHECK(spans(U"\U0001F44D\U0001F3FDa") == Spans{{0, 2}, {2, 3}});              // a skin tone
+    CHECK(spans(U"\U0001F468\u200D\U0001F469\u200D\U0001F467") == Spans{{0, 5}}); // joined
+    CHECK(spans(U"\U0001F1FA\U0001F1F8\U0001F1EF\U0001F1F5") == Spans{{0, 2}, {2, 4}}); // flags
+    CHECK(spans(U"\U0001F3F4\U000E0067\U000E0062\U000E007F") == Spans{{0, 4}});         // tags
+    CHECK(spans(U"1\uFE0F\u20E3") == Spans{{0, 3}});                                    // a keycap
+
+    CHECK(clusters(U"\u2764\uFE0F").front().presentation == Presentation::Emoji);
+    CHECK(clusters(U"\u2764\uFE0E").front().presentation == Presentation::Text);
+    CHECK(clusters(U"\u2764").front().presentation == Presentation::Default);
+    CHECK(clusters(U"\U0001F44D\U0001F3FD").front().presentation == Presentation::Emoji);
+
+    CHECK(scriptOf(U'a') != 0);
+    CHECK(scriptOf(U'a') != scriptOf(U'\u0627'));
+    CHECK(scriptOf(U' ') == 0);
+    CHECK(scriptOf(U'1') == 0);
+}
+
+TEST_CASE("Text: shaping joins emoji sequences and scripts")
+{
+    const FontStack fonts = FontStack::builtin();
+    REQUIRE_FALSE(fonts.empty());
+    GlyphAtlas atlas(512);
+    LayoutOptions options;
+    options.pixelSize = 24.0f;
+    // Each sequence is one color glyph, as wide as one emoji.
+    const TextLayout one = layoutText(atlas, fonts, "\U0001F44D", options);
+    REQUIRE(one.glyphs.size() == 1);
+    for(const char* sequence : {"\U0001F44D\U0001F3FD",                       // skin tone
+                                "\U0001F468\u200D\U0001F469\u200D\U0001F467", // a family
+                                "\U0001F1FA\U0001F1F8",                       // a flag
+                                "\U0001F3F3\uFE0F\u200D\U0001F308",           // rainbow flag
+                                "1\uFE0F\u20E3",                              // a keycap
+                                "\U0001F3F4\U000E0067\U000E0062\U000E0073\U000E0063\U000E0074"
+                                "\U000E007F"}) // Scotland
+    {
+        INFO(sequence);
+        const TextLayout layout = layoutText(atlas, fonts, sequence, options);
+        REQUIRE(layout.glyphs.size() == 1);
+        CHECK(layout.glyphs[0].color);
+        CHECK(layout.size.x == doctest::Approx(one.size.x).epsilon(0.15));
+    }
+
+    // Arabic joins (DejaVu's forms for letters in a word aren't their
+    // isolated ones) and runs right to left: the last letter first.
+    const auto dejavu = Font::builtinFallback();
+    REQUIRE(dejavu);
+    const std::u32string arabic = U"\u0645\u0631\u062D\u0628\u0627";
+    const auto shaped = dejavu->shape(arabic, 0, arabic.size(), 24.0f);
+    REQUIRE(shaped.size() == arabic.size());
+    CHECK(shaped.front().cluster == arabic.size() - 1);
+    CHECK(shaped.back().cluster == 0);
+    CHECK(shaped.back().glyph != dejavu->glyphIndex(arabic[0]));
+
+    // Shaping kerns: "AV" narrower than "A" and "V" apart.
+    const auto inter = Font::builtin();
+    REQUIRE(inter);
+    const auto av = inter->shape(U"AV", 0, 2, 24.0f);
+    REQUIRE(av.size() == 2);
+    CHECK(av[0].advance < inter->advance(inter->glyphIndex(U'A'), 24.0f));
 }
 
 TEST_CASE("Text: the glyph atlas reuses glyphs, reports changes, and fills up")

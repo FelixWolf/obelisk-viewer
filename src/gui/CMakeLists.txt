@@ -7,6 +7,8 @@ viewer_embed_shaders(${gui_shader_header}
     gui_quad.vert gui_copy.frag gui_matrix.frag gui_blur.frag gui_shadow.frag gui_mask.frag
 )
 
+add_subdirectory(fontengine)
+
 add_library(viewer_gui STATIC
   Gui.cpp
   GuiRenderer.cpp
@@ -21,5 +23,5 @@ target_include_directories(viewer_gui
 )
 target_link_libraries(viewer_gui
   PUBLIC SDL3::SDL3 glm::glm RmlUi::RmlUi
-  PRIVATE viewer::core viewer::text viewer::stb viewer_warnings
+  PRIVATE viewer::core viewer::text viewer::stb viewer_gui_fontengine viewer_warnings
 )

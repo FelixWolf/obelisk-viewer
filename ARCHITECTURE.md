@@ -71,7 +71,7 @@ src/world    World state: terrain (LayerData decode) and objects
              (full/compressed/terse updates, texture entries)       -> viewer::world
 src/avatar   Default avatar: skeleton, .llm body meshes, shape, animation, attachment
              points (from assets/character)                        -> viewer::avatar
-src/text     Fonts (stb_truetype; Inter + DejaVu built in), glyph atlas,
+src/text     Fonts (stb_truetype, HarfBuzz shaping; Inter, DejaVu, Twemoji built in), atlas,
              text layout: no GPU, no ImGui                         -> viewer::text
 src/ui       ImGui context + SDL3/SDL GPU backends                 -> viewer::ui
 src/media    The media host's protocol, shared memory, starting it
@@ -855,18 +855,27 @@ next to the program. `--setting paths.ui assets/ui` reads them from the source
 folder instead, and F5 reads them again, so they can be edited while the
 viewer runs.
 - `gui::Gui` sets RmlUi up: its system interface (time, log, clipboard,
-  the keyboard a text field asks for), its renderer, and the built-in fonts
-  (Inter, then Twemoji, then DejaVu Sans, all fallback faces, through
-  FreeType; Twemoji from a copy whose character map has only U+1F000 to
-  U+1FFFF, as the official viewer's emoji font draws only those, so
-  symbols such as U+263A stay DejaVu's; FreeType draws its color layers
-  and RmlUi keeps them in color), then
-  the system's fonts for other scripts as fallback faces too: RmlUi can't
+  the keyboard a text field asks for), its renderer, its font engine, and
+  the built-in fonts (Inter, DejaVu Sans, Twemoji, all fallback faces),
+  then the system's fonts for other scripts as fallback faces too: RmlUi can't
   ask for a font when it misses a character, so `Gui::create` looks, on a
   thread, for fonts for a sample character or two of each script (CJK,
   Thai, Indic and so on), and each `Surface::update` hands RmlUi whatever
-  `text::SystemFonts` has loaded since (world text's finds included). RmlUi keeps these process-wide, so there's one
-  Gui (the app's).
+  `text::SystemFonts` has loaded since (world text's finds included).
+  RmlUi keeps these process-wide, so there's one Gui (the app's).
+- The font engine is RmlUi's HarfBuzz one (its 6.1 sample, vendored in
+  `src/gui/fontengine`, FreeType rasterizing), changed so text in
+  fallback faces is shaped too: `FontFaceHandleHarfBuzz::ShapeString`
+  cuts a string into clusters (`text::clusters`, as world text does),
+  picks each one's face by its first character (the document's, else the
+  first fallback face with it; the emoji face, Twemoji, first for U+1F000
+  to U+1FFFF and for those asking for emoji with U+FE0F, last otherwise),
+  and shapes runs of one face and script together, so emoji sequences,
+  joining scripts and marks come out right whichever font draws them.
+  Glyphs shaped in a fallback face are kept among the handle's fallback
+  glyphs under a key made of the face and glyph indices (out of
+  Unicode's range), so its layers (and font effects such as shadows)
+  take them as they do any other.
 - A `gui::Surface` is a page: an RmlUi context drawn into its own image
   (RGBA8, premultiplied, sRGB-encoded values, as the window's), given the
   pointer's input in its pixels. On the desktop the image goes over the
@@ -1099,8 +1108,7 @@ Text is our own, not ImGui's, so the same code can serve the UI to come.
 official viewer uses, is built in: `assets/fonts`, SIL Open Font License),
 falls back per character to DejaVu Sans as the official viewer does
 (`FontStack`, fonts.xml's list: box drawing, dingbats, Braille, Hebrew,
-Arabic and other symbols Inter lacks; no kerning across fonts, line metrics
-from Inter), then to the system's fonts (`SystemFonts`, as
+Arabic and other symbols Inter lacks; line metrics from Inter), then to the system's fonts (`SystemFonts`, as
 LLWindow::findFallbackFontForChar: fontconfig's best font for the character
 on Linux, loaded at run time with dlopen so none is needed to run;
 DirectWrite's on Windows, where the official viewer lists files in
@@ -1115,11 +1123,19 @@ colors (`Font::rasterize`, `Bitmap::color`); the atlas is RGBA,
 premultiplied, coverage glyphs white, and a color glyph's quad is flagged
 so `label.frag` draws its colors faded by the text's alpha. Characters
 never drawn (joiners, variation selectors, tags, direction marks) take no
-room. Emoji sequences (skin tones, ZWJ families, flags) aren't joined:
-their parts are drawn one by one, as the official viewer does. It rasterizes glyphs the first time they're needed into an atlas
-(`GlyphAtlas`, shelf packed, cleared and refilled when full), and lays out
-UTF-8 text (`layoutText`: line breaks, word wrap, kerning, alignment, glyphs
-at whole pixels so text stays sharp).
+room. Text is shaped with HarfBuzz (`Font::shape`): each line is cut into
+clusters (`clusters`: a character and its marks, variation selectors,
+joiners and what they join, skin tones, tags, flag pairs), each drawn by
+the font the stack picks for its first character, and runs of one font
+and script shaped together, so emoji sequences (skin tones, ZWJ families,
+flags, keycaps) are one glyph, as the official viewer doesn't manage,
+Arabic joins and runs right to left, Indic scripts form their conjuncts,
+and kerning and ligatures are the fonts' own (no bidirectional reordering
+of a line mixing directions, though). It rasterizes glyphs the first time
+they're needed into an atlas (`GlyphAtlas`, shelf packed, cleared and
+refilled when full), and lays out UTF-8 text (`layoutText`: line breaks,
+word wrap, never within a cluster, alignment, glyphs at whole pixels so
+text stays sharp).
 
 Floating text (llSetText, with its color) becomes a `Scene::Label` (lines,
 each with its own size and color) per prim
