@@ -71,7 +71,7 @@ src/world    World state: terrain (LayerData decode) and objects
              (full/compressed/terse updates, texture entries)       -> viewer::world
 src/avatar   Default avatar: skeleton, .llm body meshes, shape, animation, attachment
              points (from assets/character)                        -> viewer::avatar
-src/text     Fonts (stb_truetype; Inter built in), glyph atlas,
+src/text     Fonts (stb_truetype; Inter + DejaVu built in), glyph atlas,
              text layout: no GPU, no ImGui                         -> viewer::text
 src/ui       ImGui context + SDL3/SDL GPU backends                 -> viewer::ui
 src/media    The media host's protocol, shared memory, starting it
@@ -855,8 +855,13 @@ next to the program. `--setting paths.ui assets/ui` reads them from the source
 folder instead, and F5 reads them again, so they can be edited while the
 viewer runs.
 - `gui::Gui` sets RmlUi up: its system interface (time, log, clipboard,
-  the keyboard a text field asks for), its renderer, and the built-in font
-  (Inter, through FreeType). RmlUi keeps these process-wide, so there's one
+  the keyboard a text field asks for), its renderer, and the built-in fonts
+  (Inter, then DejaVu Sans, both fallback faces, through FreeType), then
+  the system's fonts for other scripts as fallback faces too: RmlUi can't
+  ask for a font when it misses a character, so `Gui::create` looks, on a
+  thread, for fonts for a sample character or two of each script (CJK,
+  Thai, Indic and so on), and each `Surface::update` hands RmlUi whatever
+  `text::SystemFonts` has loaded since (world text's finds included). RmlUi keeps these process-wide, so there's one
   Gui (the app's).
 - A `gui::Surface` is a page: an RmlUi context drawn into its own image
   (RGBA8, premultiplied, sRGB-encoded values, as the window's), given the
@@ -1088,7 +1093,16 @@ drawn when nothing glows. Not yet: glow on HUDs.
 Text is our own, not ImGui's, so the same code can serve the UI to come.
 `viewer::text` loads fonts with stb_truetype (Inter Regular, as the
 official viewer uses, is built in: `assets/fonts`, SIL Open Font License),
-rasterizes glyphs the first time they're needed into a coverage atlas
+falls back per character to DejaVu Sans as the official viewer does
+(`FontStack`, fonts.xml's list: box drawing, dingbats, Braille, Hebrew,
+Arabic and other symbols Inter lacks; no kerning across fonts, line metrics
+from Inter), then to the system's fonts (`SystemFonts`, as
+LLWindow::findFallbackFontForChar: fontconfig's best font for the character
+on Linux, loaded at run time with dlopen so none is needed to run;
+DirectWrite's on Windows, where the official viewer lists files in
+fonts.xml instead; each file read once and kept, each character's answer
+remembered, misses too; fonts whose glyph has no outline, color emoji and
+bitmap fonts, passed over), rasterizes glyphs the first time they're needed into a coverage atlas
 (`GlyphAtlas`, shelf packed, cleared and refilled when full), and lays out
 UTF-8 text (`layoutText`: line breaks, word wrap, kerning, alignment, glyphs
 at whole pixels so text stays sharp).

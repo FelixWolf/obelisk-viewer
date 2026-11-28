@@ -29,6 +29,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <thread>
 #include <vector>
 
 namespace Rml
@@ -121,7 +122,14 @@ private:
     friend class Surface;
     Gui() = default;
 
+    // Gives RmlUi, as fallback faces, the system fonts loaded since the
+    // last call (text::SystemFonts: for the scripts asked for at the start,
+    // and any world text found since).
+    void addSystemFonts();
+
     std::filesystem::path documents_;
+    size_t systemFonts_ = 0;  // how many RmlUi has
+    std::jthread fontFinder_; // finding them for the scripts (create)
     std::unique_ptr<System> system_;
     std::unique_ptr<Renderer> renderer_;
     bool initialised_ = false;

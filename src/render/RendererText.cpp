@@ -99,12 +99,12 @@ void Renderer::uploadLabels(SDL_GPUCommandBuffer* commands, const Scene& scene,
     {
         return;
     }
-    if(!font_)
+    if(fonts_.empty())
     {
-        font_ = text::Font::builtin();
-        if(!font_)
+        fonts_ = text::FontStack::builtin();
+        if(fonts_.empty())
         {
-            log::error("loading the built-in font failed");
+            log::error("loading the built-in fonts failed");
             return;
         }
     }
@@ -290,7 +290,7 @@ void Renderer::uploadLabels(SDL_GPUCommandBuffer* commands, const Scene& scene,
                 {
                     options.maxWidth = t.maxWidth;
                 }
-                const text::TextLayout layout = text::layoutText(*glyphs_, *font_, t.text, options);
+                const text::TextLayout layout = text::layoutText(*glyphs_, fonts_, t.text, options);
                 done = done && layout.complete;
                 const uint32_t color = packColor(t.color);
                 const glm::vec2 origin = t.center - layout.size * 0.5f;
@@ -524,7 +524,7 @@ void Renderer::uploadLabels(SDL_GPUCommandBuffer* commands, const Scene& scene,
                     // when one wraps.
                     options.lineGap = tag && !line.header ? kTagLineGap : 0.0f;
                     text::TextLayout layout =
-                        text::layoutText(*glyphs_, *font_, line.text, options);
+                        text::layoutText(*glyphs_, fonts_, line.text, options);
                     complete = complete && layout.complete;
                     if(layout.lines > 0)
                     {

@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <optional>
 
 namespace viewer::text
 {
@@ -24,6 +25,7 @@ bool isSpace(char32_t c)
 // One glyph of a line, before alignment.
 struct Item
 {
+    const Font* font = nullptr; // the stack's font that has it
     int glyph = 0;
     float x = 0.0f; // pen position, from the line's start
     float advance = 0.0f;
@@ -96,12 +98,35 @@ std::u32string decodeUtf8(std::string_view utf8)
     return out;
 }
 
+namespace
+{
+
+// Kerning between neighbours from the same font (none across fonts).
+float kern(const Item& left, const Item& right, float size)
+{
+    return left.font == right.font ? left.font->kerning(left.glyph, right.glyph, size) : 0.0f;
+}
+
+} // namespace
+
 TextLayout layoutText(GlyphAtlas& atlas, const Font& font, std::string_view utf8,
                       const LayoutOptions& options)
 {
+    // A stack of one, not owning it.
+    return layoutText(atlas, FontStack({std::shared_ptr<const Font>(&font, [](const Font*) {})}),
+                      utf8, options);
+}
+
+TextLayout layoutText(GlyphAtlas& atlas, const FontStack& fonts, std::string_view utf8,
+                      const LayoutOptions& options)
+{
     TextLayout layout;
+    if(fonts.empty())
+    {
+        return layout;
+    }
     const float size = options.pixelSize;
-    const Font::Metrics metrics = font.metrics(size);
+    const Font::Metrics metrics = fonts.primary().metrics(size);
     layout.lineHeight = std::round(metrics.lineHeight() + options.lineGap);
     layout.ascent = std::round(metrics.ascent);
     const std::u32string text = decodeUtf8(utf8);
@@ -123,7 +148,7 @@ TextLayout layoutText(GlyphAtlas& atlas, const Font& font, std::string_view utf8
         if(end > start || !options.skipEmptyLines)
         {
             std::vector<Item> line;
-            int previous = -1;
+            std::optional<Item> previous;
             float pen = 0.0f;
             for(size_t i = start; i < end; i++)
             {
@@ -134,12 +159,14 @@ TextLayout layoutText(GlyphAtlas& atlas, const Font& font, std::string_view utf8
                 }
                 Item item;
                 item.space = isSpace(c);
-                item.glyph = font.glyphIndex(c == U'\t' ? U' ' : c);
-                if(previous >= 0)
+                const FontStack::Pick pick = fonts.find(c == U'\t' ? U' ' : c);
+                item.font = pick.font;
+                item.glyph = pick.glyph;
+                if(previous)
                 {
-                    pen += font.kerning(previous, item.glyph, size);
+                    pen += kern(*previous, item, size);
                 }
-                item.advance = font.advance(item.glyph, size);
+                item.advance = item.font->advance(item.glyph, size);
                 if(pen + item.advance > options.maxWidth && !line.empty() && !item.space)
                 {
                     // Wrap: after the line's last space if it has one (that
@@ -174,18 +201,18 @@ TextLayout layoutText(GlyphAtlas& atlas, const Font& font, std::string_view utf8
                     pen = line.empty() ? 0.0f : line.back().x + line.back().advance;
                     if(!line.empty())
                     {
-                        pen += font.kerning(line.back().glyph, item.glyph, size);
+                        pen += kern(line.back(), item, size);
                     }
                 }
                 if(item.space && line.empty() && !lines.empty() && i > start)
                 {
-                    previous = -1; // spaces a wrap left at a line's start
+                    previous.reset(); // spaces a wrap left at a line's start
                     continue;
                 }
                 item.x = pen;
                 pen += item.advance;
                 line.push_back(item);
-                previous = item.glyph;
+                previous = item;
             }
             lines.push_back(std::move(line));
         }
@@ -237,7 +264,7 @@ TextLayout layoutText(GlyphAtlas& atlas, const Font& font, std::string_view utf8
         const float baseline = layout.ascent + layout.lineHeight * static_cast<float>(l);
         for(const Item& item : lines[l])
         {
-            const Glyph* glyph = atlas.glyph(font, size, item.glyph);
+            const Glyph* glyph = atlas.glyph(*item.font, size, item.glyph);
             if(!glyph)
             {
                 layout.complete = false;

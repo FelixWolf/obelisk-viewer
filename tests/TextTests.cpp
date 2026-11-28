@@ -1,5 +1,6 @@
 #include "viewer/text/Font.hpp"
 #include "viewer/text/GlyphAtlas.hpp"
+#include "viewer/text/SystemFonts.hpp"
 #include "viewer/text/TextLayout.hpp"
 
 #include <doctest/doctest.h>
@@ -67,6 +68,67 @@ TEST_CASE("Text: the built-in font lays out lines, wrapped and centered")
                      [&](const PlacedGlyph& g) { return g.position.y > centered.lineHeight; });
     REQUIRE(secondLine != centered.glyphs.end());
     CHECK(secondLine->position.x > centered.glyphs.front().position.x + 10.0f);
+}
+
+TEST_CASE("Text: characters Inter lacks fall back to DejaVu Sans")
+{
+    const FontStack fonts = FontStack::builtin();
+    REQUIRE_FALSE(fonts.empty());
+    const auto inter = Font::builtin();
+    REQUIRE(inter);
+    // Inter has these; they stay in the primary.
+    CHECK(fonts.find(U'A').font == &fonts.primary());
+    // Block, dingbat, smiley, Braille, Hebrew, Arabic: not in Inter.
+    for(const char32_t c : {U'█', U'✔', U'☺', U'⠀', U'א', U'ا'})
+    {
+        CHECK(inter->glyphIndex(c) == 0);
+        const FontStack::Pick pick = fonts.find(c);
+        CHECK(pick.glyph != 0);
+        CHECK(pick.font != &fonts.primary());
+    }
+    // In neither: the primary's missing glyph.
+    const FontStack::Pick none = fonts.find(U'\U0010FFFD');
+    CHECK(none.font == &fonts.primary());
+    CHECK(none.glyph == 0);
+
+    // Mixed text places every glyph, at Inter's line height.
+    GlyphAtlas atlas(256);
+    LayoutOptions options;
+    options.pixelSize = 16.0f;
+    const TextLayout mixed = layoutText(atlas, fonts, "A█✔B", options);
+    CHECK(mixed.complete);
+    CHECK(mixed.glyphs.size() == 4);
+    CHECK(mixed.lineHeight == layoutText(atlas, *inter, "A", options).lineHeight);
+}
+
+TEST_CASE("Text: system fonts, found per character, draw it")
+{
+    // What's installed varies, so: whatever is found draws the character,
+    // is found again (the same), and the built-in stack hands it out.
+    SystemFonts& system = SystemFonts::instance();
+    const FontStack fonts = FontStack::builtin();
+    REQUIRE_FALSE(fonts.empty());
+    for(const char32_t c : {U'\u3042', U'\uD55C', U'\u0E01', U'\u0915'})
+    {
+        const Font* font = system.find(c);
+        CHECK(system.find(c) == font);
+        if(font)
+        {
+            const int glyph = font->glyphIndex(c);
+            CHECK(glyph != 0);
+            CHECK(font->hasOutline(glyph));
+            const FontStack::Pick pick = fonts.find(c);
+            CHECK(pick.font == font);
+            CHECK(pick.glyph == glyph);
+        }
+        else
+        {
+            CHECK(fonts.find(c).glyph == 0);
+        }
+    }
+    CHECK(system.loadedCount() == system.loaded().size());
+    // Nothing has a noncharacter.
+    CHECK(system.find(U'\uFFFF') == nullptr);
 }
 
 TEST_CASE("Text: the glyph atlas reuses glyphs, reports changes, and fills up")

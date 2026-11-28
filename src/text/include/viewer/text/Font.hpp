@@ -15,12 +15,18 @@ namespace viewer::text
 class Font
 {
 public:
-    // Null if the data isn't a font stb_truetype reads.
-    static std::shared_ptr<const Font> load(std::vector<uint8_t> data);
+    // Null if the data isn't a font stb_truetype reads. `faceIndex` picks
+    // a face of a collection (.ttc).
+    static std::shared_ptr<const Font> load(std::vector<uint8_t> data, int faceIndex = 0);
     // The built-in font (Inter Regular).
     static std::shared_ptr<const Font> builtin();
     // The built-in font's file, there for as long as the program runs.
     static std::span<const uint8_t> builtinData();
+    // The built-in fallback (DejaVu Sans: symbols, box drawing, dingbats,
+    // Hebrew, Arabic and more that Inter lacks, as the Second Life viewer
+    // falls back to), and its file, there for as long as the program runs.
+    static std::shared_ptr<const Font> builtinFallback();
+    static std::span<const uint8_t> builtinFallbackData();
     ~Font();
 
     Font(const Font&) = delete;
@@ -36,6 +42,12 @@ public:
     Metrics metrics(float pixelSize) const;
     // The glyph for a code point (0, the missing glyph's box, if it has none).
     int glyphIndex(char32_t codepoint) const;
+    // Whether a glyph has an outline to draw (not a blank, nor one only a
+    // color table or bitmap draws).
+    bool hasOutline(int glyph) const;
+    // The file it was loaded from, and its face in it.
+    std::span<const uint8_t> data() const;
+    int faceIndex() const;
     float advance(int glyph, float pixelSize) const;
     float kerning(int left, int right, float pixelSize) const;
 
@@ -55,6 +67,35 @@ private:
     Font();
     struct Impl;
     std::unique_ptr<Impl> impl_;
+};
+
+// Fonts tried in order for each character, the first that has it drawing
+// it (LLFontGL's fallback list), then, if asked, the system's fonts
+// (SystemFonts); the first sets the line's metrics.
+class FontStack
+{
+public:
+    FontStack() = default;
+    explicit FontStack(std::vector<std::shared_ptr<const Font>> fonts, bool system = false);
+    // The built-in fonts, Inter then DejaVu Sans, then the system's. Empty
+    // if neither built-in font loads.
+    static FontStack builtin();
+
+    bool empty() const { return fonts_.empty(); }
+    const Font& primary() const { return *fonts_.front(); }
+
+    struct Pick
+    {
+        const Font* font = nullptr;
+        int glyph = 0;
+    };
+    // The first font with a glyph for `codepoint`; the primary's missing
+    // glyph (0) if none has one.
+    Pick find(char32_t codepoint) const;
+
+private:
+    std::vector<std::shared_ptr<const Font>> fonts_;
+    bool system_ = false;
 };
 
 } // namespace viewer::text

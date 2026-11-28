@@ -4,6 +4,7 @@
 
 #include "viewer/core/Log.hpp"
 #include "viewer/text/Font.hpp"
+#include "viewer/text/SystemFonts.hpp"
 
 #include <RmlUi/Core.h>
 
@@ -160,6 +161,37 @@ int keyModifiers(SDL_Keymod mod)
     return out;
 }
 
+// A character or two of each script the built-in fonts lack, for which
+// the system's fonts are found at the start (Gui::create).
+constexpr char32_t kScriptSamples[] = {
+    U'\u3042',     // Japanese: hiragana
+    U'\u30A2',     // katakana
+    U'\u6F22',     // kanji
+    U'\u4E2D',     // Chinese, simplified
+    U'\u8AAA',     // and traditional
+    U'\uD55C',     // Korean
+    U'\u0E01',     // Thai
+    U'\u0E81',     // Lao
+    U'\u1780',     // Khmer
+    U'\u1000',     // Myanmar
+    U'\u0915',     // Devanagari
+    U'\u0995',     // Bengali
+    U'\u0A15',     // Gurmukhi
+    U'\u0A95',     // Gujarati
+    U'\u0B95',     // Tamil
+    U'\u0C15',     // Telugu
+    U'\u0C95',     // Kannada
+    U'\u0D15',     // Malayalam
+    U'\u0D9A',     // Sinhala
+    U'\u0F40',     // Tibetan
+    U'\u1200',     // Ethiopic
+    U'\u13A0',     // Cherokee
+    U'\u1401',     // Canadian syllabics
+    U'\u16A0',     // runes
+    U'\U0001D4D0', // math script letters
+    U'\U0001D504', // math fraktur letters
+};
+
 } // namespace
 
 std::unique_ptr<Gui> Gui::create(SDL_GPUDevice* device, const Options& options)
@@ -181,16 +213,65 @@ std::unique_ptr<Gui> Gui::create(SDL_GPUDevice* device, const Options& options)
         return nullptr;
     }
     gui->initialised_ = true;
-    // The built-in font (kept by the text module for as long as the
-    // program runs, as RmlUi needs).
+    // The built-in fonts (kept by the text module for as long as the
+    // program runs, as RmlUi needs), both fallback faces: RmlUi tries them
+    // in this order for characters a document's own font lacks, so Inter
+    // first, then DejaVu Sans for what Inter has no glyph for.
     const std::span<const uint8_t> inter = text::Font::builtinData();
     if(!Rml::LoadFontFace(Rml::Span<const Rml::byte>(inter.data(), inter.size()), "Inter",
                           Rml::Style::FontStyle::Normal, Rml::Style::FontWeight::Auto, true))
     {
         log::error("the interface's font didn't load");
     }
+    const std::span<const uint8_t> dejavu = text::Font::builtinFallbackData();
+    if(!Rml::LoadFontFace(Rml::Span<const Rml::byte>(dejavu.data(), dejavu.size()), "DejaVu Sans",
+                          Rml::Style::FontStyle::Normal, Rml::Style::FontWeight::Auto, true))
+    {
+        log::error("the interface's fallback font didn't load");
+    }
+    // RmlUi can't ask for a font when it misses a character, so the
+    // system's fonts for a character or two of each script the built-in
+    // fonts lack are looked for now, away from this thread (reading them
+    // takes a while); each surface's update hands RmlUi what's found, as it
+    // does what world text finds later.
+    gui->fontFinder_ = std::jthread(
+        [](std::stop_token stop)
+        {
+            const text::FontStack builtin({text::Font::builtin(), text::Font::builtinFallback()});
+            const uint64_t started = SDL_GetTicks();
+            for(const char32_t c : kScriptSamples)
+            {
+                if(stop.stop_requested())
+                {
+                    return;
+                }
+                if(!builtin.empty() && builtin.find(c).glyph == 0)
+                {
+                    text::SystemFonts::instance().find(c);
+                }
+            }
+            log::info("interface: {} system fonts for other scripts ({} ms)",
+                      text::SystemFonts::instance().loadedCount(), SDL_GetTicks() - started);
+        });
     log::info("interface: RmlUi {}, documents in {}", Rml::GetVersion(), gui->documents_.string());
     return gui;
+}
+
+void Gui::addSystemFonts()
+{
+    const auto fonts = text::SystemFonts::instance().loaded();
+    for(; systemFonts_ < fonts.size(); systemFonts_++)
+    {
+        // The text module keeps the file as long as the program runs.
+        const std::span<const uint8_t> data = fonts[systemFonts_]->data();
+        const std::string family = "System fallback " + std::to_string(systemFonts_ + 1);
+        if(!Rml::LoadFontFace(Rml::Span<const Rml::byte>(data.data(), data.size()), family,
+                              Rml::Style::FontStyle::Normal, Rml::Style::FontWeight::Normal, true,
+                              fonts[systemFonts_]->faceIndex()))
+        {
+            log::warn("the interface couldn't use a system font ({})", family);
+        }
+    }
 }
 
 Gui::~Gui()
@@ -309,6 +390,10 @@ Rml::ElementDocument* Surface::reload()
 
 void Surface::update()
 {
+    if(text::SystemFonts::instance().loadedCount() != gui_.systemFonts_)
+    {
+        gui_.addSystemFonts();
+    }
     context_->Update();
 }
 
