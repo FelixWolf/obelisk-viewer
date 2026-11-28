@@ -58,6 +58,11 @@ struct TextLayout
     bool complete = true;
 };
 
+// Each character in the first of `fonts` that has it; the first sets the
+// line height and ascent.
+TextLayout layoutText(GlyphAtlas& atlas, const FontStack& fonts, std::string_view utf8,
+                      const LayoutOptions& options = {});
+// With one font (which must outlive the call).
 TextLayout layoutText(GlyphAtlas& atlas, const Font& font, std::string_view utf8,
                       const LayoutOptions& options = {});
 

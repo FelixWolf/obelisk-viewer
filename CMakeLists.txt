@@ -33,6 +33,7 @@ include(cmake/Licenses.cmake)
 # (cmake/Dependencies.cmake).
 viewer_license("${VIEWER_NAME}" "${PROJECT_SOURCE_DIR}/LICENSE")
 viewer_license("Inter (the font)" "${PROJECT_SOURCE_DIR}/assets/fonts/LICENSE-Inter.txt")
+viewer_license("DejaVu Sans (the fallback font)" "${PROJECT_SOURCE_DIR}/assets/fonts/LICENSE-DejaVu.txt")
 viewer_license("Second Life viewer artwork" "${PROJECT_SOURCE_DIR}/assets/LICENSE-artwork.txt")
 include(cmake/Dependencies.cmake)
 include(cmake/Shaders.cmake)

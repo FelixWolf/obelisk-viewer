@@ -525,9 +525,9 @@ private:
     uint32_t outlineWidth_ = 0;
     uint32_t outlineHeight_ = 0;
 
-    // Labels: the font, its glyphs (on the CPU, and as a texture), and this
+    // Labels: the fonts, their glyphs (on the CPU, and as a texture), and this
     // frame's glyph quads, those in the scene first, then the HUD's.
-    std::shared_ptr<const text::Font> font_;
+    text::FontStack fonts_;
     std::unique_ptr<text::GlyphAtlas> glyphs_;
     SDL_GPUTexture* glyphTexture_ = nullptr;
     SDL_GPUTransferBuffer* glyphTransfer_ = nullptr;
