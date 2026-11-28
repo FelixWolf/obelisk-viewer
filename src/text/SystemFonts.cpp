@@ -371,11 +371,12 @@ bool isBlank(char32_t c)
 }
 
 // Whether `font` draws `codepoint` (some fonts map characters to glyphs
-// that only a color table or a bitmap draws, which stb_truetype can't).
+// that only a bitmap or a color table other than COLR v0 draws, which
+// Font can't).
 bool draws(const Font& font, char32_t codepoint)
 {
     const int glyph = font.glyphIndex(codepoint);
-    return glyph != 0 && (font.hasOutline(glyph) || isBlank(codepoint));
+    return glyph != 0 && (font.hasOutline(glyph) || font.hasColor(glyph) || isBlank(codepoint));
 }
 
 std::shared_ptr<const Font> readFont(const Candidate& candidate)

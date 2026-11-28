@@ -45,6 +45,7 @@ struct PlacedGlyph
     glm::vec2 size{0.0f};
     glm::vec2 uv0{0.0f};
     glm::vec2 uv1{0.0f};
+    bool color = false; // in its own colors (Glyph::color)
 };
 
 struct TextLayout
@@ -58,8 +59,10 @@ struct TextLayout
     bool complete = true;
 };
 
-// Each character in the first of `fonts` that has it; the first sets the
-// line height and ascent.
+// Each character in the first of `fonts` that has it (FontStack::find,
+// asking for emoji or text if U+FE0F or U+FE0E follows it); the first sets
+// the line height and ascent. Characters that are never drawn (joiners,
+// variation selectors, tags, direction marks) take no room.
 TextLayout layoutText(GlyphAtlas& atlas, const FontStack& fonts, std::string_view utf8,
                       const LayoutOptions& options = {});
 // With one font (which must outlive the call).

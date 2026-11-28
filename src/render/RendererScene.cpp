@@ -612,7 +612,7 @@ bool Renderer::createPipelines()
     }
 
     // Labels (and panels, pointer lines): glyph quads (clip space position,
-    // atlas coordinates, color), premultiplied.
+    // atlas coordinates, color, flags), premultiplied.
     if(labelVert && labelFrag)
     {
         const SDL_GPUVertexBufferDescription buffer = {0, 32, SDL_GPU_VERTEXINPUTRATE_VERTEX, 0};
@@ -620,6 +620,7 @@ bool Renderer::createPipelines()
             {0, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT4, 0},
             {1, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2, 16},
             {2, 0, SDL_GPU_VERTEXELEMENTFORMAT_UBYTE4_NORM, 24},
+            {3, 0, SDL_GPU_VERTEXELEMENTFORMAT_UINT, 28},
         };
         SDL_GPUGraphicsPipelineCreateInfo info = {};
         info.vertex_shader = labelVert;

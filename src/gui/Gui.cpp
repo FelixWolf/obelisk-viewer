@@ -214,14 +214,24 @@ std::unique_ptr<Gui> Gui::create(SDL_GPUDevice* device, const Options& options)
     }
     gui->initialised_ = true;
     // The built-in fonts (kept by the text module for as long as the
-    // program runs, as RmlUi needs), both fallback faces: RmlUi tries them
+    // program runs, as RmlUi needs), all fallback faces: RmlUi tries them
     // in this order for characters a document's own font lacks, so Inter
-    // first, then DejaVu Sans for what Inter has no glyph for.
+    // first, then Twemoji in color for U+1F000 to U+1FFFF only (as the
+    // official viewer has its emoji font draw only those: symbols such as
+    // U+263A stay DejaVu's), then DejaVu Sans for what Inter has no glyph
+    // for.
     const std::span<const uint8_t> inter = text::Font::builtinData();
     if(!Rml::LoadFontFace(Rml::Span<const Rml::byte>(inter.data(), inter.size()), "Inter",
                           Rml::Style::FontStyle::Normal, Rml::Style::FontWeight::Auto, true))
     {
         log::error("the interface's font didn't load");
+    }
+    const std::span<const uint8_t> emoji = text::Font::builtinEmojiRangeData();
+    if(emoji.empty() ||
+       !Rml::LoadFontFace(Rml::Span<const Rml::byte>(emoji.data(), emoji.size()), "Twemoji",
+                          Rml::Style::FontStyle::Normal, Rml::Style::FontWeight::Auto, true))
+    {
+        log::error("the interface's emoji font didn't load");
     }
     const std::span<const uint8_t> dejavu = text::Font::builtinFallbackData();
     if(!Rml::LoadFontFace(Rml::Span<const Rml::byte>(dejavu.data(), dejavu.size()), "DejaVu Sans",

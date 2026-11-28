@@ -856,7 +856,11 @@ folder instead, and F5 reads them again, so they can be edited while the
 viewer runs.
 - `gui::Gui` sets RmlUi up: its system interface (time, log, clipboard,
   the keyboard a text field asks for), its renderer, and the built-in fonts
-  (Inter, then DejaVu Sans, both fallback faces, through FreeType), then
+  (Inter, then Twemoji, then DejaVu Sans, all fallback faces, through
+  FreeType; Twemoji from a copy whose character map has only U+1F000 to
+  U+1FFFF, as the official viewer's emoji font draws only those, so
+  symbols such as U+263A stay DejaVu's; FreeType draws its color layers
+  and RmlUi keeps them in color), then
   the system's fonts for other scripts as fallback faces too: RmlUi can't
   ask for a font when it misses a character, so `Gui::create` looks, on a
   thread, for fonts for a sample character or two of each script (CJK,
@@ -1102,7 +1106,17 @@ on Linux, loaded at run time with dlopen so none is needed to run;
 DirectWrite's on Windows, where the official viewer lists files in
 fonts.xml instead; each file read once and kept, each character's answer
 remembered, misses too; fonts whose glyph has no outline, color emoji and
-bitmap fonts, passed over), rasterizes glyphs the first time they're needed into a coverage atlas
+bitmap fonts, passed over), and draws emoji in color from Twemoji (Mozilla's
+COLR v0 build, `assets/fonts`, CC-BY 4.0; the official viewer bundles the
+same art as SVG): tried first for U+1F000 to U+1FFFF and for characters
+followed by U+FE0F (not those followed by U+FE0E), last for anything else.
+Its glyphs' layers are each rasterized and blended in their palette
+colors (`Font::rasterize`, `Bitmap::color`); the atlas is RGBA,
+premultiplied, coverage glyphs white, and a color glyph's quad is flagged
+so `label.frag` draws its colors faded by the text's alpha. Characters
+never drawn (joiners, variation selectors, tags, direction marks) take no
+room. Emoji sequences (skin tones, ZWJ families, flags) aren't joined:
+their parts are drawn one by one, as the official viewer does. It rasterizes glyphs the first time they're needed into an atlas
 (`GlyphAtlas`, shelf packed, cleared and refilled when full), and lays out
 UTF-8 text (`layoutText`: line breaks, word wrap, kerning, alignment, glyphs
 at whole pixels so text stays sharp).
