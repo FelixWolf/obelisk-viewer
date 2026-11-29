@@ -329,7 +329,7 @@ std::vector<SettingDefinition> viewerSettings()
                       {.page = "Interface",
                        .label = "Theme",
                        .description = "The colours of the menus and pages.",
-                       .choices = {{"default", "Default"}}}),
+                       .choices = {{"default", "Default"}, {"vintage", "Vintage"}}}),
 
         // --- Developer --------------------------------------------------------------
         defineSetting(kDeveloper, false,
