@@ -436,6 +436,7 @@ std::unique_ptr<App> App::create(const AppOptions& options, std::unique_ptr<Sett
         app->gui_ = gui::Gui::create(app->renderer_->device(), guiOptions);
         if(app->gui_)
         {
+            app->gui_->setTheme(config.get(kTheme));
             // A text field on a page takes the keyboard: the window's text
             // input on (and off again after).
             app->gui_->setKeyboard(
@@ -1160,6 +1161,13 @@ void App::applySettings(const std::vector<std::string>& names)
         else if(name == kDeveloper.name)
         {
             developer_ = s.get(kDeveloper);
+        }
+        else if(name == kTheme.name)
+        {
+            if(gui_)
+            {
+                gui_->setTheme(s.get(kTheme));
+            }
         }
         // The rest (restart: true) are read only at the start (create).
     }

@@ -2,6 +2,7 @@
 <head>
     <title>Main menu</title>
     <link type="text/rcss" href="theme.rcss"/>
+    <link type="text/rcss" href="themes.rcss"/>
     <link type="text/rcss" href="profile.rcss"/>
     <link type="text/rcss" href="main_menu.rcss"/>
 </head>

@@ -5,7 +5,8 @@
 // only set in the file or with --setting NAME VALUE). To add one: a key
 // here, its definition in ViewerSettings.cpp, and where the app reads it
 // (App::create for those read at the start, App::applySettings for those
-// that apply at once).
+// that apply at once). A theme: its block in assets/ui/themes.rcss, and a
+// choice of kTheme's.
 
 #include "Settings.hpp"
 
@@ -64,6 +65,8 @@ inline constexpr SettingKey<std::string> kVrTurning{"vr.turning"};  // "snap", "
 inline constexpr SettingKey<int32_t> kVrSnapAngle{"vr.snap_angle"}; // degrees
 inline constexpr SettingKey<int32_t> kVrTurnSpeed{"vr.turn_speed"}; // degrees a second
 inline constexpr SettingKey<double> kVrOverscan{"vr.overscan"};     // percent a side
+// Interface.
+inline constexpr SettingKey<std::string> kTheme{"interface.theme"}; // "default"
 // Developer.
 inline constexpr SettingKey<bool> kDeveloper{"developer.windows"};
 

@@ -1,0 +1,15 @@
+/* The interface's themes besides the default (theme.rcss's own colours).
+   Each is a block that sets theme.rcss's palette again, all of it or only
+   what it changes, and is shown when the Theme setting names it
+   (interface.theme; its choices are in ViewerSettings.cpp):
+
+   @media (theme: NAME)
+   {
+       body
+       {
+           --frame-bg: #...;
+           ...
+       }
+   }
+
+   Linked right after theme.rcss, so its body wins over theme.rcss's. */
