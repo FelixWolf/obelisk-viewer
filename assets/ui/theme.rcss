@@ -10,6 +10,98 @@
    round. Raised things cast a soft shadow (box-shadow), and sunk ones
    have one cast into them from their top edge (inset). */
 
+/* The palette: every colour the shared look uses, set on body so each page
+   inherits it. A theme sets these again (and only these). A "face" is a
+   gradient's colour stops, top to bottom; "edges" are a border's colours,
+   top right bottom left (lit then shaded for raised, the other way round
+   for sunk); "emboss" is the shadow under text standing up from a face. */
+body
+{
+    --text: #e8ecf4;
+    --text-muted: #c0cae8;
+    --text-label: #c4cff0;
+    --text-title: #f4f6fc;
+
+    --frame-bg: #3a4c8e;
+    --frame-face: #4b60aa 0%, #3c4e90 40%, #2e3d74 100%;
+    --frame-edges: #7f93d8 #24305c #1a2346 #5b6fb6;
+    --frame-emboss: #1a2346;
+
+    --inset-bg: #5468aa;
+    --inset-face: #485ca0 0%, #586cb0 30%, #6478bc 100%;
+    --inset-edges: #1c2550 #8ea0e0 #9cb0ec #222c5c;
+    --inset-shadow: #0a103080;
+
+    --card-bg: #2a3a78c8;
+    --card-edges: #a0b2ee80 #1a234680 #121a3a90 #8094d870;
+    --card-shadow: #0a103060;
+
+    --well-bg: #1e2852;
+    --well-face: #1a2348, #2a3768;
+    --well-edges: #141b38 #6a7ec4 #8496da #1c2550;
+    --well-shadow: #000000a0;
+
+    --sunk-bg: #1c2550c0;
+    --sunk-edges: #121a3a #6a7ec4 #8496da #161e44;
+    --sunk-shadow: #00000080;
+
+    --key-text: #ffffff;
+    --key-text-on: #ffd676;
+    --key-emboss: #1a2346;
+    --key-bg: #6a7cbc;
+    --key-face: #8c9ed8 0%, #6a7cbc 50%, #56689e 100%;
+    --key-face-hover: #9cb0e6 0%, #7a8cca 50%, #6476ac 100%;
+    --key-face-pressed: #3e4c84 0%, #52629e 55%, #6070aa 100%;
+    --key-edges: #c4d0f4 #3c4a80 #2c3866 #a0b2e8;
+    --key-edges-pressed: #222c58 #7e90cc #b0c0ee #2e3a6a;
+    --key-shadow: #0a103070;
+
+    --key-off-text: #a8b4dc;
+    --key-off-bg: #3a4a86;
+    --key-off-edge: #4a5a98;
+
+    /* Orange: the thing to do. */
+    --accent-emboss: #7a3e00;
+    --accent-bg: #eda21c;
+    --accent-face: #fbc85a 0%, #f0a422 50%, #de8a10 100%;
+    --accent-face-hover: #ffd676 0%, #f8b232 50%, #ea9a1c 100%;
+    --accent-face-pressed: #b86a06 0%, #d4880e 55%, #e49a1e 100%;
+    --accent-edges: #ffe3a0 #c27410 #8e5004 #f6c25a;
+    --accent-edges-pressed: #7a4402 #e8a02c #ffd17a #94560a;
+    --accent-text-pressed: #fff4dc;
+
+    /* Red: what ends or undoes something; muted until pointed at. */
+    --danger-text: #f4dce2;
+    --danger-emboss: #3a1a28;
+    --danger-bg: #8a6476;
+    --danger-face: #a68494 0%, #8a6476 50%, #765264 100%;
+    --danger-edges: #d4bcc8 #4e3442 #3c2634 #b8a0ae;
+    --danger-text-hover: #ffffff;
+    --danger-emboss-hover: #5a0a0a;
+    --danger-face-hover: #f46a6a 0%, #dc3434 50%, #c01e1e 100%;
+    --danger-edges-hover: #ffb0b0 #9a1616 #700c0c #f07070;
+    --danger-face-pressed: #a01414 0%, #c42424 55%, #d83a3a 100%;
+    --danger-edges-pressed: #5e0808 #e04848 #ff9a9a #861010;
+
+    --field-text: #ffffff;
+    --field-bg: #1c2550;
+    --field-shadow: #00000090;
+    --focus: #ffc24a;
+    --selection-text: #ffffff;
+    --selection-bg: #e8961a;
+
+    --check-on-face: #fbc85a, #de8a10;
+
+    --scroll-track: #1c255080;
+    --scroll-bar: #ffffff48;
+    --scroll-bar-hover: #ffffff70;
+    --scroll-bar-pressed: #f0a422;
+
+    --rim: #f2f4fa;
+    --rim-bg: #2e3d74;
+    --rim-shadow: #0a103080;
+}
+
 body, div, h1, h2, h3, p, section, header, nav, footer
 {
     display: block;
@@ -19,53 +111,53 @@ body
 {
     font-family: Inter;
     font-size: 20dp;
-    color: #e8ecf4;
+    color: var(--text);
 }
 
 h1 { font-size: 30dp; margin: 0 0 12dp 0; }
 h2 { font-size: 24dp; margin: 0 0 10dp 0; }
-h3 { font-size: 16dp; color: #c4cff0; margin: 0 0 6dp 0; text-transform: uppercase; letter-spacing: 1dp; }
+h3 { font-size: 16dp; color: var(--text-label); margin: 0 0 6dp 0; text-transform: uppercase; letter-spacing: 1dp; }
 
-.muted { color: #c0cae8; }
+.muted { color: var(--text-muted); }
 
 /* The frame: a page's outside, raised. */
 .frame
 {
     box-sizing: border-box;
     border-radius: 22dp;
-    background-color: #3a4c8e;
-    decorator: linear-gradient(180deg, #4b60aa 0%, #3c4e90 40%, #2e3d74 100%);
+    background-color: var(--frame-bg);
+    decorator: linear-gradient(180deg, var(--frame-face));
     border-width: 1dp;
-    border-color: #7f93d8 #24305c #1a2346 #5b6fb6;
+    border-color: var(--frame-edges);
 }
 /* A heading on the frame, embossed. */
 .frame-title
 {
     font-size: 40dp;
-    color: #f4f6fc;
-    font-effect: shadow(0 2dp #1a2346);
+    color: var(--text-title);
+    font-effect: shadow(0 2dp var(--frame-emboss));
 }
 
 /* An inset: where a page's contents are, sunk into the frame. */
 .inset
 {
     border-radius: 16dp;
-    background-color: #5468aa;
-    decorator: linear-gradient(180deg, #485ca0 0%, #586cb0 30%, #6478bc 100%);
+    background-color: var(--inset-bg);
+    decorator: linear-gradient(180deg, var(--inset-face));
     border-width: 1dp;
-    border-color: #1c2550 #8ea0e0 #9cb0ec #222c5c;
-    box-shadow: #0a103080 0 4dp 10dp 0 inset;
+    border-color: var(--inset-edges);
+    box-shadow: var(--inset-shadow) 0 4dp 10dp 0 inset;
 }
 
 /* A card: raised a little from an inset. */
 .card
 {
-    background-color: #2a3a78c8;
+    background-color: var(--card-bg);
     border-radius: 14dp;
     padding: 18dp 22dp;
     border-width: 1dp;
-    border-color: #a0b2ee80 #1a234680 #121a3a90 #8094d870;
-    box-shadow: #0a103060 0 3dp 8dp 0;
+    border-color: var(--card-edges);
+    box-shadow: var(--card-shadow) 0 3dp 8dp 0;
 }
 
 /* A well: a dark hole, for a key to sit in or text to be read in. */
@@ -73,20 +165,20 @@ h3 { font-size: 16dp; color: #c4cff0; margin: 0 0 6dp 0; text-transform: upperca
 {
     padding: 3dp;
     border-radius: 11dp;
-    background-color: #1e2852;
-    decorator: linear-gradient(180deg, #1a2348, #2a3768);
+    background-color: var(--well-bg);
+    decorator: linear-gradient(180deg, var(--well-face));
     border-width: 1dp;
-    border-color: #141b38 #6a7ec4 #8496da #1c2550;
-    box-shadow: #000000a0 0 2dp 4dp 0 inset;
+    border-color: var(--well-edges);
+    box-shadow: var(--well-shadow) 0 2dp 4dp 0 inset;
 }
 /* Something to read, sunk the same way (no gradient: it may scroll). */
 .sunk
 {
     border-radius: 12dp;
-    background-color: #1c2550c0;
+    background-color: var(--sunk-bg);
     border-width: 1dp;
-    border-color: #121a3a #6a7ec4 #8496da #161e44;
-    box-shadow: #00000080 0 3dp 6dp 0 inset;
+    border-color: var(--sunk-edges);
+    box-shadow: var(--sunk-shadow) 0 3dp 6dp 0 inset;
 }
 
 /* A key: a raised, bevelled button. Slate unless it's orange (the thing
@@ -99,67 +191,67 @@ h3 { font-size: 16dp; color: #c4cff0; margin: 0 0 6dp 0; text-transform: upperca
     text-align: center;
     border-radius: 9dp;
     border-width: 1dp;
-    color: #ffffff;
+    color: var(--key-text);
     cursor: pointer;
-    font-effect: shadow(0 2dp #1a2346);
-    background-color: #6a7cbc;
-    decorator: linear-gradient(180deg, #8c9ed8 0%, #6a7cbc 50%, #56689e 100%);
-    border-color: #c4d0f4 #3c4a80 #2c3866 #a0b2e8;
-    box-shadow: #0a103070 0 2dp 3dp 0;
+    font-effect: shadow(0 2dp var(--key-emboss));
+    background-color: var(--key-bg);
+    decorator: linear-gradient(180deg, var(--key-face));
+    border-color: var(--key-edges);
+    box-shadow: var(--key-shadow) 0 2dp 3dp 0;
 }
-.key:hover { decorator: linear-gradient(180deg, #9cb0e6 0%, #7a8cca 50%, #6476ac 100%); }
+.key:hover { decorator: linear-gradient(180deg, var(--key-face-hover)); }
 .key:active, .key.on, .key.active
 {
     box-shadow: none;
-    decorator: linear-gradient(180deg, #3e4c84 0%, #52629e 55%, #6070aa 100%);
-    border-color: #222c58 #7e90cc #b0c0ee #2e3a6a;
+    decorator: linear-gradient(180deg, var(--key-face-pressed));
+    border-color: var(--key-edges-pressed);
 }
-.key.on { color: #ffd676; }
+.key.on { color: var(--key-text-on); }
 
 .key.orange
 {
-    font-effect: shadow(0 2dp #7a3e00);
-    background-color: #eda21c;
-    decorator: linear-gradient(180deg, #fbc85a 0%, #f0a422 50%, #de8a10 100%);
-    border-color: #ffe3a0 #c27410 #8e5004 #f6c25a;
+    font-effect: shadow(0 2dp var(--accent-emboss));
+    background-color: var(--accent-bg);
+    decorator: linear-gradient(180deg, var(--accent-face));
+    border-color: var(--accent-edges);
 }
-.key.orange:hover { decorator: linear-gradient(180deg, #ffd676 0%, #f8b232 50%, #ea9a1c 100%); }
+.key.orange:hover { decorator: linear-gradient(180deg, var(--accent-face-hover)); }
 .key.orange:active, .key.orange.on, .key.orange.active
 {
-    decorator: linear-gradient(180deg, #b86a06 0%, #d4880e 55%, #e49a1e 100%);
-    border-color: #7a4402 #e8a02c #ffd17a #94560a;
-    color: #fff4dc;
+    decorator: linear-gradient(180deg, var(--accent-face-pressed));
+    border-color: var(--accent-edges-pressed);
+    color: var(--accent-text-pressed);
 }
 
 .key.red
 {
-    color: #f4dce2;
-    font-effect: shadow(0 2dp #3a1a28);
-    background-color: #8a6476;
-    decorator: linear-gradient(180deg, #a68494 0%, #8a6476 50%, #765264 100%);
-    border-color: #d4bcc8 #4e3442 #3c2634 #b8a0ae;
+    color: var(--danger-text);
+    font-effect: shadow(0 2dp var(--danger-emboss));
+    background-color: var(--danger-bg);
+    decorator: linear-gradient(180deg, var(--danger-face));
+    border-color: var(--danger-edges);
 }
 .key.red:hover
 {
-    color: #ffffff;
-    font-effect: shadow(0 2dp #5a0a0a);
-    decorator: linear-gradient(180deg, #f46a6a 0%, #dc3434 50%, #c01e1e 100%);
-    border-color: #ffb0b0 #9a1616 #700c0c #f07070;
+    color: var(--danger-text-hover);
+    font-effect: shadow(0 2dp var(--danger-emboss-hover));
+    decorator: linear-gradient(180deg, var(--danger-face-hover));
+    border-color: var(--danger-edges-hover);
 }
 .key.red:active
 {
-    decorator: linear-gradient(180deg, #a01414 0%, #c42424 55%, #d83a3a 100%);
-    border-color: #5e0808 #e04848 #ff9a9a #861010;
+    decorator: linear-gradient(180deg, var(--danger-face-pressed));
+    border-color: var(--danger-edges-pressed);
 }
 
 .key.off, .key.off:hover, .key.off:active
 {
     decorator: none;
     font-effect: none;
-    background-color: #3a4a86;
-    border-color: #4a5a98;
+    background-color: var(--key-off-bg);
+    border-color: var(--key-off-edge);
     box-shadow: none;
-    color: #a8b4dc;
+    color: var(--key-off-text);
     cursor: default;
 }
 
@@ -168,15 +260,15 @@ input.field
 {
     box-sizing: border-box;
     border-radius: 10dp;
-    background-color: #1c2550;
+    background-color: var(--field-bg);
     border-width: 1dp;
-    border-color: #121a3a #6a7ec4 #8496da #161e44;
-    box-shadow: #00000090 0 2dp 5dp 0 inset;
-    color: #ffffff;
+    border-color: var(--sunk-edges);
+    box-shadow: var(--field-shadow) 0 2dp 5dp 0 inset;
+    color: var(--field-text);
     cursor: text;
 }
-input.field:focus { border-bottom-color: #ffc24a; border-right-color: #ffc24a; }
-input.field selection { background-color: #e8961a; color: #ffffff; }
+input.field:focus { border-bottom-color: var(--focus); border-right-color: var(--focus); }
+input.field selection { background-color: var(--selection-bg); color: var(--selection-text); }
 
 /* A check box: a little well, an orange key in it when ticked. */
 .check
@@ -193,14 +285,14 @@ input.field selection { background-color: #e8961a; color: #ffffff; }
     margin-right: 12dp;
     padding: 2dp;
     border-radius: 6dp;
-    background-color: #1e2852;
+    background-color: var(--well-bg);
     border-width: 1dp;
-    border-color: #141b38 #6a7ec4 #8496da #1c2550;
+    border-color: var(--well-edges);
 }
 .check.on .box
 {
-    decorator: linear-gradient(180deg, #fbc85a, #de8a10);
-    border-color: #ffe3a0 #c27410 #8e5004 #f6c25a;
+    decorator: linear-gradient(180deg, var(--check-on-face));
+    border-color: var(--accent-edges);
 }
 
 /* Scrollbars: RmlUi gives them no size of their own (unstyled, one takes
@@ -218,21 +310,21 @@ scrollbarhorizontal
 scrollbarvertical slidertrack,
 scrollbarhorizontal slidertrack
 {
-    background-color: #1c255080;
+    background-color: var(--scroll-track);
     border-radius: 6dp;
 }
 scrollbarvertical sliderbar,
 scrollbarhorizontal sliderbar
 {
-    background-color: #ffffff48;
+    background-color: var(--scroll-bar);
     border-radius: 6dp;
 }
 scrollbarvertical sliderbar { min-height: 40dp; }
 scrollbarhorizontal sliderbar { min-width: 40dp; }
 scrollbarvertical sliderbar:hover,
-scrollbarhorizontal sliderbar:hover { background-color: #ffffff70; }
+scrollbarhorizontal sliderbar:hover { background-color: var(--scroll-bar-hover); }
 scrollbarvertical sliderbar:active,
-scrollbarhorizontal sliderbar:active { background-color: #f0a422; }
+scrollbarhorizontal sliderbar:active { background-color: var(--scroll-bar-pressed); }
 scrollbarcorner { background-color: transparent; }
 
 /* A picture on a round white rim, raised; the picture's corners clipped to
@@ -240,10 +332,10 @@ scrollbarcorner { background-color: transparent; }
 .rim
 {
     border-radius: 999dp; /* scaled down to a circle */
-    border: 3dp #f2f4fa;
-    background-color: #2e3d74;
+    border: 3dp var(--rim);
+    background-color: var(--rim-bg);
     overflow: hidden;
-    box-shadow: #0a103080 0 3dp 6dp 0;
+    box-shadow: var(--rim-shadow) 0 3dp 6dp 0;
 }
 .rim .picture
 {
