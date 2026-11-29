@@ -7,6 +7,8 @@
 //
 // Shape (visual parameters) is applied by Shape.hpp; no animation yet.
 
+#include "viewer/avatar/JointLimits.hpp"
+
 #include <glm/glm.hpp>
 #include <glm/gtc/quaternion.hpp>
 
@@ -181,6 +183,11 @@ struct BaseAvatar
     glm::vec3 pelvisBind{0.0f};   // the pelvis position the meshes were made with
     float pelvisToFoot = 0.0f;
     float bodyHeight = 0.0f;
+    // How far IK may turn each joint (avatar_ik_limits.xml, our own; none if
+    // the file isn't there). If the file is there but can't be used, the
+    // avatar loads without them and `jointLimitsError` says why.
+    JointLimits jointLimits;
+    std::string jointLimitsError;
 
     static std::expected<BaseAvatar, std::string> load(const std::filesystem::path& directory);
 };

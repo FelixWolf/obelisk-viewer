@@ -613,6 +613,18 @@ std::expected<BaseAvatar, std::string> BaseAvatar::load(const std::filesystem::p
             avatar.transmitted.push_back(id);
         }
     }
+    avatar.jointLimits.assign(avatar.skeleton.joints.size(), std::nullopt);
+    if(const auto file = directory / "avatar_ik_limits.xml"; std::filesystem::exists(file))
+    {
+        if(auto limits = loadJointLimits(file, avatar.skeleton))
+        {
+            avatar.jointLimits = std::move(*limits);
+        }
+        else
+        {
+            avatar.jointLimitsError = limits.error();
+        }
+    }
     return avatar;
 }
 

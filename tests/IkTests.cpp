@@ -86,14 +86,33 @@ TEST_CASE("IK: a hand reaches for a point, the elbow bending down; weight eases 
     CHECK(glm::length(between - target) > 0.01f);
     CHECK(glm::length(between - wrist) > 0.01f);
 
-    // A rotation for the hand (VR): the wrist takes it.
-    std::vector<JointPose> turned = rest;
-    const glm::quat palm = glm::angleAxis(0.5f, glm::vec3(0.0f, 0.0f, 1.0f));
-    goals.rightHand = IkGoals::Effector{target, palm, 1.0f};
-    applyIk(*r.base, r.shape, r.joints, goals, turned);
-    const glm::quat wristWorld =
-        poseFrames(*r.base, r.shape, turned)[static_cast<size_t>(r.joints.rightArm[2])].rotation;
-    CHECK(std::abs(glm::dot(wristWorld, palm)) > 0.9999f);
+    // A rotation for the hand (VR): the wrist takes it, as far as it bends
+    // (here, the hand flexed 30 degrees from the forearm; past 70, no
+    // further).
+    const size_t wristJoint = static_cast<size_t>(r.joints.rightArm[2]);
+    goals.rightHand = IkGoals::Effector{target, std::nullopt, 1.0f};
+    std::vector<JointPose> straight = rest;
+    applyIk(*r.base, r.shape, r.joints, goals, straight);
+    const glm::quat forearm = poseFrames(*r.base, r.shape, straight)[wristJoint].rotation;
+    const glm::vec3 flex(1.0f, 0.0f, 0.0f); // the right hand's down, at rest
+    for(const float degrees : {30.0f, 120.0f})
+    {
+        std::vector<JointPose> turned = rest;
+        const glm::quat palm = forearm * glm::angleAxis(glm::radians(degrees), flex);
+        goals.rightHand = IkGoals::Effector{target, palm, 1.0f};
+        applyIk(*r.base, r.shape, r.joints, goals, turned);
+        const glm::quat wristWorld = poseFrames(*r.base, r.shape, turned)[wristJoint].rotation;
+        const glm::quat local = *turned[wristJoint].rotation;
+        if(degrees < 70.0f)
+        {
+            CHECK(std::abs(glm::dot(wristWorld, palm)) > 0.9999f);
+        }
+        else
+        {
+            CHECK(std::abs(glm::dot(wristWorld, palm)) < 0.99f);
+            CHECK(glm::degrees(glm::angle(local)) == doctest::Approx(70.0f).epsilon(0.02));
+        }
+    }
 }
 
 TEST_CASE("IK: the head looks at a point, up to a limit; the eyes follow")
@@ -180,15 +199,32 @@ TEST_CASE("IK: in VR the spine reaches for the headset, the head taking its rota
     const Rig r = rig();
     std::vector<JointPose> rest(r.base->skeleton.joints.size());
     const glm::vec3 head = at(r, rest, r.joints.head);
-    std::vector<JointPose> pose = rest;
     IkGoals goals;
     const glm::quat turn = glm::angleAxis(0.4f, glm::vec3(0.0f, 0.0f, 1.0f));
-    goals.head = IkGoals::Effector{head + glm::vec3(0.1f, 0.05f, -0.05f), turn, 1.0f};
+    // Turned where it is: the head takes the turn.
+    std::vector<JointPose> turned = rest;
+    goals.head = IkGoals::Effector{head, turn, 1.0f};
+    applyIk(*r.base, r.shape, r.joints, goals, turned);
+    const glm::quat headWorld =
+        poseFrames(*r.base, r.shape, turned)[static_cast<size_t>(r.joints.head)].rotation;
+    CHECK(std::abs(glm::dot(headWorld, turn)) > 0.9999f);
+
+    // Leaning forward, left and down: the head gets there, and the spine
+    // stays within its joints' limits.
+    std::vector<JointPose> pose = rest;
+    goals.head = IkGoals::Effector{head + glm::vec3(0.06f, 0.03f, -0.02f), turn, 1.0f};
     applyIk(*r.base, r.shape, r.joints, goals, pose);
     CHECK(glm::length(at(r, pose, r.joints.head) - goals.head->position) < 0.01f);
-    const glm::quat headWorld =
-        poseFrames(*r.base, r.shape, pose)[static_cast<size_t>(r.joints.head)].rotation;
-    CHECK(std::abs(glm::dot(headWorld, turn)) > 0.9999f);
+    for(const int joint : {r.joints.torso, r.joints.chest, r.joints.neck, r.joints.head})
+    {
+        const auto& limit = r.base->jointLimits[static_cast<size_t>(joint)];
+        if(!limit)
+        {
+            continue;
+        }
+        const glm::quat q = *pose[static_cast<size_t>(joint)].rotation;
+        CHECK(std::abs(glm::dot(limit->clamp(q), q)) > 0.9999f);
+    }
 }
 
 TEST_CASE("IK: bone numbers as the official viewer's, and chain goals by them")
@@ -212,8 +248,15 @@ TEST_CASE("IK: bone numbers as the official viewer's, and chain goals by them")
     const glm::vec3 shoulder = at(r, rest, r.joints.leftArm[0]);
     IkGoals goals;
     goals.avatarSpace = true;
-    const glm::quat turn = glm::angleAxis(0.5f, glm::vec3(1.0f, 0.0f, 0.0f));
-    goals.chains.push_back({wrist, 3, {shoulder + glm::vec3(0.3f, 0.25f, -0.1f), turn, 1.0f}});
+    const glm::vec3 reachFor = shoulder + glm::vec3(0.3f, 0.25f, -0.1f);
+    goals.chains.push_back({wrist, 3, {reachFor, std::nullopt, 1.0f}});
+    std::vector<JointPose> plain = rest;
+    applyIk(*r.base, r.shape, r.joints, goals, plain);
+    // The hand flexed down 30 degrees from the forearm (within the wrist's
+    // limits).
+    const glm::quat turn = poseFrames(*r.base, r.shape, plain)[static_cast<size_t>(wrist)].rotation *
+                           glm::angleAxis(glm::radians(-30.0f), glm::vec3(1.0f, 0.0f, 0.0f));
+    goals.chains[0].goal.rotation = turn;
     std::vector<JointPose> pose = rest;
     applyIk(*r.base, r.shape, r.joints, goals, pose);
     CHECK(glm::length(at(r, pose, wrist) - goals.chains[0].goal.position) < 0.01f);
@@ -224,4 +267,103 @@ TEST_CASE("IK: bone numbers as the official viewer's, and chain goals by them")
     // The collar above the chain stays as it was.
     const int collar = s.joints[static_cast<size_t>(r.joints.leftArm[0])].parent;
     CHECK(!pose[static_cast<size_t>(collar)].rotation);
+}
+
+namespace
+{
+
+JointLimit::Range degrees(float min, float max)
+{
+    return {glm::radians(min), glm::radians(max)};
+}
+
+// The left arm limited in code (not avatar_ik_limits.xml, which is tuned by
+// hand): the elbow a hinge bending forward, the shoulder a lopsided cone.
+Rig limitedArm()
+{
+    Rig r = rig();
+    r.base->jointLimits.assign(r.base->skeleton.joints.size(), std::nullopt);
+    JointLimit elbow; // the arm along +Y: about -Z bends forward
+    elbow.swingX = degrees(0.0f, 0.0f);
+    elbow.twist = degrees(-2.0f, 2.0f);
+    elbow.swingZ = degrees(-150.0f, 0.0f);
+    JointLimit shoulder;
+    shoulder.swingX = degrees(-95.0f, 90.0f);
+    shoulder.twist = degrees(-90.0f, 90.0f);
+    shoulder.swingZ = degrees(-120.0f, 40.0f);
+    r.base->jointLimits[static_cast<size_t>(r.joints.leftArm[1])] = elbow;
+    r.base->jointLimits[static_cast<size_t>(r.joints.leftArm[0])] = shoulder;
+    return r;
+}
+
+// The angle between the upper arm and the forearm (0: straight).
+float elbowBend(const Rig& r, const std::vector<JointPose>& pose)
+{
+    const glm::vec3 s = at(r, pose, r.joints.leftArm[0]);
+    const glm::vec3 e = at(r, pose, r.joints.leftArm[1]);
+    const glm::vec3 w = at(r, pose, r.joints.leftArm[2]);
+    return glm::degrees(std::acos(
+        std::clamp(glm::dot(glm::normalize(e - s), glm::normalize(w - e)), -1.0f, 1.0f)));
+}
+
+bool withinLimit(const Rig& r, const std::vector<JointPose>& pose, int joint)
+{
+    const auto& limit = r.base->jointLimits[static_cast<size_t>(joint)];
+    const glm::quat q = pose[static_cast<size_t>(joint)].rotation.value_or(glm::quat(1, 0, 0, 0));
+    return !limit || std::abs(glm::dot(limit->clamp(q), q)) > 0.9999f;
+}
+
+} // namespace
+
+TEST_CASE("IK: with joint limits, an elbow bends about its hinge, no further than it can")
+{
+    const Rig r = limitedArm();
+    std::vector<JointPose> rest(r.base->skeleton.joints.size());
+    const glm::vec3 shoulder = at(r, rest, r.joints.leftArm[0]);
+    const size_t elbow = static_cast<size_t>(r.joints.leftArm[1]);
+
+    // Reaching forward and in: the hand gets there, the elbow turning about
+    // its own axis (Z) only, its shoulder twisted to make that the bend.
+    IkGoals goals;
+    goals.leftHand = IkGoals::Effector{shoulder + glm::vec3(0.3f, 0.05f, -0.1f), std::nullopt, 1.0f};
+    std::vector<JointPose> pose = rest;
+    applyIk(*r.base, r.shape, r.joints, goals, pose);
+    CHECK(glm::length(at(r, pose, r.joints.leftArm[2]) - goals.leftHand->position) < 0.01f);
+    const glm::quat hinge = *pose[elbow].rotation;
+    CHECK(std::abs(hinge.x) < 1e-3f);
+    CHECK(std::abs(hinge.y) < 0.02f); // up to the 2 degrees of twist
+    CHECK(elbowBend(r, pose) > 10.0f);
+
+    // At the shoulder itself: the elbow folds as far as it goes (150
+    // degrees), not flat.
+    goals.leftHand->position = shoulder + glm::vec3(0.02f, 0.01f, 0.0f);
+    std::vector<JointPose> folded = rest;
+    applyIk(*r.base, r.shape, r.joints, goals, folded);
+    CHECK(elbowBend(r, folded) <= 150.5f);
+    CHECK(elbowBend(r, folded) > 120.0f);
+    CHECK(withinLimit(r, folded, r.joints.leftArm[1]));
+
+    // Without limits, the same reach folds it flatter.
+    Rig plain = rig();
+    std::vector<JointPose> unlimited = rest;
+    plain.base->jointLimits.assign(plain.base->skeleton.joints.size(), std::nullopt);
+    applyIk(*plain.base, plain.shape, plain.joints, goals, unlimited);
+    CHECK(elbowBend(plain, unlimited) > 155.0f);
+}
+
+TEST_CASE("IK: with joint limits, a reach behind the back stops where the shoulder does")
+{
+    const Rig r = limitedArm();
+    std::vector<JointPose> rest(r.base->skeleton.joints.size());
+    const glm::vec3 shoulder = at(r, rest, r.joints.leftArm[0]);
+    IkGoals goals;
+    goals.leftHand = IkGoals::Effector{shoulder + glm::vec3(-0.35f, -0.2f, -0.1f), std::nullopt, 1.0f};
+    std::vector<JointPose> pose = rest;
+    applyIk(*r.base, r.shape, r.joints, goals, pose);
+    CHECK(withinLimit(r, pose, r.joints.leftArm[0]));
+    CHECK(withinLimit(r, pose, r.joints.leftArm[1]));
+    // Short of it, but as near as the arm goes.
+    const float miss = glm::length(at(r, pose, r.joints.leftArm[2]) - goals.leftHand->position);
+    CHECK(miss > 0.01f);
+    CHECK(miss < glm::length(at(r, rest, r.joints.leftArm[2]) - goals.leftHand->position));
 }

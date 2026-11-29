@@ -2427,12 +2427,14 @@ before the joints become matrices (so attachments and rigged mesh follow).
   the avatar otherwise); at a prim, its position plus the offset turned by
   it; with no target, a global position. Eased as ours; a point-at moves
   the left arm.
-- VR (`App::updateVrIk`): goals are chains (`IkGoals::chains`: a bone, how
-  many joints up to it FABRIK moves, where it goes and its rotation): the
-  head (a chain of 4: torso, chest, neck, head) placed so the avatar's
-  eyes are on the headset's and turned as it is, each wrist (3: shoulder,
-  elbow, wrist) 8 cm behind its controller's grip and turned from the
-  grip's axes. The view is anchored on the animated pelvis, at the eyes'
+- VR (`App::updateVrIk`): the head (`IkGoals::head`: the torso, chest, neck
+  and head by name, solved first) placed so the avatar's eyes are on the
+  headset's and turned as it is; the hands as chains (`IkGoals::chains`: a
+  bone, how many joints up to it FABRIK moves, where it goes and its
+  rotation), each wrist (3: shoulder, elbow, wrist) 8 cm behind its
+  controller's grip and turned from the grip's axes. (The head isn't a
+  chain up from mHead: that would take the folded Bento mSpine3 and mSpine4
+  in place of the torso and chest.) The view is anchored on the animated pelvis, at the eyes'
   unanimated height and offset ahead along the headset's heading, so the
   avatar's animation and IK don't move it. The body turns once the head
   is 45 degrees round from it, and faces the head to walk (left stick);
@@ -2445,6 +2447,31 @@ before the joints become matrices (so attachments and rigged mesh follow).
   back and out. The new positions become rotations joint by joint (each
   turned the least from the animated pose), blended with the animation by
   the goal's weight; a goal rotation sets the end joint's.
+- Joint limits (`avatar::JointLimit`, `BaseAvatar::jointLimits`): our own
+  `assets/character/avatar_ik_limits.xml`, made in Blender with the Plywood
+  Cube add-on from Blender's IK limits (Bone Properties > Inverse
+  Kinematics) and enforced as Blender's IK does: per joint a twist about the
+  bone and a swing off it about two axes, each within its range, the swing
+  within the ellipse the two make (a quarter per pair of signs, so a joint
+  bends further one way). The file is LLSD XML, `{version: 1, joints:
+  {name: {twist, swing_x, swing_z}}}`, each an axis in the joint's rest
+  frame (the avatar's axes) and a min and max in degrees; missing, it's
+  free. A file that can't be used is logged and the avatar loads without
+  limits.
+  - With limits, a chain is posed joint by joint from the root, each kept
+    within its limits and the next aimed from where that left it. A hinge
+    (one swing axis locked, little twist: elbows, knees) turns about its
+    own axis only, its parent first twisted so that axis is across the bend.
+    Up to 4 rounds of FABRIK from where the limits left the chain, then up
+    to 8 CCD passes from the end back, so joints nearer the root take what
+    one at its limit can't. Short of the target, the chain stops as near as
+    its limits let it.
+  - The goal rotation is limited too: a hand turned further than the wrist
+    goes stops there.
+  - Animations' constraints don't use limits (the official viewer's
+    springs have none), nor the desktop look-at (it has its own 72 degrees).
+  - Not yet: the limits' stiffness (exported, unused), so FABRIK still
+    bends a chain most near its end (the VR neck more than the chest).
 
 ### First person
 
