@@ -435,21 +435,17 @@ if(harfbuzz_ADDED)
 endif()
 
 # --- LunaSVG: RmlUi's SVG plugin draws <svg> images with it (icons) ---------
-# 2.x: its rasterizer (plutovg) is bundled; RmlUi 6.1 uses its 2.x API.
+# 3.x: RmlUi 6.3's SVG plugin uses its 3.x API. Its rasterizer (plutovg) is
+# bundled, and both mark their static builds for their users themselves.
 CPMAddPackage(
   NAME lunasvg
   GITHUB_REPOSITORY sammycage/lunasvg
-  GIT_TAG v2.4.1
+  GIT_TAG v3.5.0
   SYSTEM YES
   OPTIONS "BUILD_SHARED_LIBS OFF" "LUNASVG_BUILD_EXAMPLES OFF"
 )
 if(TARGET lunasvg AND NOT TARGET lunasvg::lunasvg)
   add_library(lunasvg::lunasvg ALIAS lunasvg)
-endif()
-# lunasvg defines this only for itself, so on Windows its users (RmlUi's SVG
-# plugin) would otherwise declare its functions dllimport.
-if(TARGET lunasvg AND NOT BUILD_SHARED_LIBS)
-  target_compile_definitions(lunasvg INTERFACE LUNASVG_BUILD_STATIC)
 endif()
 
 # --- RmlUi: the viewer's own interface (HTML/CSS-like documents) -------------
@@ -460,7 +456,7 @@ endif()
 CPMAddPackage(
   NAME RmlUi
   GITHUB_REPOSITORY mikke89/RmlUi
-  GIT_TAG 6.1
+  GIT_TAG 6.3
   SYSTEM YES # its headers aren't held to our warnings
   OPTIONS
     "BUILD_SHARED_LIBS OFF"
@@ -610,6 +606,7 @@ viewer_license("Dear ImGui" "${imgui_SOURCE_DIR}/LICENSE.txt")
 viewer_license("RmlUi" "${RmlUi_SOURCE_DIR}/LICENSE.txt")
 viewer_license("HarfBuzz" "${harfbuzz_SOURCE_DIR}/COPYING")
 viewer_license("LunaSVG" "${lunasvg_SOURCE_DIR}/LICENSE")
+viewer_license("PlutoVG" "${lunasvg_SOURCE_DIR}/plutovg/LICENSE")
 # Dual-licensed: we take the FreeType License.
 viewer_license("FreeType" "${freetype_SOURCE_DIR}/docs/FTL.TXT")
 viewer_license("OpenJPEG" "${openjpeg_SOURCE_DIR}/LICENSE")
