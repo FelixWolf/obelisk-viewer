@@ -3,9 +3,9 @@
 // The main menu's People tab, as the official viewer's People floater
 // (llpanelpeople.cpp) has its Friends and Nearby lists: friends online
 // first, then by name; nearby people nearest first. Picking someone shows
-// them on the right with what can be done: a message (on the Chat tab),
-// offering a teleport or asking for one, asking for friendship or ending it
-// (asked twice), and for friends, what they may see and do of ours (see us
+// them on the right with what can be done: their profile, a message (on
+// the Chat tab), offering a teleport or asking for one, asking for
+// friendship or ending it (asked twice), and for friends, what they may see and do of ours (see us
 // online, find us on the map, edit our objects) and what they let us.
 
 #include "AvatarNames.hpp"
@@ -74,6 +74,7 @@ public:
             ResetAnimations, // and their animations
             SetRights,       // what we let a friend do: `rights`
             SetRender,       // how they're drawn: `render`
+            Profile,         // show their profile
         };
         Kind kind = Kind::Message;
         Uuid who;

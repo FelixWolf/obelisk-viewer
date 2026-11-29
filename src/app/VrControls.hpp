@@ -119,6 +119,13 @@ public:
     void openNotice();
     void closeNotice();
     bool noticeOpen() const { return pages_[kNotice].open; }
+    // Someone's profile: another page, opened beside where the page opens
+    // (to the left, as the notice is to the right) and moving with the
+    // avatar as it does.
+    void setProfilePage(Page page);
+    void openProfile();
+    void closeProfile();
+    bool profileOpen() const { return pages_[kProfile].open; }
     // Scrolls the page a pointer is on (the mouse's wheel), in lines;
     // false if it's on none.
     bool scrollPointed(int pointer, glm::vec2 lines);
@@ -172,9 +179,13 @@ private:
     glm::mat4 slotFrame(const Slot& slot) const;
     // Tells a page's owner no pointer's on it or pressing it.
     static void leave(Slot& slot);
-    // The page (openPage, openPageAt), the notice, then the standing ones.
+    // The page (openPage, openPageAt), the notice, the profile, then the
+    // standing ones.
     static constexpr size_t kNotice = 1;
-    static constexpr size_t kFirstStanding = 2;
+    static constexpr size_t kProfile = 2;
+    static constexpr size_t kFirstStanding = 3;
+    // Where a page beside the page opens: to the right (1) or left (-1).
+    glm::mat4 besidePage(const Page& beside, float side) const;
     std::vector<Slot> pages_ = std::vector<Slot>(kFirstStanding);
     // The page each pointer is on (an index into pages_), and where.
     struct OnPage

@@ -5,6 +5,7 @@
 #include "AnimationManager.hpp"
 #include "AvatarComplexity.hpp"
 #include "AvatarNames.hpp"
+#include "AvatarProfiles.hpp"
 #include "AvatarRenderInfo.hpp"
 #include "AvatarView.hpp"
 #include "CameraController.hpp"
@@ -32,6 +33,7 @@
 #include "People.hpp"
 #include "PeopleView.hpp"
 #include "PointerController.hpp"
+#include "ProfilePage.hpp"
 #include "RegionMap.hpp"
 #include "SceneAssets.hpp"
 #include "ScriptDialogPage.hpp"
@@ -338,6 +340,21 @@ private:
     bool mainMenuPressed_ = false; // the mouse button went down on it
     std::unique_ptr<AccountPicture> accountPicture_;
     Uuid profilePicture_; // ours, this login (null: none, or not known yet)
+    // Residents' profiles (the session's), and the page showing someone
+    // else's: over the window's left on the desktop (third person), on a
+    // panel beside the view in first person and VR. Ours is the main
+    // menu's Profile tab.
+    std::unique_ptr<AvatarProfiles> profiles_;
+    std::unique_ptr<ProfilePage> profilePage_;
+    bool profilePressed_ = false; // the mouse's button went down on it
+    // Shows `who`'s profile: ours on the main menu, anyone else's on its page.
+    void openProfile(const Uuid& who);
+    // A pick's Teleport (where: meters on the grid).
+    void teleportToPick(const glm::dvec3& global);
+    void updateProfilePage();
+    bool profileOverWindow() const;
+    glm::vec4 profileRect() const;
+    bool profilePageEvent(const SDL_Event& event);
     bool loginScreenShown() const;
     bool loginScreenEvent(const SDL_Event& event);
     bool pageIsLogin_ = false; // the VR page shows the login screen

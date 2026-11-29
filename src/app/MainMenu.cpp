@@ -98,11 +98,17 @@ std::unique_ptr<MainMenu> MainMenu::create(gui::Gui& gui, Destinations& destinat
     {
         return nullptr;
     }
-    menu->tabs_ = {{"home", "Home"},           {"chat", "Chat"},
-                   {"people", "People"},       {"destinations", "Destinations"},
-                   {"inventory", "Inventory"}, {"outfits", "Outfits"},
-                   {"parcel", "Parcel"},       {"media", "Media"},
-                   {"settings", "Settings"},   {"about", "About"}};
+    menu->tabs_ = {{"home", "Home"},
+                   {"profile", "Profile"},
+                   {"chat", "Chat"},
+                   {"people", "People"},
+                   {"destinations", "Destinations"},
+                   {"inventory", "Inventory"},
+                   {"outfits", "Outfits"},
+                   {"parcel", "Parcel"},
+                   {"media", "Media"},
+                   {"settings", "Settings"},
+                   {"about", "About"}};
     menu->readLicenses();
     menu->tabName_ = "Home";
 
@@ -423,10 +429,12 @@ std::unique_ptr<MainMenu> MainMenu::create(gui::Gui& gui, Destinations& destinat
                                           const Rml::VariantList&) { m->logOut_ = true; });
     m->chat_.bind(model);
     m->people_.bind(model);
+    m->profile_.bind(model);
     m->settings_->bind(model);
     menu->model_ = model.GetModelHandle();
     m->chat_.setHandle(menu->model_);
     m->people_.setHandle(menu->model_);
+    m->profile_.setHandle(menu->model_);
     m->settings_->setHandle(menu->model_);
 
     if(!menu->surface_->load("main_menu.rml"))
@@ -446,6 +454,7 @@ void MainMenu::setOpen(bool open)
     if(!open)
     {
         surface_->pointerLeave();
+        lastTab_.clear(); // opened again on Profile: ours asked for afresh
     }
 }
 
@@ -1283,6 +1292,21 @@ void MainMenu::update(const Status& status)
         people_.update(*status.friends, *status.nearby, status.names, status.here,
                        status.voiceStatus, status.rendering);
     }
+    if(tab_ == "profile")
+    {
+        if(lastTab_ != "profile")
+        {
+            profileWanted_ = true;
+        }
+        profile_.show(status.self);
+        if(status.profiles)
+        {
+            profile_.update(
+                *status.profiles, status.names, true,
+                std::chrono::floor<std::chrono::days>(std::chrono::system_clock::now()));
+        }
+    }
+    lastTab_ = tab_;
     if(tab_ == "inventory")
     {
         updateInventory(status);
