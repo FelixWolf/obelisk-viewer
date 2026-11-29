@@ -13,6 +13,12 @@ namespace
 constexpr float kFadeDistance = 8.0f;
 constexpr float kFadeRange = 4.0f;
 
+// Not drawn at all past this far from the camera, measured from where the
+// text is anchored rather than where it's brought nearer (the official
+// viewer's PrimTextMaxDrawDistance), so a huge prim's text, brought nearer
+// by its huge radius, doesn't show from across the region.
+constexpr float kMaxDrawDistance = 64.0f;
+
 } // namespace
 
 void addFloatingText(render::Scene& scene, const world::World& world, const ObjectView& objects,
@@ -45,6 +51,11 @@ void addFloatingText(render::Scene& scene, const world::World& world, const Obje
             if(along <= 0.0f)
             {
                 continue; // behind the camera
+            }
+            // A meter nearer the camera, as the official viewer measures it.
+            if(glm::length(offset) - 1.0f > kMaxDrawDistance)
+            {
+                continue;
             }
             // Nearer by the prim's radius, but not past the near plane.
             const float radius = glm::length(object.scale) * 0.5f;
