@@ -791,6 +791,10 @@ std::unique_ptr<App> App::create(const AppOptions& options, std::unique_ptr<Sett
         const fs::path character = fs::path(base ? base : "") / "assets" / "character";
         if(auto avatar = avatar::BaseAvatar::load(character))
         {
+            if(!avatar->jointLimitsError.empty())
+            {
+                log::warn("IK joint limits not used ({})", avatar->jointLimitsError);
+            }
             app->animations_ = std::make_unique<AnimationManager>(
                 *app->http_, *app->jobs_, avatar->skeleton, *app->diskCache_);
             app->avatars_ =
@@ -5608,7 +5612,9 @@ void App::updateVrIk(const render::Scene& scene, const Uuid& self)
     avatar::IkGoals goals;
 
     // The head where the headset is (its eyes on the headset's), the spine
-    // reaching for it.
+    // reaching for it: the torso, chest, neck and head by name (a chain up
+    // from mHead would take the folded Bento mSpine3 and mSpine4 for the
+    // torso and chest).
     const render::Camera& c = scene.camera;
     const glm::vec3 forward = glm::normalize(c.target - c.position);
     const glm::vec3 up = glm::normalize(c.up);
@@ -5616,8 +5622,7 @@ void App::updateVrIk(const render::Scene& scene, const Uuid& self)
         glm::quat_cast(glm::mat3(forward, glm::normalize(glm::cross(up, forward)), up));
     if(const auto eyes = avatars_->eyesFromHead(*me))
     {
-        goals.chains.push_back(
-            {skeleton.find("mHead"), 4, {c.position - head * *eyes, head, 1.0f}});
+        goals.head = avatar::IkGoals::Effector{c.position - head * *eyes, head, 1.0f};
     }
 
     // The hands where the controllers are: the wrist a little behind the
@@ -5644,7 +5649,8 @@ void App::updateVrIk(const render::Scene& scene, const Uuid& self)
              3,
              {grip.position - fingers * (kWristBehindGrip * vr_.scale), wrist, 1.0f}});
     }
-    avatars_->setIk(self, goals.chains.empty() ? std::nullopt : std::optional(goals));
+    avatars_->setIk(self, goals.chains.empty() && !goals.head ? std::nullopt
+                                                               : std::optional(goals));
 
     // Send motion here: (boneid, position, rotation)
 }

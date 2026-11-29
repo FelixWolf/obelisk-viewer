@@ -8,6 +8,7 @@ add_executable(viewer_tests
   AudioTests.cpp
   VoiceTests.cpp
   IkTests.cpp
+  JointLimitsTests.cpp
   ViewerEffectsTests.cpp
   OutfitAttachmentsTests.cpp
   InventoryTests.cpp
