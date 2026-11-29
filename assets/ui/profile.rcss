@@ -25,26 +25,26 @@
     width: 84dp;
     height: 84dp;
     margin: 21dp;
-    image-color: #8c9ed8;
+    image-color: var(--placeholder-image);
 }
 .profile-names { flex: 1 1 0; }
 .profile-name
 {
     font-size: 30dp;
-    color: #f4f6fc;
-    font-effect: shadow(0 2dp #1a2346);
+    color: var(--text-title);
+    font-effect: shadow(0 2dp var(--frame-emboss));
 }
-.profile-username { font-size: 16dp; color: #b8c4ec; margin-top: 2dp; }
-.profile-line { font-size: 15dp; color: #d6ddf4; margin-top: 6dp; }
+.profile-username { font-size: 16dp; color: var(--text-subtitle); margin-top: 2dp; }
+.profile-line { font-size: 15dp; color: var(--text-profile-line); margin-top: 6dp; }
 .profile-badge
 {
     display: inline-block;
     font-size: 13dp;
-    color: #ffffff;
-    font-effect: shadow(0 1dp #7a3e00);
-    decorator: linear-gradient(180deg, #fbc85a, #de8a10);
+    color: var(--text-bright);
+    font-effect: shadow(0 1dp var(--accent-emboss));
+    decorator: linear-gradient(180deg, var(--badge-face));
     border-width: 1dp;
-    border-color: #ffe3a0 #c27410 #8e5004 #f6c25a;
+    border-color: var(--accent-edges);
     border-radius: 8dp;
     padding: 2dp 9dp;
     margin-top: 6dp;
@@ -54,11 +54,11 @@
 .profile-text
 {
     font-size: 17dp;
-    color: #eef1fa;
+    color: var(--text-reading);
     white-space: pre-wrap;
     word-break: break-word;
 }
-.profile-empty { font-size: 16dp; color: #b8c4ec; }
+.profile-empty { font-size: 16dp; color: var(--text-subtitle); }
 
 .profile-group
 {
@@ -75,7 +75,7 @@
     border-radius: 6dp;
     margin-right: 10dp;
     flex-shrink: 0;
-    background-color: #1c2550;
+    background-color: var(--picture-bg);
 }
 /* The tabs: keys in wells, the chosen one pushed in; counts beside. */
 .profile-tabs
@@ -95,7 +95,7 @@
     border-radius: 8dp;
     white-space: nowrap;
 }
-.profile-tab .count { color: #c4d0f4; font-size: 14dp; }
+.profile-tab .count { color: var(--text-count); font-size: 14dp; }
 
 /* A pick: its picture beside its name, place, description and Teleport. */
 .profile-pick
@@ -112,9 +112,9 @@
     margin-right: 14dp;
     flex-shrink: 0;
 }
-.profile-pick .shot.empty { background-color: #1c2550; }
+.profile-pick .shot.empty { background-color: var(--picture-bg); }
 .pick-side { flex: 1 1 0; }
-.pick-name { font-size: 20dp; color: #f4f6fc; }
+.pick-name { font-size: 20dp; color: var(--text-title); }
 .pick-text { margin-top: 8dp; font-size: 16dp; }
 .pick-go { display: flex; flex-direction: row; margin-top: 10dp; }
 .pick-go .key { padding: 6dp 16dp; font-size: 15dp; }
@@ -135,4 +135,4 @@
 }
 .profile-firstlife .profile-text { flex: 1 1 0; }
 
-.profile-note { font-size: 18dp; color: #c0cae8; padding: 30dp 0; text-align: center; }
+.profile-note { font-size: 18dp; color: var(--text-muted); padding: 30dp 0; text-align: center; }

@@ -12,10 +12,10 @@ body { width: 100%; height: 100%; }
     flex-direction: column;
 }
 .top { display: flex; flex-direction: row; align-items: center; padding: 0 10dp; margin-bottom: 12dp; flex-shrink: 0; }
-.title { flex: 1; font-size: 15dp; color: #b8c4ec; text-transform: uppercase; letter-spacing: 1dp; }
+.title { flex: 1; font-size: 15dp; color: var(--text-subtitle); text-transform: uppercase; letter-spacing: 1dp; }
 .close { font-size: 15dp; padding: 5dp 14dp; }
 .body { flex: 1; display: flex; flex-direction: column; padding: 14dp 14dp 10dp 14dp; }
 .scroll { flex: 1; overflow-y: auto; padding-right: 4dp; }
 .actions { display: flex; flex-direction: row; flex-shrink: 0; margin-top: 12dp; }
 .actions .key { padding: 9dp 16dp; margin-right: 8dp; font-size: 16dp; }
-.hint { font-size: 14dp; color: #c0cae8; margin-top: 8dp; flex-shrink: 0; }
+.hint { font-size: 14dp; color: var(--text-muted); margin-top: 8dp; flex-shrink: 0; }

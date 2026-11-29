@@ -32,12 +32,12 @@ body
 
 .card { margin-bottom: 16dp; }
 .panel { padding: 24dp 26dp; }
-h3 { font-size: 22dp; color: #ffffff; margin-bottom: 10dp; text-transform: none; letter-spacing: 0; }
+h3 { font-size: 22dp; color: var(--text-bright); margin-bottom: 10dp; text-transform: none; letter-spacing: 0; }
 p { margin-bottom: 14dp; }
 label
 {
     display: block;
-    color: #c0cae8;
+    color: var(--text-muted);
     font-size: 15dp;
     margin: 12dp 0 6dp 0;
 }
@@ -63,7 +63,7 @@ input.field
     margin-bottom: 12dp;
     cursor: pointer;
 }
-.account:hover { background-color: #34468ad8; border-color: #ffc24a; }
+.account:hover { background-color: var(--row-hover-bg); border-color: var(--highlight); }
 /* Its picture on a round rim (theme.rcss); without one, its initial on
    orange. */
 .account .rim
@@ -77,12 +77,12 @@ input.field
     line-height: 66dp;
     text-align: center;
     font-size: 30dp;
-    color: #ffffff;
-    font-effect: shadow(0 1dp #7a3e00);
-    decorator: linear-gradient(180deg, #fbc85a, #de8a10);
+    color: var(--text-bright);
+    font-effect: shadow(0 1dp var(--accent-emboss));
+    decorator: linear-gradient(180deg, var(--badge-face));
 }
 .who { flex: 1 1 0; margin-left: 18dp; }
-.name { font-size: 22dp; color: #ffffff; }
+.name { font-size: 22dp; color: var(--text-bright); }
 .forget
 {
     padding: 5dp 12dp;
@@ -128,11 +128,11 @@ input.field
 .message .prompt-text { white-space: pre-wrap; margin-bottom: 12dp; }
 /* The terms, read from their web page. */
 .terms .block { margin-bottom: 12dp; font-size: 18dp; }
-.terms .block.heading { font-size: 20dp; color: #ffffff; margin-top: 8dp; }
+.terms .block.heading { font-size: 20dp; color: var(--text-bright); margin-top: 8dp; }
 .terms .block.item { margin-left: 22dp; margin-bottom: 6dp; }
-.terms .bold { color: #ffffff; font-weight: bold; }
-.terms .weblink { color: #ffc24a; cursor: pointer; }
-.terms .weblink:hover { color: #ffe0a0; }
+.terms .bold { color: var(--text-bright); font-weight: bold; }
+.terms .weblink { color: var(--highlight); cursor: pointer; }
+.terms .weblink:hover { color: var(--text-warm); }
 .terms-browser
 {
     display: flex;
@@ -155,17 +155,17 @@ input.field
     margin-left: 10dp;
 }
 
-.busy-text { font-size: 22dp; color: #ffffff; text-align: center; padding: 10dp 0; }
+.busy-text { font-size: 22dp; color: var(--text-bright); text-align: center; padding: 10dp 0; }
 
 .card.error
 {
     position: relative;
-    background-color: #7a1e26e0;
-    border-color: #ff9a9a80 #3a0a0e #2a0608 #ff8a8a60;
-    color: #ffe0e0;
+    background-color: var(--error-card-bg);
+    border-color: var(--error-card-edges);
+    color: var(--error-card-text);
     padding-right: 44dp;
 }
-.error .reason { color: #ffb0b0; font-size: 14dp; margin-top: 6dp; }
+.error .reason { color: var(--error-text); font-size: 14dp; margin-top: 6dp; }
 .error .close
 {
     position: absolute;
@@ -185,4 +185,4 @@ input.field
 .update-text { flex: 1 1 0; }
 .update .primary { flex-shrink: 0; }
 
-.form-error { color: #ffb0b0; margin-top: 10dp; }
+.form-error { color: var(--error-text); margin-top: 10dp; }

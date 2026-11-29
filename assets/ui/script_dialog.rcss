@@ -27,16 +27,16 @@ body
     margin-bottom: 12dp;
 }
 .who { flex: 1; }
-.object { font-size: 24dp; color: #f4f6fc; font-effect: shadow(0 2dp #1a2346); }
-.owner { font-size: 15dp; color: #b8c4ec; margin-top: 4dp; }
+.object { font-size: 24dp; color: var(--text-title); font-effect: shadow(0 2dp var(--frame-emboss)); }
+.owner { font-size: 15dp; color: var(--text-subtitle); margin-top: 4dp; }
 .more
 {
     font-size: 14dp;
-    color: #ffffff;
-    font-effect: shadow(0 1dp #7a3e00);
-    decorator: linear-gradient(180deg, #fbc85a, #de8a10);
+    color: var(--text-bright);
+    font-effect: shadow(0 1dp var(--accent-emboss));
+    decorator: linear-gradient(180deg, var(--badge-face));
     border-width: 1dp;
-    border-color: #ffe3a0 #c27410 #8e5004 #f6c25a;
+    border-color: var(--accent-edges);
     border-radius: 8dp;
     padding: 3dp 10dp;
     margin-left: 12dp;
@@ -54,11 +54,11 @@ body
     flex: 1;
     overflow-y: auto;
 }
-.message { font-size: 18dp; color: #eef1fa; white-space: pre-line; margin-bottom: 10dp; }
+.message { font-size: 18dp; color: var(--text-reading); white-space: pre-line; margin-bottom: 10dp; }
 .permission
 {
     font-size: 18dp;
-    color: #ffffff;
+    color: var(--text-bright);
     padding: 8dp 12dp;
     margin-bottom: 6dp;
     border-radius: 8dp;
@@ -66,15 +66,15 @@ body
 .caution
 {
     font-size: 16dp;
-    color: #ffe0a0;
+    color: var(--text-warm);
     margin-top: 10dp;
     padding: 10dp 12dp;
-    border-left: 4dp #f0c040;
-    background-color: #1c255080;
+    border-left: 4dp var(--warning);
+    background-color: var(--caution-bg);
 }
-.url { font-size: 16dp; color: #ffe0a0; word-break: break-all; }
-.hint { font-size: 14dp; color: #c0cae8; margin-top: 8dp; }
-.detail { font-size: 15dp; color: #d0d8f0; margin-bottom: 6dp; word-break: break-all; }
+.url { font-size: 16dp; color: var(--text-warm); word-break: break-all; }
+.hint { font-size: 14dp; color: var(--text-muted); margin-top: 8dp; }
+.detail { font-size: 15dp; color: var(--text-dialog-detail); margin-bottom: 6dp; word-break: break-all; }
 
 .answers { flex-shrink: 0; margin-top: 12dp; }
 
@@ -107,7 +107,7 @@ input.field
     margin-bottom: 10dp;
     font-size: 18dp;
 }
-.typed { font-size: 17dp; color: #ffffff; margin-bottom: 10dp; }
+.typed { font-size: 17dp; color: var(--text-bright); margin-bottom: 10dp; }
 
 .row { display: flex; flex-direction: row; }
 .primary, .secondary
