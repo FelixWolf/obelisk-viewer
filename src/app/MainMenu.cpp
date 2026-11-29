@@ -474,9 +474,27 @@ void MainMenu::readLicenses()
         }
         const size_t next = all.find('\x1e', nameEnd);
         licenseNames_.emplace_back(all.substr(at + 1, nameEnd - at - 1));
-        licenses_.emplace_back(all.substr(nameEnd + 1, next == std::string_view::npos
-                                                           ? std::string_view::npos
-                                                           : next - nameEnd - 1));
+        const std::string_view body = all.substr(nameEnd + 1, next == std::string_view::npos
+                                                                  ? std::string_view::npos
+                                                                  : next - nameEnd - 1);
+        // RmlUi drops a line with nothing of width on it, so a blank line
+        // between paragraphs would vanish even under pre-wrap: each gets a
+        // no-break space (not whitespace to RmlUi). Carriage returns go.
+        std::string text;
+        text.reserve(body.size());
+        for(const char c : body)
+        {
+            if(c == '\r')
+            {
+                continue;
+            }
+            if(c == '\n' && (text.empty() || text.back() == '\n'))
+            {
+                text += " ";
+            }
+            text += c;
+        }
+        licenses_.push_back(std::move(text));
         at = next;
     }
     licenseText_ = licenses_.empty() ? std::string() : licenses_.front();
