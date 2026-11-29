@@ -24,6 +24,7 @@ add_executable(viewer
   AnimationManager.cpp
   AutomaticProbes.cpp
   AccountPicture.cpp
+  AvatarProfiles.cpp
   AvatarComplexity.cpp
   AvatarLoading.cpp
   AvatarRenderInfo.cpp
@@ -78,6 +79,8 @@ add_executable(viewer
   SoundManager.cpp
   People.cpp
   PeopleView.cpp
+  ProfilePage.cpp
+  ProfileView.cpp
   Settings.cpp
   SettingsView.cpp
   ViewerSettings.cpp

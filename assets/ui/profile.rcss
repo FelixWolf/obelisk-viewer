@@ -1,0 +1,138 @@
+/* A resident's profile (ProfileView: "profile" and "profileTab" in a
+   page's model), as the main menu's Profile tab and the profile page show
+   it: their picture on a rim beside their names, account and birthday;
+   then tabs (About, Groups, Picks, First Life), the chosen one's card(s)
+   below. */
+
+.profile-head
+{
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    margin-bottom: 14dp;
+}
+.profile-head .rim
+{
+    width: 132dp;
+    height: 132dp;
+    flex-shrink: 0;
+    margin-right: 18dp;
+}
+.profile-head .picture.none
+{
+    display: block;
+    width: 84dp;
+    height: 84dp;
+    margin: 21dp;
+    image-color: #8c9ed8;
+}
+.profile-names { flex: 1 1 0; }
+.profile-name
+{
+    font-size: 30dp;
+    color: #f4f6fc;
+    font-effect: shadow(0 2dp #1a2346);
+}
+.profile-username { font-size: 16dp; color: #b8c4ec; margin-top: 2dp; }
+.profile-line { font-size: 15dp; color: #d6ddf4; margin-top: 6dp; }
+.profile-badge
+{
+    display: inline-block;
+    font-size: 13dp;
+    color: #ffffff;
+    font-effect: shadow(0 1dp #7a3e00);
+    decorator: linear-gradient(180deg, #fbc85a, #de8a10);
+    border-width: 1dp;
+    border-color: #ffe3a0 #c27410 #8e5004 #f6c25a;
+    border-radius: 8dp;
+    padding: 2dp 9dp;
+    margin-top: 6dp;
+}
+
+.profile-section { margin-bottom: 12dp; padding: 14dp 18dp; }
+.profile-text
+{
+    font-size: 17dp;
+    color: #eef1fa;
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+.profile-empty { font-size: 16dp; color: #b8c4ec; }
+
+.profile-group
+{
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    font-size: 17dp;
+    margin-bottom: 6dp;
+}
+.profile-group .insignia
+{
+    width: 30dp;
+    height: 30dp;
+    border-radius: 6dp;
+    margin-right: 10dp;
+    flex-shrink: 0;
+    background-color: #1c2550;
+}
+/* The tabs: keys in wells, the chosen one pushed in; counts beside. */
+.profile-tabs
+{
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: row;
+    margin-bottom: 12dp;
+}
+.profile-tabs .well { margin-right: 8dp; }
+.profile-tab
+{
+    height: 32dp;
+    line-height: 32dp;
+    padding: 0 14dp;
+    font-size: 16dp;
+    border-radius: 8dp;
+    white-space: nowrap;
+}
+.profile-tab .count { color: #c4d0f4; font-size: 14dp; }
+
+/* A pick: its picture beside its name, place, description and Teleport. */
+.profile-pick
+{
+    display: flex;
+    flex-direction: row;
+    align-items: flex-start;
+}
+.profile-pick .shot
+{
+    width: 150dp;
+    height: 112dp;
+    border-radius: 10dp;
+    margin-right: 14dp;
+    flex-shrink: 0;
+}
+.profile-pick .shot.empty { background-color: #1c2550; }
+.pick-side { flex: 1 1 0; }
+.pick-name { font-size: 20dp; color: #f4f6fc; }
+.pick-text { margin-top: 8dp; font-size: 16dp; }
+.pick-go { display: flex; flex-direction: row; margin-top: 10dp; }
+.pick-go .key { padding: 6dp 16dp; font-size: 15dp; }
+
+.profile-firstlife
+{
+    display: flex;
+    flex-direction: row;
+    align-items: flex-start;
+}
+.profile-firstlife .photo
+{
+    width: 110dp;
+    height: 110dp;
+    border-radius: 10dp;
+    margin-right: 14dp;
+    flex-shrink: 0;
+}
+.profile-firstlife .profile-text { flex: 1 1 0; }
+
+.profile-note { font-size: 18dp; color: #c0cae8; padding: 30dp 0; text-align: center; }

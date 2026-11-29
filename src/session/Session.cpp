@@ -1743,6 +1743,28 @@ void Session::requestAvatarAppearance(const Uuid& avatar)
     send(*main, request, true);
 }
 
+void Session::requestPickInfo(const Uuid& creator, const Uuid& pick)
+{
+    const Region* main = mainRegion();
+    if(!main || !login_)
+    {
+        return;
+    }
+    auto bytes = [](std::string_view text)
+    {
+        std::vector<uint8_t> out(text.begin(), text.end());
+        out.push_back(0);
+        return out;
+    };
+    msg::GenericMessage request;
+    request.AgentData.AgentID = login_->agentId;
+    request.AgentData.SessionID = login_->sessionId;
+    request.MethodData.Method = bytes("pickinforequest");
+    request.ParamList.push_back({bytes(creator.toString())});
+    request.ParamList.push_back({bytes(pick.toString())});
+    send(*main, request, true);
+}
+
 std::array<float, 7> throttleBitsPerSecond(float kbps)
 {
     // Resend, land, wind, cloud, task, texture, asset (kbps), each preset

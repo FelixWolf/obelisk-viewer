@@ -461,6 +461,10 @@ public:
     // visual parameters), as the official viewer does for avatars still
     // drawn with default parameters ("avatartexturesrequest").
     void requestAvatarAppearance(const Uuid& avatar);
+    // Asks for a pick's details (PickInfoReply, with the world's messages),
+    // by its creator, as the official viewer ("pickinforequest": the pick
+    // database is kept with the creator's inventory).
+    void requestPickInfo(const Uuid& creator, const Uuid& pick);
 
     // Where the camera is, in the agent's region's coordinates (agentRegion()). Simulators
     // send objects around the camera (within `farDistance`), so this decides

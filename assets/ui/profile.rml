@@ -1,0 +1,87 @@
+<rml>
+<head>
+    <title>Profile</title>
+    <link type="text/rcss" href="theme.rcss"/>
+    <link type="text/rcss" href="profile.rcss"/>
+    <link type="text/rcss" href="profile_page.rcss"/>
+</head>
+<body>
+<div class="page frame" data-model="profilePage">
+    <div class="top">
+        <div class="title">Profile</div>
+        <div class="well"><div class="key close" data-event-click="close">Close</div></div>
+    </div>
+
+    <div class="body inset">
+        <div class="profile-head">
+            <div class="rim">
+                <div class="picture" data-if="profile.picture != ''"
+                     data-style-decorator="'image(' + profile.picture + ' cover)'"></div>
+                <svg class="picture none" data-if="profile.picture == ''" src="icons/callingcard.svg"></svg>
+            </div>
+            <div class="profile-names">
+                <div class="profile-name">{{ profile.name }}</div>
+                <div class="profile-username" data-if="profile.username != ''">{{ profile.username }}</div>
+                <div class="profile-line" data-if="profile.account != ''">{{ profile.account }}</div>
+                <div class="profile-line" data-if="profile.born != '' &amp;&amp; profile.age != ''">Born {{ profile.born }} · {{ profile.age }}</div>
+                <div class="profile-line" data-if="profile.born != '' &amp;&amp; profile.age == ''">Birthday {{ profile.born }}</div>
+                <div class="profile-line" data-if="profile.partner != ''">Partner: {{ profile.partner }}</div>
+                <div class="profile-badge" data-if="profile.badge != ''">{{ profile.badge }}</div>
+            </div>
+        </div>
+
+        <div class="profile-tabs" data-if="profile.state == 'ready'">
+            <div class="well"><div class="key profile-tab" data-class-active="profileTab == 'about'" data-event-click="profileTab = 'about'">About</div></div>
+            <div class="well"><div class="key profile-tab" data-class-active="profileTab == 'groups'" data-event-click="profileTab = 'groups'">Groups <span class="count">{{ profile.groups.size }}</span></div></div>
+            <div class="well"><div class="key profile-tab" data-class-active="profileTab == 'picks'" data-event-click="profileTab = 'picks'">Picks <span class="count">{{ profile.picks.size }}</span></div></div>
+            <div class="well" data-if="profile.firstLifeAbout != '' || profile.firstLifePicture != ''"><div class="key profile-tab" data-class-active="profileTab == 'firstlife'" data-event-click="profileTab = 'firstlife'">First Life</div></div>
+        </div>
+        <div class="scroll">
+            <div class="profile-note" data-if="profile.state == 'loading'">Loading their profile...</div>
+            <div class="profile-note" data-if="profile.state == 'failed'">Their profile couldn't be loaded.</div>
+            <div data-if="profile.state == 'ready' &amp;&amp; profileTab == 'about'" class="card profile-section">
+                <div class="profile-text" data-if="profile.about != ''">{{ profile.about }}</div>
+                <div class="profile-empty" data-if="profile.about == ''">Nothing written yet.</div>
+            </div>
+            <div data-if="profile.state == 'ready' &amp;&amp; profileTab == 'groups'" class="card profile-section">
+                <div class="profile-group" data-for="g : profile.groups">
+                    <div class="insignia" data-if="g.image != ''" data-style-decorator="'image(' + g.image + ' cover)'"></div>
+                    <div class="insignia" data-if="g.image == ''"></div>
+                    <div>{{ g.name }}</div>
+                </div>
+                <div class="profile-empty" data-if="profile.groups.size == 0">In no groups.</div>
+            </div>
+            <div data-if="profile.state == 'ready' &amp;&amp; profileTab == 'picks'">
+                <div class="card profile-section profile-empty" data-if="profile.picks.size == 0">No picks.</div>
+                <div class="card profile-section profile-pick" data-for="p, n : profile.picks">
+                    <div class="shot" data-if="p.image != ''" data-style-decorator="'image(' + p.image + ' cover)'"></div>
+                    <div class="shot empty" data-if="p.image == ''"></div>
+                    <div class="pick-side">
+                        <div class="pick-name">{{ p.name }}</div>
+                        <div class="profile-line" data-if="p.location != ''">{{ p.location }}</div>
+                        <div class="profile-empty" data-if="!p.loaded">Loading...</div>
+                        <div class="profile-text pick-text" data-if="p.description != ''">{{ p.description }}</div>
+                        <div class="pick-go" data-if="p.loaded &amp;&amp; inWorld"><div class="well"><div class="key orange" data-event-click="profileTeleport(n)">Teleport</div></div></div>
+                    </div>
+                </div>
+            </div>
+            <div data-if="profile.state == 'ready' &amp;&amp; profileTab == 'firstlife'" class="card profile-section">
+                <div class="profile-firstlife">
+                    <div class="photo" data-if="profile.firstLifePicture != ''"
+                         data-style-decorator="'image(' + profile.firstLifePicture + ' cover)'"></div>
+                    <div class="profile-text">{{ profile.firstLifeAbout }}</div>
+                </div>
+            </div>
+        </div>
+
+    <div class="actions">
+        <div class="key orange" data-event-click="message">Message</div>
+        <div class="key" data-if="inWorld" data-event-click="offerTeleport">Offer teleport</div>
+        <div class="key" data-if="!isFriend &amp;&amp; !offered" data-event-click="addFriend">Offer friendship</div>
+        <div class="key off" data-if="!isFriend &amp;&amp; offered">Friendship offered</div>
+    </div>
+    <div class="hint" data-if="pointHint">Hold Tab to point at it.</div>
+    </div>
+</div>
+</body>
+</rml>

@@ -966,7 +966,8 @@ viewer runs.
   dirty when they change); a data model goes on an element inside the
   body, not the body itself, or `data-for` isn't expanded.
 
-The main menu (`MainMenu`, `main_menu.rml`) has tabs: Home, Chat (see Local chat), Destinations,
+The main menu (`MainMenu`, `main_menu.rml`) has tabs: Home, Profile (ours: see Profiles; the
+header's picture opens it too), Chat (see Local chat), People, Destinations,
 Inventory, Outfits, Parcel, Media, Options and About. Home, Destinations,
 Inventory, Parcel and About show something so far. Home: a greeting, SLT and local clocks, the viewer's frame rate, the
 region's (SimStats: `Region::stats`) and its time dilation, and the region
@@ -1084,6 +1085,41 @@ text box's "Type a reply" opens the VR keyboard, whose Enter sends it
 instead of chatting. Not yet: muting an object or owner (Block), script
 teleport requests (llMapDestination), group names for group-owned web
 pages.
+
+### Profiles
+
+`AvatarProfiles` asks the region's AgentProfile capability for a resident's
+profile (GET `<cap>/<avatar id>`, as the official viewer's
+LLAvatarPropertiesProcessor; a reply without the id asked about isn't one)
+and keeps it for the session, asked again each time it's opened (the last
+one shown meanwhile; a failure keeps it). `ProfileView` shows one, bound as
+`profile` into a page's data model (`profile.rcss`): the picture, display
+name and username, account (charter_member's Resident, Trial, Charter
+Member, Linden Lab Employee, or a special caption) with payment info
+(none for Lindens and captions), the badge (llpanelprofile.cpp's: Linden,
+Beta for those born before June 23, 2003, then the lifetime kinds by
+customer_type), the birthday and age (LLDateUtil::ageFromDate's wording;
+others' who hide their age, hide_age, only the day and month) and partner,
+over tabs (`profileTab`): About, Groups (with insignia), Picks and First
+Life (only if there's any), so a long list doesn't make the page long. A
+pick's details aren't in the profile: once one comes, each of its picks is
+asked for (GenericMessage "pickinforequest" with the creator's and pick's
+ids, as the official viewer; PickInfoReply with the world's messages): its
+picture, name, place ("Parcel, Region (x, y, z)") and description, and
+Teleport to where it is (the region by its 256 m corner).
+
+Ours is the main menu's Profile tab. Anyone else's opens on a page of its
+own (`ProfilePage`, `profile.rml`), never the main menu: over the window's
+left on the desktop (third person; under a script's notice, over the main
+menu), and on a third VR controls page in first person and in a headset
+(ahead and to the left, as the notice is to the right, moving with the
+avatar; opening another moves it to where we look). Its keys: Message (the
+conversation on the main menu's Chat tab), Offer teleport, Offer friendship
+(as the People tab's). It's opened from the People tab's Profile, and from
+the radial menu's Profile when the pointer is on an avatar, found by going
+up from what's pointed at to its root (avatar bodies aren't picked, but
+what they wear is: mesh bodies). Not yet: editing ours, classifieds,
+notes, or the profile's picture shown large.
 
 ### Glow
 

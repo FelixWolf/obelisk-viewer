@@ -4,6 +4,7 @@ add_executable(viewer_tests
   ImpostorPlannerTests.cpp
   AvatarLoadingTests.cpp
   AvatarNameTests.cpp
+  AvatarProfileTests.cpp
   AvatarTests.cpp
   AudioTests.cpp
   VoiceTests.cpp
@@ -71,6 +72,7 @@ add_executable(viewer_tests
   ${PROJECT_SOURCE_DIR}/src/app/AvatarLoading.cpp
   ${PROJECT_SOURCE_DIR}/src/app/AvatarRenderInfo.cpp
   ${PROJECT_SOURCE_DIR}/src/app/AvatarNames.cpp
+  ${PROJECT_SOURCE_DIR}/src/app/AvatarProfiles.cpp
   ${PROJECT_SOURCE_DIR}/src/app/InstantMessages.cpp
   ${PROJECT_SOURCE_DIR}/src/app/Offers.cpp
   ${PROJECT_SOURCE_DIR}/src/app/People.cpp

@@ -2,6 +2,7 @@
 <head>
     <title>Main menu</title>
     <link type="text/rcss" href="theme.rcss"/>
+    <link type="text/rcss" href="profile.rcss"/>
     <link type="text/rcss" href="main_menu.rcss"/>
 </head>
 <body>
@@ -9,7 +10,7 @@
     <!-- Who we are on the left (the picture over the tabs), what we have
          and how fast we're drawing on the right. -->
     <header id="top">
-        <div id="portrait">
+        <div id="portrait" data-event-click="tab = 'profile'">
             <div class="rim">
                 <div class="picture" data-if="picture != ''"
                      data-style-decorator="'image(' + picture + ' cover)'"></div>
@@ -353,6 +354,7 @@
                     <div data-attr-class="'person-status' + (peopleCard.online ? ' online' : '')">{{ peopleCard.status }}</div>
                     <div class="actions person-actions">
                         <div class="teleport key orange" data-event-click="peopleMessage">Message</div>
+                        <div class="teleport key" data-event-click="peopleProfile">Profile</div>
                         <div class="teleport key" data-if="peopleCard.online" data-event-click="peopleOfferTeleport">Offer teleport</div>
                         <div class="teleport key" data-if="peopleCard.online" data-event-click="peopleRequestTeleport">Ask to teleport</div>
                     </div>
@@ -549,7 +551,68 @@
             </div>
         </div>
 
-        <div data-if="tab != 'home' &amp;&amp; tab != 'chat' &amp;&amp; tab != 'people' &amp;&amp; tab != 'destinations' &amp;&amp; tab != 'inventory' &amp;&amp; tab != 'outfits' &amp;&amp; tab != 'parcel' &amp;&amp; tab != 'media' &amp;&amp; tab != 'settings' &amp;&amp; tab != 'about'" class="soon">
+        <!-- Our own profile (ProfileView); others' open on a page of their own. -->
+        <div data-if="tab == 'profile'" class="own-profile">
+            <div class="profile-head">
+                <div class="rim">
+                    <div class="picture" data-if="profile.picture != ''"
+                         data-style-decorator="'image(' + profile.picture + ' cover)'"></div>
+                    <svg class="picture none" data-if="profile.picture == ''" src="icons/callingcard.svg"></svg>
+                </div>
+                <div class="profile-names">
+                    <div class="profile-name">{{ profile.name }}</div>
+                    <div class="profile-username" data-if="profile.username != ''">{{ profile.username }}</div>
+                    <div class="profile-line" data-if="profile.account != ''">{{ profile.account }}</div>
+                    <div class="profile-line" data-if="profile.born != ''">Born {{ profile.born }} · {{ profile.age }}</div>
+                    <div class="profile-line" data-if="profile.partner != ''">Partner: {{ profile.partner }}</div>
+                    <div class="profile-badge" data-if="profile.badge != ''">{{ profile.badge }}</div>
+                </div>
+            </div>
+            <div class="profile-note" data-if="!inWorld">Your profile shows once you're in the world.</div>
+            <div class="profile-note" data-if="inWorld &amp;&amp; profile.state == 'loading'">Loading your profile...</div>
+            <div class="profile-note" data-if="inWorld &amp;&amp; profile.state == 'failed'">Your profile couldn't be loaded.</div>
+            <div class="profile-tabs" data-if="inWorld &amp;&amp; profile.state == 'ready'">
+                <div class="well"><div class="key profile-tab" data-class-active="profileTab == 'about'" data-event-click="profileTab = 'about'">About</div></div>
+                <div class="well"><div class="key profile-tab" data-class-active="profileTab == 'groups'" data-event-click="profileTab = 'groups'">Groups <span class="count">{{ profile.groups.size }}</span></div></div>
+                <div class="well"><div class="key profile-tab" data-class-active="profileTab == 'picks'" data-event-click="profileTab = 'picks'">Picks <span class="count">{{ profile.picks.size }}</span></div></div>
+                <div class="well" data-if="profile.firstLifeAbout != '' || profile.firstLifePicture != ''"><div class="key profile-tab" data-class-active="profileTab == 'firstlife'" data-event-click="profileTab = 'firstlife'">First Life</div></div>
+            </div>
+            <div data-if="inWorld &amp;&amp; profile.state == 'ready' &amp;&amp; profileTab == 'about'" class="card profile-section">
+                <div class="profile-text" data-if="profile.about != ''">{{ profile.about }}</div>
+                <div class="profile-empty" data-if="profile.about == ''">Nothing written yet.</div>
+            </div>
+            <div data-if="inWorld &amp;&amp; profile.state == 'ready' &amp;&amp; profileTab == 'groups'" class="card profile-section">
+                <div class="profile-group" data-for="g : profile.groups">
+                    <div class="insignia" data-if="g.image != ''" data-style-decorator="'image(' + g.image + ' cover)'"></div>
+                    <div class="insignia" data-if="g.image == ''"></div>
+                    <div>{{ g.name }}</div>
+                </div>
+                <div class="profile-empty" data-if="profile.groups.size == 0">In no groups.</div>
+            </div>
+            <div data-if="inWorld &amp;&amp; profile.state == 'ready' &amp;&amp; profileTab == 'picks'">
+                <div class="card profile-section profile-empty" data-if="profile.picks.size == 0">No picks.</div>
+                <div class="card profile-section profile-pick" data-for="p, n : profile.picks">
+                    <div class="shot" data-if="p.image != ''" data-style-decorator="'image(' + p.image + ' cover)'"></div>
+                    <div class="shot empty" data-if="p.image == ''"></div>
+                    <div class="pick-side">
+                        <div class="pick-name">{{ p.name }}</div>
+                        <div class="profile-line" data-if="p.location != ''">{{ p.location }}</div>
+                        <div class="profile-empty" data-if="!p.loaded">Loading...</div>
+                        <div class="profile-text pick-text" data-if="p.description != ''">{{ p.description }}</div>
+                        <div class="pick-go" data-if="p.loaded &amp;&amp; inWorld"><div class="well"><div class="key orange" data-event-click="profileTeleport(n)">Teleport</div></div></div>
+                    </div>
+                </div>
+            </div>
+            <div data-if="inWorld &amp;&amp; profile.state == 'ready' &amp;&amp; profileTab == 'firstlife'" class="card profile-section">
+                <div class="profile-firstlife">
+                    <div class="photo" data-if="profile.firstLifePicture != ''"
+                         data-style-decorator="'image(' + profile.firstLifePicture + ' cover)'"></div>
+                    <div class="profile-text">{{ profile.firstLifeAbout }}</div>
+                </div>
+            </div>
+        </div>
+
+        <div data-if="tab != 'home' &amp;&amp; tab != 'profile' &amp;&amp; tab != 'chat' &amp;&amp; tab != 'people' &amp;&amp; tab != 'destinations' &amp;&amp; tab != 'inventory' &amp;&amp; tab != 'outfits' &amp;&amp; tab != 'parcel' &amp;&amp; tab != 'media' &amp;&amp; tab != 'settings' &amp;&amp; tab != 'about'" class="soon">
             <h2>{{ tabName }}</h2>
             <p>Not built yet.</p>
         </div>

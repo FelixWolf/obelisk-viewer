@@ -905,3 +905,6 @@ input.chat-field
 .key.type { margin-left: 10dp; padding: 7dp 18dp; }
 input.field.invalid, input.field.invalid:focus { border-color: #f08080; }
 .setting-error { margin-top: 6dp; font-size: 14dp; color: #f08080; }
+
+/* Profile: ours (profile.rcss). */
+#portrait { cursor: pointer; }

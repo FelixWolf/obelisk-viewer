@@ -111,24 +111,28 @@ void VrControls::setNoticePage(Page page)
     pages_[kNotice].page = std::move(page);
 }
 
-void VrControls::openNotice()
+glm::mat4 VrControls::besidePage(const Page& beside, float side) const
 {
     const glm::vec3 ahead = level(last_.forward);
     const glm::vec3 right = glm::normalize(glm::cross(ahead, glm::vec3(0.0f, 0.0f, 1.0f)));
-    // Where the page's right edge is seen, at the notice's distance, then
-    // half the notice further.
+    // Where the page's edge is seen, at the notice's distance, then half
+    // the page beside it further.
     const Page& page = pages_[0].page;
-    const Page& notice = pages_[kNotice].page;
     float aside = kNoticeRight;
-    if(page.size.x > 0.0f && notice.size.x > 0.0f)
+    if(page.size.x > 0.0f && beside.size.x > 0.0f)
     {
         const float pageHalf = 0.5f * page.size.x * page.metersPerPixel;
-        const float noticeHalf = 0.5f * notice.size.x * notice.metersPerPixel;
-        aside = pageHalf / kPageAhead * kNoticeAhead + kNoticeGap + noticeHalf;
+        const float besideHalf = 0.5f * beside.size.x * beside.metersPerPixel;
+        aside = pageHalf / kPageAhead * kNoticeAhead + kNoticeGap + besideHalf;
     }
-    const glm::vec3 at =
-        last_.eye + ahead * kNoticeAhead + right * aside - glm::vec3(0.0f, 0.0f, kPageBelow);
-    pages_[kNotice].frame = panelFacing(at, last_.eye);
+    const glm::vec3 at = last_.eye + ahead * kNoticeAhead + right * (side * aside) -
+                         glm::vec3(0.0f, 0.0f, kPageBelow);
+    return panelFacing(at, last_.eye);
+}
+
+void VrControls::openNotice()
+{
+    pages_[kNotice].frame = besidePage(pages_[kNotice].page, 1.0f);
     pages_[kNotice].anchor = last_.anchor;
     pages_[kNotice].open = true;
 }
@@ -137,6 +141,25 @@ void VrControls::closeNotice()
 {
     leave(pages_[kNotice]);
     pages_[kNotice].open = false;
+}
+
+void VrControls::setProfilePage(Page page)
+{
+    leave(pages_[kProfile]);
+    pages_[kProfile].page = std::move(page);
+}
+
+void VrControls::openProfile()
+{
+    pages_[kProfile].frame = besidePage(pages_[kProfile].page, -1.0f);
+    pages_[kProfile].anchor = last_.anchor;
+    pages_[kProfile].open = true;
+}
+
+void VrControls::closeProfile()
+{
+    leave(pages_[kProfile]);
+    pages_[kProfile].open = false;
 }
 
 void VrControls::setStandingPages(std::vector<StandingPage> pages)

@@ -10,10 +10,11 @@
 // places, and a place alone, to teleport to; Parcel, the one we're on (its
 // picture, owner, group, size, rules, description, and its estate);
 // Inventory, its folders as a file explorer shows them, and an item's
-// details; Chat, local chat and instant messages; People, friends and
-// who's nearby; Media, the parcel's music (playing it, what's on) and
-// video, and the media on prims around; Settings, the viewer's settings
-// page by page (SettingsView); About, the
+// details; Profile, ours (ProfileView; the header's picture opens it:
+// others' open on a page of their own, ProfilePage); Chat, local chat and
+// instant messages; People, friends and who's nearby; Media, the parcel's
+// music (playing it, what's on) and video, and the media on prims around;
+// Settings, the viewer's settings page by page (SettingsView); About, the
 // version and the licenses of everything in the viewer (gathered by the
 // build: cmake/Licenses.cmake). The other tabs are still to come.
 //
@@ -29,6 +30,7 @@
 #include "ObjectMedia.hpp"
 #include "ParcelInfo.hpp"
 #include "PeopleView.hpp"
+#include "ProfileView.hpp"
 #include "RegionMap.hpp"
 #include "SettingsView.hpp"
 
@@ -122,6 +124,8 @@ public:
         const Nearby* nearby = nullptr;
         PeopleView::Names names;
         std::optional<glm::dvec3> here;
+        // Profiles (ours on the Profile tab).
+        const AvatarProfiles* profiles = nullptr;
         // Home's map of the regions around ours (null: not shown).
         const RegionMap* regionMap = nullptr;
         // Media: the parcel's music stream, whether it starts by itself,
@@ -191,6 +195,11 @@ public:
     {
         return std::exchange(mediaAction_, std::nullopt);
     }
+
+    // The Profile tab was just shown: ours should be asked for afresh, once.
+    bool takeProfileWanted() { return std::exchange(profileWanted_, false); }
+    // One of our picks' Teleport: where to (meters on the grid), once.
+    std::optional<glm::dvec3> takeProfileTeleport() { return profile_.takeTeleport(); }
 
     // The header's voice key was pressed (the microphone, on or off), once.
     bool takeMicrophone() { return std::exchange(microphonePressed_, false); }
@@ -331,6 +340,9 @@ private:
     Rml::DataModelHandle model_;
     ChatView chat_;
     PeopleView people_;
+    ProfileView profile_;
+    bool profileWanted_ = false;
+    Rml::String lastTab_; // the tab shown at the last update
     std::unique_ptr<SettingsView> settings_;
     bool open_ = false;
 

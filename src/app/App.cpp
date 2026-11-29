@@ -692,6 +692,15 @@ std::unique_ptr<App> App::create(const AppOptions& options, std::unique_ptr<Sett
     {
         log::warn("no script dialogs: the interface couldn't be set up");
     }
+    if(app->gui_)
+    {
+        app->profilePage_ = ProfilePage::create(*app->gui_);
+    }
+    if(app->profilePage_)
+    {
+        app->controls_.setProfilePage(app->pageOf(app->profilePage_->surface(), ProfilePage::kSize,
+                                                  ProfilePage::kMetersPerPixel));
+    }
     app->outfit_ = std::make_unique<OutfitAttachments>(*app->http_);
     app->ims_ = std::make_unique<InstantMessages>(app->http_.get());
     app->offers_ = std::make_unique<Offers>(app->http_.get());
@@ -711,6 +720,7 @@ std::unique_ptr<App> App::create(const AppOptions& options, std::unique_ptr<Sett
     }
     app->avatarNames_ = std::make_unique<AvatarNames>(*app->http_);
     app->accountPicture_ = std::make_unique<AccountPicture>(*app->http_);
+    app->profiles_ = std::make_unique<AvatarProfiles>(*app->http_);
     app->objects_ = std::make_unique<ObjectView>(*app->jobs_, *app->renderer_, app->motion_);
     app->loadCloudTexture();
     app->soundAssets_ = std::make_unique<SoundAssets>(*app->http_, *app->jobs_, *app->diskCache_);
@@ -1226,8 +1236,8 @@ int App::run()
             const bool imguiConsumed = ui_->processEvent(event);
             const bool uiConsumed = imguiConsumed || loginScreenEvent(event) ||
                                     panelTypingEvent(event) || mediaKeyEvent(event) ||
-                                    scriptDialogEvent(event) || mainMenuEvent(event) ||
-                                    mediaWheelEvent(event);
+                                    scriptDialogEvent(event) || profilePageEvent(event) ||
+                                    mainMenuEvent(event) || mediaWheelEvent(event);
             const bool releasing = event.type == SDL_EVENT_MOUSE_BUTTON_UP;
             // A free cursor (first person) points; it doesn't turn the view.
             const bool pointing = event.type == SDL_EVENT_MOUSE_MOTION && cursorFree();
@@ -1584,6 +1594,10 @@ int App::run()
                 {
                     mainMenu_->render(frame->commands); // before the panel shows it
                 }
+                if(profilePage_ && profilePage_->isOpen())
+                {
+                    profilePage_->render(frame->commands);
+                }
                 if(dialogPage_ && noticeWaiting())
                 {
                     dialogPage_->render(frame->commands);
@@ -1630,6 +1644,10 @@ int App::run()
             {
                 mainMenu_->render(frame->commands);
             }
+            if(profilePage_ && profilePage_->isOpen())
+            {
+                profilePage_->render(frame->commands);
+            }
             if(dialogPage_ && noticeWaiting())
             {
                 dialogPage_->render(frame->commands);
@@ -1662,6 +1680,11 @@ int App::run()
             if(over)
             {
                 drawOver(*over, rect);
+            }
+            // Someone's profile, over that.
+            if(profileOverWindow())
+            {
+                drawOver(profilePage_->surface(), profileRect());
             }
             // What a script asks, over that.
             if(dialogOverWindow())
@@ -2069,6 +2092,18 @@ void App::updateSession()
                 {
                     regionMap_->mapBlocks(mapBlocks);
                 }
+            }
+        }
+        else if(m.event.is<protocol::msg::PickInfoReply>())
+        {
+            if(const auto reply = m.event.decode<protocol::msg::PickInfoReply>())
+            {
+                const auto& d = reply->Data;
+                profiles_->pickInfo({d.PickID, d.CreatorID, protocol::toString(d.Name),
+                                     protocol::toString(d.Desc), d.SnapshotID,
+                                     protocol::toString(d.OriginalName),
+                                     protocol::toString(d.SimName),
+                                     glm::dvec3(d.PosGlobal.x, d.PosGlobal.y, d.PosGlobal.z)});
             }
         }
         else if(m.event.is<protocol::msg::UUIDGroupNameReply>())
@@ -2739,6 +2774,11 @@ void App::endSession()
 {
     accountPicture_->clear();
     profilePicture_ = {};
+    profiles_->clear();
+    if(profilePage_)
+    {
+        profilePage_->close();
+    }
     population_.clear(); // the next login may be another grid
     if(regionMap_)
     {
@@ -3352,7 +3392,8 @@ std::optional<PointerController::Ray> App::pointerRay(const render::Scene& scene
                    pixel.y < rect.y + rect.w;
         };
         if((mainMenuOverWindow() && within(mainMenuRect())) ||
-           (dialogOverWindow() && within(dialogRect())))
+           (dialogOverWindow() && within(dialogRect())) ||
+           (profileOverWindow() && within(profileRect())))
         {
             return std::nullopt;
         }
@@ -3554,6 +3595,17 @@ MenuItem App::radialMenu()
             {
                 items.push_back(std::move(**item));
             }
+        }
+        // On someone (what they wear: their body's an attachment too), their
+        // profile.
+        const world::Object* root = object;
+        for(int depth = 0; root && root->parentId != 0 && depth < 16; depth++)
+        {
+            root = world_->object(root->region, root->parentId);
+        }
+        if(root && root->type == world::ObjectType::Avatar)
+        {
+            items.push_back(MenuItem::run("Profile", [this, who = root->id] { openProfile(who); }));
         }
     }
     std::vector<MenuItem> rest = {
@@ -3906,6 +3958,10 @@ bool App::mainMenuEvent(const SDL_Event& event)
             {
                 dialogPage_->reload();
             }
+            if(profilePage_)
+            {
+                profilePage_->reload();
+            }
             log::info("the interface's documents read again");
             return true;
         }
@@ -4076,6 +4132,131 @@ bool App::scriptDialogEvent(const SDL_Event& event)
         return false;
     }
     return pageEvent(dialogPage_->surface(), dialogRect(), ScriptDialogPage::kSize, dialogPressed_,
+                     event);
+}
+
+void App::openProfile(const Uuid& who)
+{
+    const auto* login = session_ ? session_->login() : nullptr;
+    if(who.isNull() || !login)
+    {
+        return;
+    }
+    // Ours is the main menu's; anyone else's has a page of its own.
+    if(who == login->agentId)
+    {
+        if(mainMenu_)
+        {
+            mainMenu_->showTab("profile");
+            mainMenu_->setOpen(true);
+        }
+        return;
+    }
+    if(!profilePage_)
+    {
+        return;
+    }
+    log::info("showing the profile of {}", who.toString());
+    profiles_->request(who, true); // afresh, the last one shown meanwhile
+    profilePage_->open(who);
+    if(controls_.profileOpen())
+    {
+        controls_.openProfile(); // where we look now
+    }
+}
+
+void App::teleportToPick(const glm::dvec3& global)
+{
+    if(!session_ || global == glm::dvec3(0.0))
+    {
+        return;
+    }
+    // The region it's in (regions 256 m across) and where in it.
+    const double cornerX = std::floor(global.x / 256.0) * 256.0;
+    const double cornerY = std::floor(global.y / 256.0) * 256.0;
+    const uint64_t handle = static_cast<uint64_t>(cornerX) << 32 | static_cast<uint64_t>(cornerY);
+    log::info("teleporting to a pick at {:.0f}, {:.0f}, {:.0f}", global.x, global.y, global.z);
+    session_->teleportTo(handle, protocol::Vector3{static_cast<float>(global.x - cornerX),
+                                                   static_cast<float>(global.y - cornerY),
+                                                   static_cast<float>(global.z)});
+}
+
+void App::updateProfilePage()
+{
+    profiles_->update(session_ ? session_->capability("AgentProfile").value_or("") : std::string());
+    for(const AvatarProfiles::PickRequest& r : profiles_->takePickRequests())
+    {
+        if(session_)
+        {
+            session_->requestPickInfo(r.creator, r.pick);
+        }
+    }
+    if(!profilePage_)
+    {
+        return;
+    }
+    const bool headset = headset_ && headset_->running();
+    const bool shown = profilePage_->isOpen() && session_ && !loginScreenShown();
+    const bool onPanel = shown && (camera_.firstPerson() || headset);
+    if(shown)
+    {
+        ProfilePage::Status status;
+        status.profiles = profiles_.get();
+        status.names = [this](const Uuid& id) { return avatarNames_->get(id); };
+        status.friends = &friends_;
+        status.inWorld = session_->state() == session::SessionState::Connected;
+        status.pointHint = camera_.firstPerson() && !headset && !cursorFree();
+        status.today = std::chrono::floor<std::chrono::days>(std::chrono::system_clock::now());
+        profilePage_->update(status);
+    }
+    if(onPanel != controls_.profileOpen())
+    {
+        onPanel ? controls_.openProfile() : controls_.closeProfile();
+    }
+    if(const auto where = profilePage_->takeTeleport())
+    {
+        teleportToPick(*where);
+        profilePage_->close();
+    }
+    if(const auto action = profilePage_->takeAction(); action && session_)
+    {
+        peopleAction(*action);
+        if(action->kind == PeopleView::Action::Kind::Message && mainMenu_)
+        {
+            mainMenu_->setOpen(true); // the conversation, on the Chat tab
+        }
+    }
+}
+
+bool App::profileOverWindow() const
+{
+    return profilePage_ && profilePage_->isOpen() && session_ && !camera_.firstPerson() &&
+           !(headset_ && headset_->running()) && !loginScreenShown();
+}
+
+glm::vec4 App::profileRect() const
+{
+    // The window's left: at the display's scale, or smaller to fit.
+    int width = 0;
+    int height = 0;
+    SDL_GetWindowSizeInPixels(window_.get(), &width, &height);
+    const glm::vec2 window(static_cast<float>(width), static_cast<float>(height));
+    const glm::vec2 size(ProfilePage::kSize);
+    const float scale = std::min({SDL_GetWindowDisplayScale(window_.get()),
+                                  window.x * 0.45f / size.x, window.y * 0.9f / size.y});
+    const glm::vec2 fitted = glm::floor(size * scale);
+    const float margin = std::floor(16.0f * scale);
+    return glm::vec4(margin, std::floor((window.y - fitted.y) * 0.5f), fitted);
+}
+
+bool App::profilePageEvent(const SDL_Event& event)
+{
+    if(!profileOverWindow())
+    {
+        profilePressed_ = false;
+        return false;
+    }
+    return pageEvent(profilePage_->surface(), profileRect(), ProfilePage::kSize, profilePressed_,
                      event);
 }
 
@@ -4828,6 +5009,9 @@ void App::peopleAction(const PeopleView::Action& action)
         session_->grantRights(action.who, action.rights);
         friends_.setRightsGiven(action.who, action.rights);
         break;
+    case Kind::Profile:
+        openProfile(action.who);
+        break;
     }
 }
 
@@ -5007,6 +5191,7 @@ void App::updateMainMenu()
     status.friends = &friends_;
     status.nearby = &nearby_;
     status.names = [this](const Uuid& id) { return avatarNames_->get(id); };
+    status.profiles = profiles_.get();
     status.rendering = [this](const Uuid& id) -> std::optional<PeopleView::Rendering>
     {
         PeopleView::Rendering r;
@@ -5130,6 +5315,15 @@ void App::updateMainMenu()
         }
     }
     mainMenu_->update(status);
+    if(mainMenu_->takeProfileWanted() && !status.self.isNull())
+    {
+        profiles_->request(status.self, true);
+    }
+    if(const auto where = mainMenu_->takeProfileTeleport())
+    {
+        teleportToPick(*where);
+        mainMenu_->setOpen(false);
+    }
     if(const auto action = mainMenu_->takeMediaAction())
     {
         switch(*action)
@@ -6594,6 +6788,10 @@ void App::updateCursor()
     // the mouse points at), else a hand over what a click does something
     // to (what it does is a label by it: addHoverLabel).
     std::string name = dialogOverWindow() ? dialogPage_->surface().cursor() : std::string();
+    if(name.empty() && profileOverWindow())
+    {
+        name = profilePage_->surface().cursor();
+    }
     if(name.empty() && mainMenuOverWindow())
     {
         name = mainMenu_->surface().cursor();
@@ -6640,6 +6838,7 @@ void App::drawUi()
     }
     placeBoards();
     updateScriptDialogs();
+    updateProfilePage();
     if(boards_ && homeShown())
     {
         boards_->setHeadset(headset_ && headset_->running());
