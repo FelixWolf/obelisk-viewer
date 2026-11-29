@@ -86,11 +86,11 @@ body
     --field-text: #ffffff;
     --field-bg: #1c2550;
     --field-shadow: #00000090;
-    --focus: #ffc24a;
+    --highlight: #ffc24a;
     --selection-text: #ffffff;
     --selection-bg: #e8961a;
 
-    --check-on-face: #fbc85a, #de8a10;
+    --badge-face: #fbc85a, #de8a10;
 
     --scroll-track: #1c255080;
     --scroll-bar: #ffffff48;
@@ -100,6 +100,101 @@ body
     --rim: #f2f4fa;
     --rim-bg: #2e3d74;
     --rim-shadow: #0a103080;
+
+    /* More text, brightest to faintest. */
+    --text-bright: #ffffff;
+    --text-reading: #eef1fa;
+    --text-readout: #e8ecf8;
+    --text-entry: #e0e6f6;
+    --text-soft: #dfe5f6;
+    --text-profile-line: #d6ddf4;
+    --text-dialog-detail: #d0d8f0;
+    --text-count: #c4d0f4;
+    --text-detail: #c8d0e0;
+    --text-subtitle: #b8c4ec;
+    --text-dim: #b0bce0;
+    --text-faint: #a8b4dc;
+    --text-warm: #ffe0a0;
+
+    /* Marks: the orange fill of what's chosen, small orange badges, and how
+       well something is (a rating, a region's state, a rule). */
+    --accent-fill: #e8961a;
+    --badge-text: #1c2550;
+    --good: #7ee2a0;
+    --fair: #f1d070;
+    --poor: #f08080;
+    --neutral-mark: #b0bce0;
+    --info: #8fb0ff;
+    --warning: #f0c040;
+    --live: #4cf060;
+    --live-emboss: #0c2a10;
+
+    /* Lists: rows and tiles, pointed at or chosen, and the lines between. */
+    --tile-bg: #24326ad0;
+    --hover-bg: #ffffff1c;
+    --hover-bg-faint: #ffffff0c;
+    --row-hover-bg: #34468ad8;
+    --selected-bg: #ffffff24;
+    --divider: #ffffff20;
+    --divider-strong: #ffffff24;
+    --divider-faint: #ffffff16;
+
+    /* Pictures: an empty one, and a missing one's stand-in. */
+    --picture-bg: #1c2550;
+    --empty-face: #34448a, #222e64;
+    --placeholder-image: #8c9ed8;
+
+    /* Errors and cautions. */
+    --error-text: #ffb0b0;
+    --error-soft-bg: #4a2430;
+    --error-card-text: #ffe0e0;
+    --error-card-bg: #7a1e26e0;
+    --error-card-edges: #ff9a9a80 #3a0a0e #2a0608 #ff8a8a60;
+    --caution-bg: #1c255080;
+
+    /* The main menu: its foot, the home banner, a parcel for sale. */
+    --foot-bg: #263464;
+    --foot-edge: #1a2346;
+    --banner-face: #f0a422, #c8602a;
+    --banner-edges: #ffe3a0 #8e5004 #7a3e00 #f6c25a;
+    --sale-bg: #2a3a24;
+    --sale-text: #b8f0a0;
+
+    /* Home's map. */
+    --map-water: #1d4f7a;
+    --map-tile-edge: #00000040;
+    --map-name-shadow: #000000c0;
+    --map-person: #4fd25a;
+    --map-friend: #ffe14a;
+    --map-self: #ffffff;
+    --map-self-edge: #000000a0;
+    --map-dot-edge: #00000080;
+
+    /* Chat, and people. */
+    --chat-bg: #1c2550a0;
+    --chat-name: #8fb0ff;
+    --chat-self-name: #c0a0ff;
+    --chat-object-name: #7fd0b0;
+    --chat-object-text: #b9c9c2;
+    --chat-owner: #f0c040;
+    --chat-owner-bg: #f0c04014;
+    --friend: #c0a0ff;
+    --friend-edge: #c0a0ff60;
+    --online: #4cc070;
+    --offline: #7a86b0;
+    --voice-idle: #a0aed8;
+    --voice-muted: #d85858;
+
+    /* The grid's status board. */
+    --status-ok: #3ecf6e;
+    --status-major: #f08a3a;
+    --status-critical: #e5484d;
+    --status-maintenance: #5a86f0;
+    --status-dot-edges: #ffffff90 #00000060 #00000080 #ffffff60;
+    --critical-bg: #7a1e26c8;
+    --state-text: #10141c;
+    --notice-mark: #c0cae8;
+    --pinned-edges: #ffc24a90 #1a234680 #121a3a90 #ffc24a70;
 }
 
 body, div, h1, h2, h3, p, section, header, nav, footer
@@ -267,7 +362,7 @@ input.field
     color: var(--field-text);
     cursor: text;
 }
-input.field:focus { border-bottom-color: var(--focus); border-right-color: var(--focus); }
+input.field:focus { border-bottom-color: var(--highlight); border-right-color: var(--highlight); }
 input.field selection { background-color: var(--selection-bg); color: var(--selection-text); }
 
 /* A check box: a little well, an orange key in it when ticked. */
@@ -291,7 +386,7 @@ input.field selection { background-color: var(--selection-bg); color: var(--sele
 }
 .check.on .box
 {
-    decorator: linear-gradient(180deg, var(--check-on-face));
+    decorator: linear-gradient(180deg, var(--badge-face));
     border-color: var(--accent-edges);
 }
 
