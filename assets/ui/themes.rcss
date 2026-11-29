@@ -13,3 +13,116 @@
    }
 
    Linked right after theme.rcss, so its body wins over theme.rcss's. */
+
+/* Vintage: flat charcoal, outlined in slate blue; its keys periwinkle pills
+   in dark grooves, the chosen one ringed in gold. */
+@media (theme: vintage)
+{
+    body
+    {
+        --text: #f2f2f2;
+        --text-muted: #c2c6d0;
+        --text-label: #93a9d5;
+        --text-title: #93a9d5;
+
+        --frame-bg: #3e3e3e;
+        --frame-face: #3e3e3e 0%, #3e3e3e 100%;
+        --frame-edges: #73849b #73849b #73849b #73849b;
+        --frame-emboss: #1a1d24;
+
+        --inset-bg: #3e3e3e;
+        --inset-face: #3e3e3e 0%, #3e3e3e 100%;
+        --inset-edges: #73849b #73849b #73849b #73849b;
+        --inset-shadow: none;
+
+        --card-bg: #474747;
+        --card-edges: #5a5a5a #2e2e2e #2a2a2a #565656;
+        --card-shadow: #00000060 0 3dp 8dp 0;
+
+        --well-bg: #333333;
+        --well-face: #2e2e2e, #383838;
+        --well-edges: #1e1e1e #4a4a4a #5a5a5a #222222;
+        --well-shadow: #000000a0 0 2dp 4dp 0 inset;
+
+        --sunk-bg: #333333c0;
+        --sunk-edges: #222222 #555555 #5c5c5c #262626;
+        --sunk-shadow: #00000080 0 3dp 6dp 0 inset;
+
+        --key-text: #ffffff;
+        --key-text-on: #fbd492;
+        --key-emboss: #1e2028;
+        --key-bg: #6e727c;
+        --key-face: #8a8e98 0%, #6e727c 50%, #5a5e68 100%;
+        --key-face-hover: #9a9ea8 0%, #7e828c 50%, #6a6e78 100%;
+        --key-face-pressed: #4a4e58 0%, #5a5e68 55%, #646872 100%;
+        --key-edges: #2c2a30 #2a2a2e #26262a #2c2a30;
+        --key-edges-pressed: #edca92 #f2cc90 #fbd492 #e3c086;
+        --key-shadow: #ffffff22 0 2dp 3dp 0;
+
+        --key-off-text: #9a9ea8;
+        --key-off-bg: #4a4a4a;
+        --key-off-edge: #555555;
+
+        --accent-emboss: #1e2340;
+        --accent-bg: #5e6dbb;
+        --accent-face: #6a78c0 0%, #6d7bc1 25%, #5263b6 75%, #3a4789 100%;
+        --accent-face-hover: #7a88cc 0%, #7d8bcf 25%, #6273c2 75%, #4a5799 100%;
+        --accent-face-pressed: #4b5896 0%, #59649d 35%, #364586 100%;
+        --accent-edges: #2c2a30 #2c2e48 #2e365d #2a2630;
+        --accent-edges-pressed: #edca92 #f2cc90 #fbd492 #e3c086;
+        --accent-text-pressed: #ffffff;
+
+        --field-text: #ffffff;
+        --field-bg: #2e2e2e;
+        --field-shadow: #00000090 0 2dp 5dp 0 inset;
+        --highlight: #edca92;
+        --selection-text: #ffffff;
+        --selection-bg: #5e6dbb;
+
+        --badge-face: #6d7bc1, #3a4789;
+
+        --scroll-track: #2a2a2a80;
+        --scroll-bar: #ffffff40;
+        --scroll-bar-hover: #ffffff60;
+        --scroll-bar-pressed: #edca92;
+
+        --rim: #1a1a1a;
+        --rim-bg: #f2f2f2;
+        --rim-shadow: #00000060 0 3dp 6dp 0;
+
+        --text-bright: #ffffff;
+        --text-reading: #f0f0f2;
+        --text-readout: #93a9d5;
+        --text-entry: #e0e2e8;
+        --text-soft: #e0e2e8;
+        --text-profile-line: #d8dbe2;
+        --text-dialog-detail: #d2d5dc;
+        --text-count: #b8c6ea;
+        --text-detail: #cfd2d8;
+        --text-subtitle: #8fa2cc;
+        --text-dim: #a4a8b2;
+        --text-faint: #8e929c;
+        --text-warm: #f2dcb0;
+
+        --accent-fill: #5e6dbb;
+        --live: #00ff00;
+
+        --tile-bg: #4a4a4ad0;
+        --row-hover-bg: #545454d8;
+        --selected-bg: #ffffff20;
+
+        --picture-bg: #2e2e2e;
+        --empty-face: #4a4a4a, #333333;
+        --placeholder-image: #777777;
+
+        --caution-bg: #2e2e2e80;
+
+        --foot-bg: #3e3e3e;
+        --foot-edge: #455198;
+        --banner-face: #6d7bc1, #3a4789;
+        --banner-edges: #8a96d0 #2e365d #2a2630 #7a86c4;
+
+        --chat-bg: #333333a0;
+        --pinned-edges: #edca9290 #2e2e2e80 #2a2a2a90 #edca9270;
+    }
+}

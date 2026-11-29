@@ -14,7 +14,9 @@
    inherits it. A theme sets these again (and only these). A "face" is a
    gradient's colour stops, top to bottom; "edges" are a border's colours,
    top right bottom left (lit then shaded for raised, the other way round
-   for sunk); "emboss" is the shadow under text standing up from a face. */
+   for sunk); "emboss" is the shadow under text standing up from a face;
+   a "shadow" is a whole box-shadow (none for none: a clear one's colour
+   trips an assertion in RmlUi 6.3). */
 body
 {
     --text: #e8ecf4;
@@ -30,20 +32,20 @@ body
     --inset-bg: #5468aa;
     --inset-face: #485ca0 0%, #586cb0 30%, #6478bc 100%;
     --inset-edges: #1c2550 #8ea0e0 #9cb0ec #222c5c;
-    --inset-shadow: #0a103080;
+    --inset-shadow: #0a103080 0 4dp 10dp 0 inset;
 
     --card-bg: #2a3a78c8;
     --card-edges: #a0b2ee80 #1a234680 #121a3a90 #8094d870;
-    --card-shadow: #0a103060;
+    --card-shadow: #0a103060 0 3dp 8dp 0;
 
     --well-bg: #1e2852;
     --well-face: #1a2348, #2a3768;
     --well-edges: #141b38 #6a7ec4 #8496da #1c2550;
-    --well-shadow: #000000a0;
+    --well-shadow: #000000a0 0 2dp 4dp 0 inset;
 
     --sunk-bg: #1c2550c0;
     --sunk-edges: #121a3a #6a7ec4 #8496da #161e44;
-    --sunk-shadow: #00000080;
+    --sunk-shadow: #00000080 0 3dp 6dp 0 inset;
 
     --key-text: #ffffff;
     --key-text-on: #ffd676;
@@ -54,7 +56,7 @@ body
     --key-face-pressed: #3e4c84 0%, #52629e 55%, #6070aa 100%;
     --key-edges: #c4d0f4 #3c4a80 #2c3866 #a0b2e8;
     --key-edges-pressed: #222c58 #7e90cc #b0c0ee #2e3a6a;
-    --key-shadow: #0a103070;
+    --key-shadow: #0a103070 0 2dp 3dp 0;
 
     --key-off-text: #a8b4dc;
     --key-off-bg: #3a4a86;
@@ -85,7 +87,7 @@ body
 
     --field-text: #ffffff;
     --field-bg: #1c2550;
-    --field-shadow: #00000090;
+    --field-shadow: #00000090 0 2dp 5dp 0 inset;
     --highlight: #ffc24a;
     --selection-text: #ffffff;
     --selection-bg: #e8961a;
@@ -99,7 +101,7 @@ body
 
     --rim: #f2f4fa;
     --rim-bg: #2e3d74;
-    --rim-shadow: #0a103080;
+    --rim-shadow: #0a103080 0 3dp 6dp 0;
 
     /* More text, brightest to faintest. */
     --text-bright: #ffffff;
@@ -241,7 +243,7 @@ h3 { font-size: 16dp; color: var(--text-label); margin: 0 0 6dp 0; text-transfor
     decorator: linear-gradient(180deg, var(--inset-face));
     border-width: 1dp;
     border-color: var(--inset-edges);
-    box-shadow: var(--inset-shadow) 0 4dp 10dp 0 inset;
+    box-shadow: var(--inset-shadow);
 }
 
 /* A card: raised a little from an inset. */
@@ -252,7 +254,7 @@ h3 { font-size: 16dp; color: var(--text-label); margin: 0 0 6dp 0; text-transfor
     padding: 18dp 22dp;
     border-width: 1dp;
     border-color: var(--card-edges);
-    box-shadow: var(--card-shadow) 0 3dp 8dp 0;
+    box-shadow: var(--card-shadow);
 }
 
 /* A well: a dark hole, for a key to sit in or text to be read in. */
@@ -264,7 +266,7 @@ h3 { font-size: 16dp; color: var(--text-label); margin: 0 0 6dp 0; text-transfor
     decorator: linear-gradient(180deg, var(--well-face));
     border-width: 1dp;
     border-color: var(--well-edges);
-    box-shadow: var(--well-shadow) 0 2dp 4dp 0 inset;
+    box-shadow: var(--well-shadow);
 }
 /* Something to read, sunk the same way (no gradient: it may scroll). */
 .sunk
@@ -273,7 +275,7 @@ h3 { font-size: 16dp; color: var(--text-label); margin: 0 0 6dp 0; text-transfor
     background-color: var(--sunk-bg);
     border-width: 1dp;
     border-color: var(--sunk-edges);
-    box-shadow: var(--sunk-shadow) 0 3dp 6dp 0 inset;
+    box-shadow: var(--sunk-shadow);
 }
 
 /* A key: a raised, bevelled button. Slate unless it's orange (the thing
@@ -292,7 +294,7 @@ h3 { font-size: 16dp; color: var(--text-label); margin: 0 0 6dp 0; text-transfor
     background-color: var(--key-bg);
     decorator: linear-gradient(180deg, var(--key-face));
     border-color: var(--key-edges);
-    box-shadow: var(--key-shadow) 0 2dp 3dp 0;
+    box-shadow: var(--key-shadow);
 }
 .key:hover { decorator: linear-gradient(180deg, var(--key-face-hover)); }
 .key:active, .key.on, .key.active
@@ -358,7 +360,7 @@ input.field
     background-color: var(--field-bg);
     border-width: 1dp;
     border-color: var(--sunk-edges);
-    box-shadow: var(--field-shadow) 0 2dp 5dp 0 inset;
+    box-shadow: var(--field-shadow);
     color: var(--field-text);
     cursor: text;
 }
@@ -430,7 +432,7 @@ scrollbarcorner { background-color: transparent; }
     border: 3dp var(--rim);
     background-color: var(--rim-bg);
     overflow: hidden;
-    box-shadow: var(--rim-shadow) 0 3dp 6dp 0;
+    box-shadow: var(--rim-shadow);
 }
 .rim .picture
 {
