@@ -114,6 +114,11 @@ public:
     // this read them again (Surface::reload).
     void forgetStyles();
 
+    // The theme the pages are in, by name: a block of themes.rcss (@media
+    // (theme: NAME)) setting theme.rcss's palette again. One with no block
+    // is theme.rcss's own colours ("default"). Pages made later get it too.
+    void setTheme(const std::string& name);
+
     // A surface's image over a window's image (`target`, `targetSize`
     // pixels) in `rect`: x, y, width, height, pixels.
     void drawOver(SDL_GPUCommandBuffer* commands, SDL_GPUTexture* target, glm::uvec2 targetSize,
@@ -130,6 +135,7 @@ private:
 
     std::filesystem::path documents_;
     size_t systemFonts_ = 0;  // how many RmlUi has
+    std::string theme_;       // setTheme's
     std::jthread fontFinder_; // finding them for the scripts (create)
     std::unique_ptr<System> system_;
     std::unique_ptr<Renderer> renderer_;

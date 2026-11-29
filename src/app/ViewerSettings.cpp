@@ -324,6 +324,13 @@ std::vector<SettingDefinition> viewerSettings()
                        .decimals = 0,
                        .restart = true}),
 
+        // --- Interface --------------------------------------------------------------
+        defineSetting(kTheme, std::string("default"),
+                      {.page = "Interface",
+                       .label = "Theme",
+                       .description = "The colours of the menus and pages.",
+                       .choices = {{"default", "Default"}}}),
+
         // --- Developer --------------------------------------------------------------
         defineSetting(kDeveloper, false,
                       {.page = "Developer",

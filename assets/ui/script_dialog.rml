@@ -2,6 +2,7 @@
 <head>
     <title>Script dialog</title>
     <link type="text/rcss" href="theme.rcss"/>
+    <link type="text/rcss" href="themes.rcss"/>
     <link type="text/rcss" href="script_dialog.rcss"/>
 </head>
 <body>

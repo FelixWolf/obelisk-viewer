@@ -322,6 +322,20 @@ void Gui::forgetStyles()
     Rml::Factory::ClearTemplateCache();
 }
 
+void Gui::setTheme(const std::string& name)
+{
+    for(int i = 0; i < Rml::GetNumContexts(); ++i)
+    {
+        Rml::Context* context = Rml::GetContext(i);
+        if(!theme_.empty())
+        {
+            context->ActivateTheme(theme_, false);
+        }
+        context->ActivateTheme(name, true);
+    }
+    theme_ = name;
+}
+
 std::unique_ptr<Surface> Gui::createSurface(const std::string& name, glm::ivec2 size)
 {
     SDL_GPUTextureCreateInfo info = {};
@@ -337,6 +351,10 @@ std::unique_ptr<Surface> Gui::createSurface(const std::string& name, glm::ivec2 
     {
         log::error("the interface page {} couldn't be made", name);
         return nullptr;
+    }
+    if(!theme_.empty())
+    {
+        context->ActivateTheme(theme_, true);
     }
     SDL_GPUTexture* texture = SDL_CreateGPUTexture(renderer_->device(), &info);
     if(!texture)

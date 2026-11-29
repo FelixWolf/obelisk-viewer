@@ -962,6 +962,13 @@ viewer runs.
   `--click-at`) stand in for the mouse on the lobby's pages too.
 - Unstyled, an RmlUi scrollbar takes the whole width of what scrolls;
   `theme.rcss` gives scrollbars their size.
+- Every colour on the pages is a variable (RCSS custom properties, RmlUi
+  6.3) from the palette `theme.rcss` sets on `body`, named for its role
+  (`--key-face` a key's gradient stops, `--sunk-edges` a sunk border's four
+  colours). A theme is a `@media (theme: NAME)` block in `themes.rcss`
+  (linked after `theme.rcss`) setting the palette again; the
+  `interface.theme` setting picks one (`Gui::setTheme`: every page's
+  context, at once, and pages made later). Only built-in themes.
 - Data reaches pages through RmlUi's data models (bound C++ values, made
   dirty when they change); a data model goes on an element inside the
   body, not the body itself, or `data-for` isn't expanded.
