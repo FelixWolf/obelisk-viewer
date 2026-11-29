@@ -29,13 +29,15 @@ option(VIEWER_TEST_OPTIONS
 include(cmake/Branding.cmake)
 include(cmake/CPM.cmake)
 include(cmake/Licenses.cmake)
-# Ours first (the About page lists them in this order), then the libraries'
+# The About page lists them in this order: ours, the thanks to the official
+# viewer we use as a reference, its artwork, then the fonts and the libraries'
 # (cmake/Dependencies.cmake).
 viewer_license("${VIEWER_NAME}" "${PROJECT_SOURCE_DIR}/LICENSE")
-viewer_license("Inter (the font)" "${PROJECT_SOURCE_DIR}/assets/fonts/LICENSE-Inter.txt")
-viewer_license("DejaVu Sans (the fallback font)" "${PROJECT_SOURCE_DIR}/assets/fonts/LICENSE-DejaVu.txt")
-viewer_license("Twemoji (the emoji font)" "${PROJECT_SOURCE_DIR}/assets/fonts/LICENSE-Twemoji.txt")
-viewer_license("Second Life viewer artwork" "${PROJECT_SOURCE_DIR}/assets/LICENSE-artwork.txt")
+viewer_license("Second Life Viewer" "${PROJECT_SOURCE_DIR}/assets/LICENSE-SecondLifeViewer.txt")
+viewer_license("Second Life Viewer Artwork" "${PROJECT_SOURCE_DIR}/assets/LICENSE-artwork.txt")
+viewer_license("Inter" "${PROJECT_SOURCE_DIR}/assets/fonts/LICENSE-Inter.txt")
+viewer_license("DejaVu Sans" "${PROJECT_SOURCE_DIR}/assets/fonts/LICENSE-DejaVu.txt")
+viewer_license("Twemoji" "${PROJECT_SOURCE_DIR}/assets/fonts/LICENSE-Twemoji.txt")
 include(cmake/Dependencies.cmake)
 include(cmake/Shaders.cmake)
 
