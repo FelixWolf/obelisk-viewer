@@ -382,8 +382,35 @@ void Gui::drawOver(SDL_GPUCommandBuffer* commands, SDL_GPUTexture* target, glm::
     renderer_->blit(commands, target, surface.texture(), clip);
 }
 
+namespace
+{
+
+// A click on something that can be pressed: what's under the pointer shows
+// the pointing hand (the pages give every key, tab and row they take
+// clicks on `cursor: pointer`, and those that are off another).
+class ClickListener final : public Rml::EventListener
+{
+public:
+    explicit ClickListener(const std::function<void()>& click) : click_(click) {}
+
+    void ProcessEvent(Rml::Event& event) override
+    {
+        const Rml::Element* target = event.GetTargetElement();
+        if(click_ && target && target->GetComputedValues().cursor() == "pointer")
+        {
+            click_();
+        }
+    }
+
+private:
+    const std::function<void()>& click_; // the Gui's (it outlives its pages)
+};
+
+} // namespace
+
 Surface::Surface(Gui& gui, Rml::Context* context, glm::ivec2 size, SDL_GPUTexture* texture)
-    : gui_(gui), context_(context), size_(size), texture_(texture)
+    : gui_(gui), context_(context), size_(size), texture_(texture),
+      clicks_(std::make_unique<ClickListener>(gui.click_))
 {
 }
 
@@ -405,6 +432,7 @@ Rml::ElementDocument* Surface::load(const std::string& path)
     document_ = context_->LoadDocument(full.string());
     if(document_)
     {
+        document_->AddEventListener(Rml::EventId::Click, clicks_.get());
         document_->Show();
     }
     else

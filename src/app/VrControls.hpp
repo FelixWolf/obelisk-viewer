@@ -74,10 +74,12 @@ public:
     // shown (opened, a submenu, back, a page turned), and a slice (0..7,
     // counterclockwise from the right) newly pointed at that can be chosen.
     // Once a frame at most, from where pointing ended up.
+    // And a click when a choice goes through.
     enum class MenuSound
     {
         Appear,
         Slice,
+        Click,
     };
     void setMenuSound(std::function<void(MenuSound, int slice)> f) { menuSound_ = std::move(f); }
     void setSubmit(VrKeyboard::Submit submit) { keyboard_.setSubmit(std::move(submit)); }

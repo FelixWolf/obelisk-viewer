@@ -36,6 +36,7 @@ namespace Rml
 {
 class Context;
 class ElementDocument;
+class EventListener;
 class FontEngineInterface;
 } // namespace Rml
 
@@ -98,6 +99,10 @@ public:
     // A text field took the keyboard (true) or let it go: the app shows
     // one where there's none (VR), or starts the window's text input.
     void setKeyboard(std::function<void(bool)> keyboard);
+    // Something that can be pressed (it shows the pointing hand: a key, a
+    // tab, a row; not one that's off) was clicked on a page: the app
+    // makes the click's sound.
+    void setClick(std::function<void()> click) { click_ = std::move(click); }
     // Images named SCHEME://REST: `resolve` gets REST and says what the
     // image is (nothing: there's no such image).
     void addImageScheme(const std::string& scheme,
@@ -136,6 +141,7 @@ private:
     std::filesystem::path documents_;
     size_t systemFonts_ = 0;  // how many RmlUi has
     std::string theme_;       // setTheme's
+    std::function<void()> click_;
     std::jthread fontFinder_; // finding them for the scripts (create)
     std::unique_ptr<System> system_;
     std::unique_ptr<Renderer> renderer_;
@@ -201,6 +207,8 @@ private:
     std::string path_;
     Rml::ElementDocument* document_ = nullptr;
     int modifiers_ = 0; // RmlUi's, from the last key
+    // Hears the page's clicks (for setClick's sound).
+    std::unique_ptr<Rml::EventListener> clicks_;
 };
 
 } // namespace viewer::gui

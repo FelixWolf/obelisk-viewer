@@ -42,7 +42,12 @@ const Uuid kMenuSlice[SoundManager::kMenuSlices] = {
     *Uuid::parse("242af82b-43c2-9a3b-e108-3b0c7e384981"),
     *Uuid::parse("c1f334fb-a5be-8fe7-22b3-29631c21cf0b"),
 };
+// UISndClick, UISndNewIncomingIMSession.
+const Uuid kClick = *Uuid::parse("4c8c3c77-de8d-bde2-b9b8-32635e0fd4a6");
+const Uuid kNewIncomingIm = *Uuid::parse("67cc2844-00f3-2b3c-b991-6418d01e1bb7");
 constexpr auto kUiWait = std::chrono::milliseconds(500);
+// A new conversation's sound may load slower: it still says something then.
+constexpr auto kImWait = std::chrono::seconds(5);
 
 // The weather's share of the wind sound (AudioLevelWind), and how long it
 // takes to fade in or out (WIND_SOUND_TRANSITION_TIME).
@@ -74,11 +79,26 @@ void SoundManager::ui(UiSound sound, int slice)
     {
         return;
     }
-    const Uuid& id = sound == UiSound::MenuAppear
-                         ? kMenuAppear
-                         : kMenuSlice[std::clamp(slice, 0, kMenuSlices - 1)];
-    assets_.get(id);
-    uiTriggers_.push_back({id, glm::vec3(0.0f), 1.0f, Clock::now()});
+    const Uuid* id = &kMenuAppear;
+    switch(sound)
+    {
+    case UiSound::MenuAppear:
+        break;
+    case UiSound::MenuSlice0:
+        id = &kMenuSlice[std::clamp(slice, 0, kMenuSlices - 1)];
+        break;
+    case UiSound::Click:
+        id = &kClick;
+        break;
+    case UiSound::NewIncomingIm:
+        id = &kNewIncomingIm;
+        break;
+    }
+    assets_.get(*id);
+    const Clock::duration wait = sound == UiSound::NewIncomingIm
+                                     ? Clock::duration(kImWait)
+                                     : Clock::duration(kUiWait);
+    uiTriggers_.push_back({*id, glm::vec3(0.0f), 1.0f, Clock::now(), wait});
 }
 
 void SoundManager::updateUi()
@@ -91,7 +111,7 @@ void SoundManager::updateUi()
     std::erase_if(uiTriggers_,
                   [&](const Trigger& t)
                   {
-                      if(now - t.asked > kUiWait || assets_.failed(t.sound))
+                      if(now - t.asked > t.wait || assets_.failed(t.sound))
                       {
                           return true;
                       }
@@ -110,6 +130,8 @@ void SoundManager::updateUi()
 void SoundManager::preloadUi()
 {
     assets_.get(kMenuAppear);
+    assets_.get(kClick);
+    assets_.get(kNewIncomingIm);
     for(const Uuid& id : kMenuSlice)
     {
         assets_.get(id);
