@@ -71,6 +71,10 @@ struct IkGoals
         std::optional<bool> move{};
         // Given in avatar space already, whatever `avatarSpace` says.
         bool avatarSpace = false;
+        // Held within the joints' limits (avatar_ik_limits.xml). Off for
+        // tracking, which goes where the wearer's hands do; the hinges
+        // (elbows, knees) still bend about their axes.
+        bool limits = true;
     };
     std::vector<Chain> chains;
     // Eye tracking: where each eye looks, as directions in the head's space

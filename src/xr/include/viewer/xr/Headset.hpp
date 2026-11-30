@@ -47,6 +47,9 @@ struct HeadsetFrame
     // How high the wearer's eyes are standing (the highest above the floor
     // they've been); nothing if the runtime doesn't know where the floor is.
     std::optional<float> eyeHeight;
+    // How far the wearer reaches: the farthest a controller's grip has been
+    // from the head (between the eyes); nothing until one has been tracked.
+    std::optional<float> reach;
     struct Eye
     {
         Pose pose;

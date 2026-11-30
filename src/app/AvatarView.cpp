@@ -172,6 +172,16 @@ std::optional<float> AvatarView::eyeHeight(const world::Object& avatar) const
     return it->second.eyeHeight;
 }
 
+std::optional<float> AvatarView::reach(const world::Object& avatar) const
+{
+    const auto it = avatars_.find(avatar.id);
+    if(it == avatars_.end() || !it->second.hasEyes || it->second.reach <= 0.0f)
+    {
+        return std::nullopt;
+    }
+    return it->second.reach;
+}
+
 bool AvatarView::hiddenInFirstPerson(const world::Object& avatar, int point) const
 {
     if(!firstPerson_ || *firstPerson_ != avatar.id)
@@ -986,6 +996,18 @@ void AvatarView::pose(Avatar& a, const avatar::Shape& shape, const world::World&
                 const auto o = overrides_.find(id);
                 a.eyeHeight = offset.z + avatar::bodySize(base_, shape, restPose).pelvisToFoot +
                               (o != overrides_.end() ? o->second.pelvisOffset : 0.0f);
+                a.reach = 0.0f;
+                for(const auto& arm : {ikJoints_.leftArm, ikJoints_.rightArm})
+                {
+                    if(std::ranges::any_of(arm, [](int j) { return j < 0; }))
+                    {
+                        continue;
+                    }
+                    auto at = [&](int j) { return rest[static_cast<size_t>(j)].position; };
+                    a.reach = std::max(a.reach, glm::length(at(arm[0]) - between(rest)) +
+                                                    glm::length(at(arm[1]) - at(arm[0])) +
+                                                    glm::length(at(arm[2]) - at(arm[1])));
+                }
                 if(ikJoints_.head >= 0)
                 {
                     a.eyesFromHead =

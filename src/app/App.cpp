@@ -4146,6 +4146,15 @@ void App::placeEyes(render::Camera& camera, const xr::HeadsetFrame& frame)
                   scale);
     }
     vr_.scale = scale;
+    vr_.head = frame.head.position;
+    vr_.handScale = vrHandScale(frame);
+    if(std::abs(vr_.handScale - vr_.loggedHandScale) > 0.05f)
+    {
+        vr_.loggedHandScale = vr_.handScale;
+        log::info("VR: hands' reach scaled by {:.2f} (the avatar's reach over the wearer's, "
+                  "{:.2f} m)",
+                  vr_.handScale, frame.reach.value_or(0.0f));
+    }
     auto place = [&](const xr::Pose& pose)
     {
         render::Camera c = base;
@@ -4193,6 +4202,28 @@ float App::vrScale(const xr::HeadsetFrame& frame) const
         return vr_.scale;
     }
     return std::clamp(*avatar / *wearer, 0.25f, 4.0f);
+}
+
+float App::vrHandScale(const xr::HeadsetFrame& frame) const
+{
+    // The wearer's reach once they've plausibly stretched an arm out; till
+    // then, as the rest of their movements.
+    constexpr float kShortestReach = 0.5f;
+    if(!vrScaling_)
+    {
+        return 1.0f;
+    }
+    if(!frame.reach || *frame.reach < kShortestReach || !world_ || !agentKey_ || !avatars_)
+    {
+        return vr_.scale;
+    }
+    const world::Object* me = world_->object(agentKey_->region, agentKey_->localId);
+    const std::optional<float> avatar = me ? avatars_->reach(*me) : std::nullopt;
+    if(!avatar)
+    {
+        return vr_.scale;
+    }
+    return std::clamp(*avatar / *frame.reach, 0.25f, 4.0f);
 }
 
 void App::setFirstPerson(bool on)
@@ -6210,7 +6241,7 @@ void App::updateControls(render::Scene& scene)
                 vrTrigger_[h] = false;
                 continue;
             }
-            const xr::Pose aim = vrToScene(hand.aim);
+            const xr::Pose aim = vrHandToScene(hand.aim);
             p.active = true;
             p.origin = aim.position;
             p.direction = glm::normalize(aim.orientation * glm::vec3(1.0f, 0.0f, 0.0f));
@@ -6218,7 +6249,7 @@ void App::updateControls(render::Scene& scene)
             p.button = vrTrigger_[h];
             p.menu = hand.secondary;
             p.stick = hand.stick;
-            p.menuAt = vrToScene(hand.grip).position + glm::vec3(0.0f, 0.0f, 0.12f);
+            p.menuAt = vrHandToScene(hand.grip).position + glm::vec3(0.0f, 0.0f, 0.12f);
         }
         if(input.pointers[1].active)
         {
@@ -6557,13 +6588,15 @@ void App::updateVrIk(const render::Scene& scene, const Uuid& self)
         {
             continue;
         }
-        const xr::Pose grip = vrToScene(hand.grip);
+        const xr::Pose grip = vrHandToScene(hand.grip);
         const glm::quat wrist = glm::normalize(grip.orientation * kGripToWrist[h]);
         const glm::vec3 fingers = wrist * glm::vec3(0.0f, h == 0 ? 1.0f : -1.0f, 0.0f);
-        goals.chains.push_back(
-            {wrists[h],
-             3,
-             {grip.position - fingers * (kWristBehindGrip * vr_.scale), wrist, 1.0f}});
+        avatar::IkGoals::Chain chain;
+        chain.joint = wrists[h];
+        chain.length = 3;
+        chain.goal = {grip.position - fingers * (kWristBehindGrip * vr_.handScale), wrist, 1.0f};
+        chain.limits = false; // the hands go where the wearer's do
+        goals.chains.push_back(chain);
     }
     addOscBones(goals);
     avatars_->setIk(self, goals.chains.empty() && !goals.head && !goals.gaze && !goals.lids

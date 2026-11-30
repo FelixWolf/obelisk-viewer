@@ -82,10 +82,10 @@ const JointLimit* limitOf(const BaseAvatar& base, int joint)
                : nullptr;
 }
 
-// `q` kept within the joint's limits, if it has any.
-glm::quat limited(const BaseAvatar& base, int joint, const glm::quat& q)
+// `q` kept within the joint's limits, if it has any (and `clamp`).
+glm::quat limited(const BaseAvatar& base, int joint, const glm::quat& q, bool clamp = true)
 {
-    const JointLimit* l = limitOf(base, joint);
+    const JointLimit* l = clamp ? limitOf(base, joint) : nullptr;
     return l ? l->clamp(q) : q;
 }
 
@@ -106,9 +106,11 @@ float angleAbout(const glm::vec3& axis, const glm::vec3& from, const glm::vec3& 
 // limits (the next joint aimed from where that left it). A hinge (an elbow,
 // a knee) turns about its own axis only, its parent first twisted so that
 // axis is across the bend. The last joint gets `endRotation` if given.
+// Without `clamp`, hinges still bend about their axes, but nothing is held
+// within its range.
 void poseChain(const BaseAvatar& base, const Shape& shape, std::span<const int> chain,
                std::span<const glm::vec3> targets, const std::optional<glm::quat>& endRotation,
-               std::vector<JointPose>& pose)
+               std::vector<JointPose>& pose, bool clamp)
 {
     const Skeleton& skeleton = base.skeleton;
     for(size_t i = 0; i + 1 < chain.size(); i++)
@@ -160,7 +162,7 @@ void poseChain(const BaseAvatar& base, const Shape& shape, std::span<const int> 
             }
             local = glm::inverse(parentRotation(frames, skeleton, j)) * world;
         }
-        pose[static_cast<size_t>(j)].rotation = glm::normalize(limited(base, j, local));
+        pose[static_cast<size_t>(j)].rotation = glm::normalize(limited(base, j, local, clamp));
     }
     if(endRotation)
     {
@@ -168,16 +170,17 @@ void poseChain(const BaseAvatar& base, const Shape& shape, std::span<const int> 
         const glm::quat local =
             glm::inverse(parentRotation(frames, skeleton, chain.back())) * *endRotation;
         pose[static_cast<size_t>(chain.back())].rotation =
-            glm::normalize(limited(base, chain.back(), local));
+            glm::normalize(limited(base, chain.back(), local, clamp));
     }
 }
 
 // FABRIK on a chain of joints to an effector's position, blended with the
 // animation by the goal's weight. With joint limits, a few rounds: each
-// FABRIK starting from where the limits left the chain.
+// FABRIK starting from where the limits left the chain. Without `clamp`,
+// the limits only give the hinges' axes.
 void reach(const BaseAvatar& base, const Shape& shape, std::span<const int> chain,
            const IkGoals::Effector& goal, const std::optional<glm::vec3>& pole,
-           std::vector<JointPose>& pose)
+           std::vector<JointPose>& pose, bool clamp = true)
 {
     if(goal.weight <= 0.0f || std::ranges::any_of(chain, [](int j) { return j < 0; }))
     {
@@ -188,7 +191,8 @@ void reach(const BaseAvatar& base, const Shape& shape, std::span<const int> chai
     {
         animated.push_back(localOf(pose, base.skeleton, j));
     }
-    const bool limits = std::ranges::any_of(chain, [&](int j) { return limitOf(base, j); });
+    const bool limits =
+        clamp && std::ranges::any_of(chain, [&](int j) { return limitOf(base, j); });
     constexpr int kRounds = 4;
     constexpr float kClose = 1e-3f; // meters
     for(int round = 0; round < (limits ? kRounds : 1); round++)
@@ -200,7 +204,7 @@ void reach(const BaseAvatar& base, const Shape& shape, std::span<const int> chai
             points.push_back(frames[static_cast<size_t>(j)].position);
         }
         fabrik(points, goal.position, pole);
-        poseChain(base, shape, chain, points, goal.rotation, pose);
+        poseChain(base, shape, chain, points, goal.rotation, pose, clamp);
         if(limits)
         {
             const glm::vec3 end =
@@ -283,7 +287,8 @@ void solveChain(const BaseAvatar& base, const Shape& shape, const IkJoints& join
         {
             const glm::quat local = glm::normalize(limited(
                 base, c.joint,
-                glm::inverse(parentRotation(frames, skeleton, c.joint)) * *c.goal.rotation));
+                glm::inverse(parentRotation(frames, skeleton, c.joint)) * *c.goal.rotation,
+                c.limits));
             p.rotation = glm::slerp(localOf(pose, skeleton, c.joint), local, weight);
         }
         const int parent = skeleton.joints[static_cast<size_t>(c.joint)].parent;
@@ -311,7 +316,7 @@ void solveChain(const BaseAvatar& base, const Shape& shape, const IkJoints& join
         return;
     }
     const std::vector<JointFrame> frames = poseFrames(base, shape, pose);
-    reach(base, shape, chain, c.goal, chainPole(joints, chain, frames), pose);
+    reach(base, shape, chain, c.goal, chainPole(joints, chain, frames), pose, c.limits);
 }
 
 // The desktop look-at (LLHeadRotMotion, LLEyeMotion): the rotations it

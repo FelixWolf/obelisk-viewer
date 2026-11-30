@@ -77,6 +77,9 @@ const char* stateName(XrSessionState state)
 constexpr float kLeash = 0.35f;
 // Higher than anyone's eyes are (above it, a headset isn't being worn).
 constexpr float kTallestEyes = 2.3f;
+// Farther than anyone reaches from their eyes: a controller set down, not
+// held.
+constexpr float kLongestReach = 1.2f;
 
 } // namespace
 
@@ -203,6 +206,8 @@ struct Headset::Impl
 
     // The eyes' highest above the floor so far (standing up straight).
     float eyeHeight = 0.0f;
+    // The farthest a controller has been from the head so far.
+    float reach = 0.0f;
 
     bool load();
     bool createSwapchains();
@@ -686,6 +691,21 @@ std::optional<HeadsetFrame> Headset::beginFrame()
     }
 
     m.readHands(frame);
+    for(const HeadsetFrame::Hand& hand : frame.hands)
+    {
+        if(hand.tracked)
+        {
+            const float away = glm::length(hand.grip.position - frame.head.position);
+            if(away < kLongestReach)
+            {
+                m.reach = std::max(m.reach, away);
+            }
+        }
+    }
+    if(m.reach > 0.0f)
+    {
+        frame.reach = m.reach;
+    }
     frame.render = true;
     return frame;
 }
@@ -847,12 +867,12 @@ void Headset::Impl::logInteractionProfiles()
     static constexpr const char* kHands[2] = {"left", "right"};
     for(size_t h = 0; h < 2; h++)
     {
-        XrInteractionProfileState state =
+        XrInteractionProfileState profile =
             make<XrInteractionProfileState>(XR_TYPE_INTERACTION_PROFILE_STATE);
-        if(XR_SUCCEEDED(getCurrentInteractionProfile(session, handPaths[h], &state)))
+        if(XR_SUCCEEDED(getCurrentInteractionProfile(session, handPaths[h], &profile)))
         {
             log::info("OpenXR: {} hand controller profile {}", kHands[h],
-                      pathName(state.interactionProfile));
+                      pathName(profile.interactionProfile));
         }
     }
 }
