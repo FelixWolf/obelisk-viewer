@@ -170,6 +170,9 @@ public:
     // The rest of what came while away (offers and the like), as the
     // region would have sent them, once.
     std::vector<protocol::msg::ImprovedInstantMessage> takeOfflineOthers();
+    // Conversations someone else started (their first line, as it came:
+    // not while we were away) since last asked, for the sound.
+    int takeNewIncoming() { return std::exchange(newIncoming_, 0); }
 
     // Newest activity first.
     const std::vector<ImConversation>& conversations() const { return conversations_; }
@@ -188,6 +191,7 @@ private:
 
     std::vector<ImConversation> conversations_;
     uint64_t version_ = 0;
+    int newIncoming_ = 0;
 
     // Capability requests.
     net::HttpClient* http_ = nullptr;

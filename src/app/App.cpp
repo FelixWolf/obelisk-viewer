@@ -442,6 +442,15 @@ std::unique_ptr<App> App::create(const AppOptions& options, std::unique_ptr<Sett
             app->gui_->setKeyboard(
                 [window = app->window_.get()](bool on)
                 { on ? SDL_StartTextInput(window) : SDL_StopTextInput(window); });
+            // Its keys, tabs and rows click (UISndClick).
+            app->gui_->setClick(
+                [app = app.get()]
+                {
+                    if(app->sounds_)
+                    {
+                        app->sounds_->ui(SoundManager::UiSound::Click);
+                    }
+                });
             // asset://UUID: a texture from the grid's asset servers, as the
             // world's are (loading while it's shown; nothing drawn until
             // it's in). ?size=N: how many texels across to load it at
@@ -522,10 +531,18 @@ std::unique_ptr<App> App::create(const AppOptions& options, std::unique_ptr<Sett
     app->controls_.setMenuSound(
         [app = app.get()](VrControls::MenuSound sound, int slice)
         {
-            app->sounds_->ui(sound == VrControls::MenuSound::Appear
-                                 ? SoundManager::UiSound::MenuAppear
-                                 : SoundManager::UiSound::MenuSlice0,
-                             slice);
+            switch(sound)
+            {
+            case VrControls::MenuSound::Appear:
+                app->sounds_->ui(SoundManager::UiSound::MenuAppear);
+                break;
+            case VrControls::MenuSound::Slice:
+                app->sounds_->ui(SoundManager::UiSound::MenuSlice0, slice);
+                break;
+            case VrControls::MenuSound::Click:
+                app->sounds_->ui(SoundManager::UiSound::Click);
+                break;
+            }
         });
     app->controls_.setSubmit(
         [app = app.get()](const std::string& text)
@@ -4856,6 +4873,11 @@ std::string App::voiceText() const
 void App::updateSounds(const render::Scene& scene)
 {
     soundAssets_->update();
+    // Someone started a conversation with us (UISndNewIncomingIMSession).
+    if(ims_ && ims_->takeNewIncoming() > 0)
+    {
+        sounds_->ui(SoundManager::UiSound::NewIncomingIm);
+    }
     sounds_->updateUi();
     if(!world_ || !originHandle_)
     {

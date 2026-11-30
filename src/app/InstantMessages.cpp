@@ -128,6 +128,10 @@ Uuid InstantMessages::start(const Uuid& self, const Uuid& other, std::string_vie
 void InstantMessages::add(ImConversation& c, ImMessage message)
 {
     c.latest = std::max(c.latest, message.when);
+    if(c.added == 0 && !message.ours && !message.saved && !message.response)
+    {
+        newIncoming_++; // they started it
+    }
     if(!message.ours)
     {
         c.typing = false; // a line ends their typing

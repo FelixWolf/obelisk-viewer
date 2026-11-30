@@ -70,12 +70,15 @@ public:
     // Loads it ahead (PreloadSound).
     void preload(const Uuid& sound) { assets_.get(sound); }
 
-    // Interface sounds: the pie menu's opening, and a slice (0..7,
-    // counterclockwise from the right) being pointed at.
+    // Interface sounds: the pie menu's opening, a slice (0..7,
+    // counterclockwise from the right) being pointed at, something chosen
+    // (a click), and someone starting a conversation with us.
     enum class UiSound : uint8_t
     {
         MenuAppear,
         MenuSlice0, // ... MenuSlice0 + 7
+        Click,
+        NewIncomingIm,
     };
     static constexpr int kMenuSlices = 8;
     // Plays it (if it's loaded soon; else it's too late to).
@@ -141,6 +144,7 @@ private:
         glm::vec3 position{0.0f};
         float gain = 1.0f;
         Clock::time_point asked{};
+        Clock::duration wait{}; // interface sounds: how late it may still play
     };
 
     // setAttachedSound for this source.

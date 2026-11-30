@@ -418,7 +418,10 @@ std::array<VrControls::Pointed, VrControls::kPointers> VrControls::update(const 
         {
             menu_.hover(stickChoice_);
             stickChoice_.reset();
-            menu_.choose();
+            if(menu_.choose() && menuSound_)
+            {
+                menuSound_(MenuSound::Click, 0);
+            }
             if(menu_.isOpen())
             {
                 menu_.pointToward(*holderStick); // its cursor
@@ -449,7 +452,10 @@ std::array<VrControls::Pointed, VrControls::kPointers> VrControls::update(const 
             bool used = false;
             if(menu_.isOpen() && onMenu[i])
             {
-                menu_.choose();
+                if(menu_.choose() && menuSound_)
+                {
+                    menuSound_(MenuSound::Click, 0);
+                }
                 used = true;
             }
             else if(onPage[i])
