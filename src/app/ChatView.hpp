@@ -8,6 +8,7 @@
 // (what's said to us alone, llOwnerSay, always shows, marked). In a
 // headset, a button opens the VR keyboard instead of the field.
 
+#include "ChatLogs.hpp"
 #include "InstantMessages.hpp"
 #include "LocalChat.hpp"
 
@@ -47,9 +48,10 @@ public:
 
     // Once a frame: the conversations (their lines shown only while
     // `shown`: the tab is), and how typing goes (`headset`: on the VR
-    // keyboard). `self`: our agent id (our own lines look ours).
-    void update(const LocalChat& chat, const InstantMessages& ims, const Uuid& self, bool shown,
-                bool headset, Rml::ElementDocument* document);
+    // keyboard). `self`: our agent id (our own lines look ours). `logs`:
+    // what was said before (shown above the rest), if chat is logged.
+    void update(const LocalChat& chat, const InstantMessages& ims, const ChatLogs* logs,
+                const Uuid& self, bool shown, bool headset, Rml::ElementDocument* document);
     // After the page's layout: keeps the newest line in view if it should;
     // true if it scrolled (lay out again).
     bool scrollAfterLayout(Rml::ElementDocument* document);
@@ -84,12 +86,14 @@ public:
         Rml::String name; // empty for emotes (the name is in the text)
         Rml::String text;
         // avatar, self (ours), object, owner (said to us alone), system
-        // (automatic answers and the like)
+        // (automatic answers and the like), history (from the log: before
+        // this login)
         Rml::String kind;
         Rml::String when; // "14:05" (with the date if it's not today)
     };
 
 private:
+    void fillHistory(const ChatLogs* logs, std::string_view key);
     void fillNearby(const LocalChat& chat, const Uuid& self);
     void fillConversation(const ImConversation& c);
 
@@ -109,6 +113,7 @@ private:
     uint64_t shownAdded_ = ~uint64_t{0};
     bool shownObjects_ = true;
     uint64_t shownImVersion_ = ~uint64_t{0};
+    uint64_t shownLogsVersion_ = ~uint64_t{0};
     // Lines seen in each conversation (by id), while the tab showed it.
     std::unordered_map<std::string, uint64_t> seen_;
     // Keep the newest line in view after the next layout (unless scrolled

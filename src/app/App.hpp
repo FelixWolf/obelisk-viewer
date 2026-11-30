@@ -14,6 +14,7 @@
 #include "FrameProfile.hpp"
 #include "Gestures.hpp"
 #include "ImpostorPlanner.hpp"
+#include "ChatLogs.hpp"
 #include "InstantMessages.hpp"
 #include "LegacyMaterialManager.hpp"
 #include "LobbyBoards.hpp"
@@ -652,6 +653,8 @@ private:
     LocalChat localChat_;
     // Instant messages, group and ad-hoc chats (the Chat tab shows them).
     std::unique_ptr<InstantMessages> ims_;
+    // Both kept on this computer, a folder per account (while logged in).
+    ChatLogs chatLogs_;
     // Friends (from the login reply on) and who's around (People tab).
     Friends friends_;
     bool friendsLoaded_ = false;
@@ -664,6 +667,8 @@ private:
     void sayIn(const std::string& conversation, std::string_view typed);
     // An object's instant message: local chat, as said to us alone.
     void objectMessage(const InstantMessages::FromObject& m);
+    // Logs chat heard (and opens the account's logs once logged in).
+    void logChat();
     // Offers: what they're answered with, done (some wait for the
     // inventory's system folders to be known: since when, in seconds).
     std::unique_ptr<Offers> offers_;

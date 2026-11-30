@@ -116,6 +116,7 @@ public:
         // a headset (typing on the VR keyboard).
         const LocalChat* chat = nullptr;
         const InstantMessages* ims = nullptr;
+        const ChatLogs* chatLogs = nullptr; // null: chat isn't logged
         Uuid self;
         bool headset = false;
         // Friends and who's around (People), their names, and where we are

@@ -97,9 +97,25 @@ void ChatView::bind(Rml::DataModelConstructor& model)
                                                const Rml::VariantList&) { keyboard_ = open_; });
 }
 
-void ChatView::fillNearby(const LocalChat& chat, const Uuid& self)
+void ChatView::fillHistory(const ChatLogs* logs, std::string_view key)
 {
     lines_.clear();
+    if(!logs)
+    {
+        return;
+    }
+    for(const LoggedLine& l : logs->history(key))
+    {
+        Line line;
+        line.text = l.text;
+        line.kind = "history";
+        line.when = l.when.time_since_epoch().count() ? clockTime(l.when) : std::string();
+        lines_.push_back(std::move(line));
+    }
+}
+
+void ChatView::fillNearby(const LocalChat& chat, const Uuid& self)
+{
     for(const ChatLine& c : chat.log())
     {
         const bool toUs = c.chatType == ChatType::Owner;
@@ -121,7 +137,6 @@ void ChatView::fillNearby(const LocalChat& chat, const Uuid& self)
 
 void ChatView::fillConversation(const ImConversation& c)
 {
-    lines_.clear();
     for(const ImMessage& m : c.lines)
     {
         Line line;
@@ -138,8 +153,8 @@ void ChatView::fillConversation(const ImConversation& c)
     }
 }
 
-void ChatView::update(const LocalChat& chat, const InstantMessages& ims, const Uuid& self,
-                      bool shown, bool headset, Rml::ElementDocument* document)
+void ChatView::update(const LocalChat& chat, const InstantMessages& ims, const ChatLogs* logs,
+                      const Uuid& self, bool shown, bool headset, Rml::ElementDocument* document)
 {
     if(headset != headset_)
     {
@@ -220,8 +235,9 @@ void ChatView::update(const LocalChat& chat, const InstantMessages& ims, const U
     }
     const uint64_t added = conversation ? conversation->added : chat.added();
     const bool switched = shownOpen_ != openId;
+    const uint64_t logsVersion = logs ? logs->version() : 0;
     if(switched || shownAdded_ != added || shownObjects_ != showObjects_ ||
-       (conversation && shownImVersion_ != ims.version()))
+       (conversation && shownImVersion_ != ims.version()) || shownLogsVersion_ != logsVersion)
     {
         // Following the newest lines unless scrolled back to read.
         Rml::Element* scroll = document ? document->GetElementById("chat-lines") : nullptr;
@@ -235,6 +251,8 @@ void ChatView::update(const LocalChat& chat, const InstantMessages& ims, const U
         shownAdded_ = added;
         shownObjects_ = showObjects_;
         shownImVersion_ = ims.version();
+        shownLogsVersion_ = logsVersion;
+        fillHistory(logs, openId);
         if(conversation)
         {
             fillConversation(*conversation);

@@ -733,6 +733,7 @@ body
 }
 .chat-line.owner .who { color: var(--chat-owner); }
 .chat-line.system .said { color: var(--text-label); }
+.chat-line.history .said { color: var(--text-muted); }
 .chat-input
 {
     display: flex;
