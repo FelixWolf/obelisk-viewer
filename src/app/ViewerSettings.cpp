@@ -293,6 +293,27 @@ std::vector<SettingDefinition> viewerSettings()
                                       "install when it next starts. Installed copies only.",
                        .restart = true}),
 
+        defineSetting(kOsc, false,
+                      {.page = "Network",
+                       .section = "OSC",
+                       .label = "OSC",
+                       .description = "Exchange Open Sound Control messages with other programs "
+                                      "on this computer (only 127.0.0.1)."}),
+        defineSetting(kOscListenPort, int32_t{9000},
+                      {.page = "Network",
+                       .label = "OSC listen port",
+                       .description = "The port OSC messages are received on.",
+                       .minimum = 1,
+                       .maximum = 65535,
+                       .step = 1}),
+        defineSetting(kOscSendPort, int32_t{9001},
+                      {.page = "Network",
+                       .label = "OSC send port",
+                       .description = "The port OSC messages are sent to.",
+                       .minimum = 1,
+                       .maximum = 65535,
+                       .step = 1}),
+
         // --- VR ---------------------------------------------------------------------
         defineSetting(kVrTurning, std::string("snap"),
                       {.page = "VR",

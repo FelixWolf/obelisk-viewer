@@ -41,6 +41,9 @@ public:
 
     // Binds to 0.0.0.0 (or 127.0.0.1 if loopbackOnly) on an ephemeral port.
     static std::expected<UdpSocket, std::string> open(bool loopbackOnly = false);
+    // Binds to `local` (its port 0: an ephemeral one). Fails if the port's
+    // taken.
+    static std::expected<UdpSocket, std::string> open(const Endpoint& local);
 
     UdpSocket() = default;
     ~UdpSocket();

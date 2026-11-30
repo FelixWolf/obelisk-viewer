@@ -61,6 +61,10 @@ inline constexpr SettingKey<int32_t> kBandwidth{"network.bandwidth"}; // kbps
 inline constexpr SettingKey<std::string> kViewerConfig{"network.viewerconfig"};
 inline constexpr SettingKey<int32_t> kCacheLimit{"network.cache_limit"}; // GiB; 0 none
 inline constexpr SettingKey<bool> kAutoUpdate{"network.auto_update"};
+// OSC on 127.0.0.1: received on one port, sent to the other.
+inline constexpr SettingKey<bool> kOsc{"osc.enabled"};
+inline constexpr SettingKey<int32_t> kOscListenPort{"osc.listen_port"};
+inline constexpr SettingKey<int32_t> kOscSendPort{"osc.send_port"};
 // VR.
 inline constexpr SettingKey<std::string> kVrTurning{"vr.turning"};  // "snap", "smooth"
 inline constexpr SettingKey<int32_t> kVrSnapAngle{"vr.snap_angle"}; // degrees

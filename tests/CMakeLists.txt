@@ -33,6 +33,7 @@ add_executable(viewer_tests
   JobSystemTests.cpp
   Ktx2Tests.cpp
   LlsdTests.cpp
+  OscTests.cpp
   InstantMessagesTests.cpp
   OffersTests.cpp
   PeopleTests.cpp

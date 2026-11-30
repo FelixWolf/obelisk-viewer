@@ -111,6 +111,11 @@ std::string Endpoint::toString() const
 
 std::expected<UdpSocket, std::string> UdpSocket::open(bool loopbackOnly)
 {
+    return open(Endpoint{loopbackOnly ? 0x7F000001u : 0u, 0});
+}
+
+std::expected<UdpSocket, std::string> UdpSocket::open(const Endpoint& local)
+{
 #if defined(_WIN32)
     // Winsock reference-counts WSAStartup; close() balances it.
     WSADATA data;
@@ -147,7 +152,6 @@ std::expected<UdpSocket, std::string> UdpSocket::open(bool loopbackOnly)
     ::setsockopt(s.handle_, SOL_SOCKET, SO_RCVBUF, reinterpret_cast<const char*>(&bufferSize),
                  sizeof(bufferSize));
 
-    const Endpoint local{loopbackOnly ? 0x7F000001u : 0u, 0};
     const sockaddr_in address = toSockaddr(local);
     if(::bind(s.handle_, reinterpret_cast<const sockaddr*>(&address), sizeof(address)) != 0)
     {

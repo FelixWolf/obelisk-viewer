@@ -56,7 +56,8 @@ src/assets   TextureCache: J2K -> KTX2 on disk, on worker threads;
              mesh assets (header, zlib + binary LLSD LODs)         -> viewer::assets
 src/llsd     LLSD Value, LLSD+XML (tinyxml2) and binary read/write -> viewer::llsd
 src/net      HttpClient interface (libcurl backend), request groups,
-             UdpSocket (POSIX sockets / Winsock)                   -> viewer::net
+             UdpSocket (POSIX sockets / Winsock), OSC messages
+             and bundles, and their socket on 127.0.0.1          -> viewer::net
 src/protocol Message structs generated from the message template,
              packet framing, CircuitManager (UDP circuits)         -> viewer::protocol
 src/voice    WebRTC voice: peer connections, jitter buffer, the
