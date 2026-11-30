@@ -1446,8 +1446,9 @@ void MainMenu::placeLicenseText()
     }
     // Over the page's box for it, while About's shown.
     Rml::ElementDocument* page = surface_->document();
+    // data-if only hides it (display: none), so it's there on every tab.
     Rml::Element* box = page ? page->GetElementById("license-box") : nullptr;
-    if(!box)
+    if(!box || !box->IsVisible(true))
     {
         if(text->IsVisible())
         {
