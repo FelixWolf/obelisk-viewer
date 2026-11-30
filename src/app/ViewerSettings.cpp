@@ -297,8 +297,10 @@ std::vector<SettingDefinition> viewerSettings()
                       {.page = "Network",
                        .section = "OSC",
                        .label = "OSC",
-                       .description = "Exchange Open Sound Control messages with other programs "
-                                      "on this computer (only 127.0.0.1)."}),
+                       .description = "Let programs on this computer (only 127.0.0.1) move "
+                                      "your avatar, turn your microphone on and off, and "
+                                      "chat, with Open Sound Control in VRChat's /input and "
+                                      "/chatbox addresses."}),
         defineSetting(kOscListenPort, int32_t{9000},
                       {.page = "Network",
                        .label = "OSC listen port",
@@ -313,6 +315,16 @@ std::vector<SettingDefinition> viewerSettings()
                        .minimum = 1,
                        .maximum = 65535,
                        .step = 1}),
+        defineSetting(kOscChatbox, std::string("nearby"),
+                      {.page = "Network",
+                       .label = "OSC chatbox",
+                       .description = "What a program's chatbox text does. VRChat shows it "
+                                      "over your head; here it's said in nearby chat, where "
+                                      "everyone around reads it, so at most one line every "
+                                      "2 seconds, and a line said in the last minute isn't "
+                                      "said again. \"/5 text\" says it on channel 5, for "
+                                      "scripts.",
+                       .choices = {{"nearby", "Nearby chat"}, {"off", "Ignore"}}}),
 
         // --- VR ---------------------------------------------------------------------
         defineSetting(kVrTurning, std::string("snap"),

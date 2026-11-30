@@ -54,6 +54,13 @@ public:
     // true if it scrolled (lay out again).
     bool scrollAfterLayout(Rml::ElementDocument* document);
 
+    // The line being typed, replaced (to finish, or send as it is).
+    void setDraft(const std::string& text)
+    {
+        draft_ = text;
+        model_.DirtyVariable("chatDraft");
+    }
+
     // What was sent, and to which conversation (kNearby, or a session's
     // id), once.
     struct Said

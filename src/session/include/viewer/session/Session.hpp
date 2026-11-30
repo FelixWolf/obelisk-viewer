@@ -363,6 +363,12 @@ public:
     // Our animations that came to their end (AgentAnimation): the simulator
     // counts them as playing until told, as LLAgent::requestStopMotion.
     void stopAnimations(std::span<const Uuid> animations);
+    // Starts or stops one of ours (AgentAnimation), as
+    // LLAgent::sendAnimationRequest: the typing animation, say.
+    void animate(const Uuid& animation, bool start);
+    // Runs instead of walking, or walks again (SetAlwaysRun), as
+    // LLAgent::sendWalkRun.
+    void setRunning(bool running);
     // Clears scripts' animation overrides and stands again, after stopping
     // everything (LLAgent::stopCurrentAnimations).
     void resetAnimationState();

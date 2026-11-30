@@ -65,6 +65,7 @@ inline constexpr SettingKey<bool> kAutoUpdate{"network.auto_update"};
 inline constexpr SettingKey<bool> kOsc{"osc.enabled"};
 inline constexpr SettingKey<int32_t> kOscListenPort{"osc.listen_port"};
 inline constexpr SettingKey<int32_t> kOscSendPort{"osc.send_port"};
+inline constexpr SettingKey<std::string> kOscChatbox{"osc.chatbox"}; // "nearby", "off"
 // VR.
 inline constexpr SettingKey<std::string> kVrTurning{"vr.turning"};  // "snap", "smooth"
 inline constexpr SettingKey<int32_t> kVrSnapAngle{"vr.snap_angle"}; // degrees

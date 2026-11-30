@@ -931,6 +931,35 @@ void Session::stopAnimations(std::span<const Uuid> animations)
     }
 }
 
+void Session::animate(const Uuid& animation, bool start)
+{
+    const Region* main = mainRegion();
+    if(!main || !login_)
+    {
+        return;
+    }
+    msg::AgentAnimation m;
+    m.AgentData.AgentID = login_->agentId;
+    m.AgentData.SessionID = login_->sessionId;
+    m.AnimationList.push_back({animation, start});
+    m.PhysicalAvatarEventList.emplace_back();
+    send(*main, m, true);
+}
+
+void Session::setRunning(bool running)
+{
+    const Region* main = mainRegion();
+    if(!main || !login_)
+    {
+        return;
+    }
+    msg::SetAlwaysRun m;
+    m.AgentData.AgentID = login_->agentId;
+    m.AgentData.SessionID = login_->sessionId;
+    m.AgentData.AlwaysRun = running;
+    send(*main, m, true);
+}
+
 void Session::resetAnimationState()
 {
     const Region* main = mainRegion();

@@ -40,6 +40,8 @@ public:
     bool press(int pointer);
 
     const std::string& text() const { return text_; }
+    // What's typed so far, replaced (to finish, or send as it is).
+    void setText(std::string text) { text_ = std::move(text); }
     bool shifted() const { return shift_; }
 
     // The keys (as laid out) and pressing one by its index (tests).
