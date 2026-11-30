@@ -1196,7 +1196,8 @@ void AvatarView::updateLoading(const world::World& world, const world::Object& a
 
 void AvatarView::addTo(render::Scene& scene, const world::World& world, uint64_t originHandle,
                        TextureManager& textures, AnimationManager& animations, MeshManager& meshes,
-                       double now, float drawDistance)
+                       double now, float drawDistance,
+                       const std::function<uint64_t(const world::ObjectKey&)>& pickId)
 {
     frame_++;
     drawn_ = 0;
@@ -1333,6 +1334,8 @@ void AvatarView::addTo(render::Scene& scene, const world::World& world, uint64_t
             render::ObjectDraw draw{expressed ? expressed : &body.meshes[i], root, m};
             draw.joints = a.palettes[i];
             draw.shadowOnly = seen == render::Visibility::ShadowOnly;
+            // Picked as them, as posed (an impostor's card is instead).
+            draw.pickId = pickId && !asImpostor ? pickId({object.region, object.localId}) : 0;
             if(asImpostor)
             {
                 draw.impostor = static_cast<int32_t>(asImpostor->slot); // into its picture only
@@ -1346,6 +1349,7 @@ void AvatarView::addTo(render::Scene& scene, const world::World& world, uint64_t
                 avatar::skinPalette(base_, i, a.shadowJoints, a.shadowPalettes[i]);
                 draw.joints = a.shadowPalettes[i];
                 draw.shadowOnly = true;
+                draw.pickId = 0;
                 draw.castsShadow = true;
             }
             scene.objects.push_back(draw);

@@ -202,6 +202,9 @@ struct Impostor
     glm::vec3 right{0.0f};
     glm::vec3 up{0.0f};
     glm::vec3 offset{0.0f};
+    // Picked (Scene::pick) as this where the card is, if it's nearer than
+    // what's hit (0: not picked).
+    uint64_t pickId = 0;
 };
 
 // What's along a ray: the nearest pickable draw (ObjectDraw::pickId) it
@@ -466,6 +469,9 @@ struct Label
     // Over everything, the other labels too (a tooltip): not hidden by
     // what's in front of its point.
     bool overAll = false;
+    // NameTag: picked (Scene::pick) as this, where its bubble shows, if
+    // it's nearer than what's hit (0: not picked).
+    uint64_t pickId = 0;
 };
 
 // A flat panel in the scene (the VR controls: menus, the keyboard): boxes

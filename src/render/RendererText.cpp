@@ -99,6 +99,10 @@ void Renderer::uploadLabels(SDL_GPUCommandBuffer* commands, const Scene& scene,
     labelVertices_ = 0;
     hudLabelVertices_ = 0;
     labelImages_.clear();
+    labelPicks_.clear();
+    labelViewProjection_ = viewProjection;
+    labelSize_ = glm::vec2(static_cast<float>(width), static_cast<float>(height));
+    labelEye_ = scene.camera.position;
     if((scene.labels.empty() && scene.panels.empty() && scene.pointerLines.empty()) || width == 0 ||
        height == 0)
     {
@@ -582,6 +586,10 @@ void Renderer::uploadLabels(SDL_GPUCommandBuffer* commands, const Scene& scene,
         {
             voiceMark(*label.voice, {p.pixel.x + 0.5f, topLeft.y - kVoiceRaise + 0.5f}, p.depth);
         }
+        if(label.pickId != 0 && !label.hud)
+        {
+            labelPicks_.push_back({label.pickId, label.position, topLeft, topLeft + extent});
+        }
         float y = topLeft.y; // the latest baseline
         for(const Laid& l : laid)
         {
@@ -598,6 +606,7 @@ void Renderer::uploadLabels(SDL_GPUCommandBuffer* commands, const Scene& scene,
     auto build = [&]
     {
         vertices.clear();
+        labelPicks_.clear();
         labelImages_.clear();
         complete = true;
         for(const auto* list : {&world, &hud})

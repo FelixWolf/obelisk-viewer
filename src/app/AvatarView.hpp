@@ -49,6 +49,7 @@
 
 #include <array>
 #include <chrono>
+#include <functional>
 #include <map>
 #include <memory>
 #include <optional>
@@ -234,9 +235,12 @@ public:
     // Reshapes avatars whose appearance changed, advances their animations
     // to `now` (seconds), applies the joint positions their rigged
     // attachments ask for, and draws them.
+    // `pickId` gives the id an avatar's body is picked as (ObjectDraw::
+    // pickId; nothing: not picked).
     void addTo(render::Scene& scene, const world::World& world, uint64_t originHandle,
                TextureManager& textures, AnimationManager& animations, MeshManager& meshes,
-               double now, float drawDistance);
+               double now, float drawDistance,
+               const std::function<uint64_t(const world::ObjectKey&)>& pickId = {});
 
     // Forgets every avatar (a session ended).
     void clear();

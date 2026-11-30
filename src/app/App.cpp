@@ -968,6 +968,7 @@ void App::updateImpostors(render::Scene& scene)
     const bool headset = headset_ && headset_->running();
     const glm::vec3 eye = scene.camera.position;
     std::vector<ImpostorPlanner::Candidate> candidates;
+    std::unordered_map<Uuid, world::ObjectKey> keys; // (to pick their cards as them)
     for(const world::ObjectKey& key : world_->avatarKeys())
     {
         const world::Object* o = world_->object(key.region, key.localId);
@@ -987,6 +988,7 @@ void App::updateImpostors(render::Scene& scene)
         }
         candidates.push_back(
             {o->id, center, radius, textures_->texelsFor(2.0f * radius, distance)});
+        keys[o->id] = key;
     }
     ImpostorPlanner::Options options;
     options.maxFull = impostorMaxFull_;
@@ -1003,6 +1005,10 @@ void App::updateImpostors(render::Scene& scene)
     {
         uses[id] = {plan.slot, plan.capture};
         scene.impostors.push_back(plan.card);
+        if(const auto key = keys.find(id); key != keys.end() && objects_)
+        {
+            scene.impostors.back().pickId = objects_->pickIdOf(key->second);
+        }
     }
     avatars_->setImpostors(std::move(uses));
 }
@@ -3094,7 +3100,13 @@ void App::buildSceneOf(render::Scene& scene, bool home)
             avatars_->setSelfFacing(agent_.yaw(),
                                     camera_.firstPerson() || (headset_ && headset_->running()));
             avatars_->addTo(scene, *world_, *originHandle_, *textures_, *animations_, *meshes_, now,
-                            128.0f);
+                            128.0f,
+                            [this, vr = headset_ && headset_->running()](
+                                const world::ObjectKey& key) -> uint64_t
+                            {
+                                // (in VR, not our own: see below)
+                                return vr && key == agentKey_ ? 0 : objects_->pickIdOf(key);
+                            });
             if(session_ && session_->login())
             {
                 session_->stopAnimations(avatars_->takeEndedAnimations(session_->login()->agentId));
@@ -3112,6 +3124,21 @@ void App::buildSceneOf(render::Scene& scene, bool home)
         }
         objects_->addTo(scene, *world_, *originHandle_, *textures_, *meshes_, *materials_,
                         *legacyMaterials_, avatars_.get(), 128.0f);
+        if(headset_ && headset_->running() && agentKey_)
+        {
+            // In VR the controllers' rays start at our own hands: our
+            // rigged mesh (and body, above) isn't in their way.
+            if(const world::Object* me = world_->object(agentKey_->region, agentKey_->localId))
+            {
+                for(render::ObjectDraw& draw : scene.objects)
+                {
+                    if(!draw.joints.empty() && draw.wearer == me)
+                    {
+                        draw.pickId = 0;
+                    }
+                }
+            }
+        }
         addFloatingText(scene, *world_, *objects_, *originHandle_, avatars_.get());
         updateSounds(scene);
         updateMedia(home);
@@ -3126,7 +3153,8 @@ void App::buildSceneOf(render::Scene& scene, bool home)
                 scene, *world_, *avatars_, *avatarNames_, localChat_,
                 login ? login->agentId : Uuid{}, *originHandle_, LocalChat::Clock::now(),
                 [&](const Uuid& id)
-                { return marks ? voiceIndicators_.get(id, voice_->status(id)) : std::nullopt; });
+                { return marks ? voiceIndicators_.get(id, voice_->status(id)) : std::nullopt; },
+                [this](const world::ObjectKey& key) { return objects_->pickIdOf(key); });
         }
         trees_->addTo(scene, *world_, *originHandle_, *textures_, 128.0f);
         // Automatic reflection probes where objects are dense, at least 2 m
@@ -3614,16 +3642,19 @@ MenuItem App::radialMenu()
                 items.push_back(std::move(**item));
             }
         }
-        // On someone (what they wear: their body's an attachment too), their
-        // profile.
-        const world::Object* root = object;
-        for(int depth = 0; root && root->parentId != 0 && depth < 16; depth++)
+        // On someone (their body, name tag, or what they wear), their
+        // profile: the nearest avatar up from it (not past it to a seat).
+        const world::Object* someone = object;
+        for(int depth = 0; someone && someone->type != world::ObjectType::Avatar && depth < 16;
+            depth++)
         {
-            root = world_->object(root->region, root->parentId);
+            someone = someone->parentId != 0 ? world_->object(someone->region, someone->parentId)
+                                             : nullptr;
         }
-        if(root && root->type == world::ObjectType::Avatar)
+        if(someone)
         {
-            items.push_back(MenuItem::run("Profile", [this, who = root->id] { openProfile(who); }));
+            items.push_back(
+                MenuItem::run("Profile", [this, who = someone->id] { openProfile(who); }));
         }
     }
     std::vector<MenuItem> rest = {

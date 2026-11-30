@@ -12,6 +12,7 @@
 
 #include <glm/gtc/matrix_transform.hpp>
 
+#include <cmath>
 #include <cstring>
 #include <vector>
 
@@ -27,6 +28,8 @@ constexpr float kPickNear = 0.05f;
 // HUD points: a square this wide in HUD units.
 constexpr float kHudPickSize = 1e-4f;
 constexpr float kHudDepth = 16.0f;
+// How far from its skeleton's root a skinned draw may reach (posed, scaled).
+constexpr float kSkinnedReach = 8.0f;
 
 constexpr uint32_t kPickTargets = 4;
 // The world and the HUD as seen, then each counting every face whatever
@@ -112,7 +115,11 @@ void Renderer::drawPick(SDL_GPUCommandBuffer* commands, const Scene& scene, bool
     SDL_GPUGraphicsPipeline* bound = pipelines_->pick[0];
     SDL_BindGPUGraphicsPipeline(pass, bound);
     SDL_GPUBuffer* draws = drawBuffer_.buffer.get();
-    SDL_BindGPUVertexStorageBuffers(pass, 0, &draws, 1);
+    // Without skinned draws there's no joint buffer: any buffer fills the
+    // slot.
+    SDL_GPUBuffer* vertexStorage[] = {draws,
+                                      jointBuffer_.buffer ? jointBuffer_.buffer.get() : draws};
+    SDL_BindGPUVertexStorageBuffers(pass, 0, vertexStorage, 2);
     SDL_BindGPUFragmentStorageBuffers(pass, 0, &draws, 1);
     const SDL_GPUBufferBinding instances = {instanceBuffer_.buffer.get(), 0};
     SDL_BindGPUVertexBuffers(pass, 1, &instances, 1);
@@ -130,13 +137,27 @@ void Renderer::drawPick(SDL_GPUCommandBuffer* commands, const Scene& scene, bool
         for(const ObjectDraw& draw : scene.objects)
         {
             if(draw.pickId == 0 || draw.hud != hud || draw.impostor >= 0 || !draw.mesh ||
-               !*draw.mesh ||
-               draw.mesh->layout != VertexLayout::Object ||
-               (draw.pickTransparentOnly && !transparent))
+               !*draw.mesh || (draw.pickTransparentOnly && !transparent))
             {
                 continue;
             }
-            if(!hud)
+            // Skinned: avatars' bodies and rigged mesh, as posed now.
+            const bool skinned = draw.mesh->layout == VertexLayout::Skinned;
+            if((!skinned && draw.mesh->layout != VertexLayout::Object) ||
+               (skinned && draw.joints.empty()))
+            {
+                continue;
+            }
+            if(!hud && skinned)
+            {
+                // Its bounds are the bind pose's (a rigged mesh's in its own
+                // space): around the skeleton's root (`transform`) instead.
+                if(!worldFrustum.containsSphere(glm::vec3(draw.transform[3]), kSkinnedReach))
+                {
+                    continue;
+                }
+            }
+            else if(!hud)
             {
                 const glm::vec3 localCenter = (draw.mesh->boundsMin + draw.mesh->boundsMax) * 0.5f;
                 const glm::mat3 m(draw.transform);
@@ -161,7 +182,8 @@ void Renderer::drawPick(SDL_GPUCommandBuffer* commands, const Scene& scene, bool
                 bothSides = t->doubleSided;
             }
             // Faces turned away aren't hit, as they aren't drawn.
-            SDL_GPUGraphicsPipeline* pipeline = pipelines_->pick[bothSides ? 1 : 0];
+            SDL_GPUGraphicsPipeline* pipeline =
+                pipelines_->pick[(skinned ? 2 : 0) + (bothSides ? 1 : 0)];
             if(pipeline != bound)
             {
                 SDL_BindGPUGraphicsPipeline(pass, pipeline);
@@ -204,6 +226,88 @@ void Renderer::drawPick(SDL_GPUCommandBuffer* commands, const Scene& scene, bool
     SDL_EndGPUCopyPass(copy);
     pickSubmitted_ = true;
     pickRequest_ = request.id;
+    pickOrigin_ = request.origin;
+    pickCard_ = cardHit(scene, request);
+}
+
+std::optional<Renderer::CardHit> Renderer::cardHit(const Scene& scene,
+                                                   const PickRequest& request) const
+{
+    const glm::vec3 dir = glm::normalize(request.direction);
+    std::optional<CardHit> best;
+    // Where the ray meets a plane (its distance along the ray), if ahead.
+    auto meet = [&](const glm::vec3& point, const glm::vec3& normal) -> std::optional<float>
+    {
+        const float across = glm::dot(dir, normal);
+        if(std::abs(across) < 1e-6f)
+        {
+            return std::nullopt;
+        }
+        const float t = glm::dot(point - request.origin, normal) / across;
+        if(t < kPickNear || t > request.maxDistance)
+        {
+            return std::nullopt;
+        }
+        return t;
+    };
+    auto consider = [&](uint64_t pickId, float t, const glm::vec3& normal)
+    {
+        if(!best || t < best->distance)
+        {
+            best = CardHit{pickId, t, request.origin + dir * t, normal};
+        }
+    };
+    // Impostor cards: where the avatar is now, facing where their picture
+    // was taken from.
+    for(const Impostor& card : scene.impostors)
+    {
+        const float right = glm::length(card.right);
+        const float up = glm::length(card.up);
+        if(card.pickId == 0 || right <= 0.0f || up <= 0.0f)
+        {
+            continue;
+        }
+        const glm::vec3 center = card.center + card.offset;
+        const glm::vec3 normal = glm::normalize(glm::cross(card.right, card.up));
+        if(const auto t = meet(center, normal))
+        {
+            const glm::vec3 local = request.origin + dir * *t - center;
+            if(std::abs(glm::dot(local, card.right / right)) <= right &&
+               std::abs(glm::dot(local, card.up / up)) <= up)
+            {
+                consider(card.pickId, *t, normal);
+            }
+        }
+    }
+    // Name tags: their bubbles as laid out, in the plane through their
+    // point facing the view they were laid out in.
+    for(const LabelPick& tag : labelPicks_)
+    {
+        const glm::vec3 toward = labelEye_ - tag.anchor;
+        if(glm::length(toward) < 1e-4f)
+        {
+            continue;
+        }
+        const glm::vec3 normal = glm::normalize(toward);
+        const auto t = meet(tag.anchor, normal);
+        if(!t)
+        {
+            continue;
+        }
+        const glm::vec4 clip = labelViewProjection_ * glm::vec4(request.origin + dir * *t, 1.0f);
+        if(clip.w <= 1e-6f)
+        {
+            continue;
+        }
+        const glm::vec2 ndc = glm::vec2(clip) / clip.w;
+        const glm::vec2 pixel = glm::vec2(ndc.x * 0.5f + 0.5f, 0.5f - ndc.y * 0.5f) * labelSize_;
+        if(pixel.x >= tag.min.x && pixel.x <= tag.max.x && pixel.y >= tag.min.y &&
+           pixel.y <= tag.max.y)
+        {
+            consider(tag.pickId, *t, normal);
+        }
+    }
+    return best;
 }
 
 void Renderer::readPick()
@@ -255,6 +359,23 @@ void Renderer::readPick()
     PickResult result;
     static_cast<PickHit&>(result) = hitOf(1, 0);
     result.transparent = hitOf(3, 2);
+    // A name tag or impostor card in front of what's hit (not the HUD's)
+    // is what's hit.
+    if(pickCard_)
+    {
+        for(PickHit* hit : {static_cast<PickHit*>(&result), &result.transparent})
+        {
+            if(hit->hud || (hit->pickId != 0 &&
+                            glm::length(hit->position - pickOrigin_) <= pickCard_->distance))
+            {
+                continue;
+            }
+            *hit = PickHit{};
+            hit->pickId = pickCard_->pickId;
+            hit->position = pickCard_->position;
+            hit->normal = pickCard_->normal;
+        }
+    }
     result.request = pickRequest_;
     SDL_UnmapGPUTransferBuffer(device_, pickTransfer_);
     pick_ = result;
@@ -292,8 +413,7 @@ void Renderer::drawOutline(SDL_GPUCommandBuffer* commands, const Scene& scene,
     {
         const bool same = faceOnly ? draw.pickId == pickId : draw.pickId >> 8 == pickId >> 8;
         if(same && !draw.hud && !draw.pickTransparentOnly && draw.impostor < 0 && draw.mesh &&
-           *draw.mesh &&
-           draw.mesh->layout == VertexLayout::Object)
+           *draw.mesh && draw.mesh->layout == VertexLayout::Object)
         {
             draws.push_back(&draw);
         }

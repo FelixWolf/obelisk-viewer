@@ -485,13 +485,8 @@ bool Renderer::createPipelines()
             colors[i].format = SDL_GPU_TEXTUREFORMAT_R32G32B32A32_FLOAT;
         }
         SDL_GPUGraphicsPipelineCreateInfo info = {};
-        info.vertex_shader = objectVert;
         info.fragment_shader = pickFrag;
         info.vertex_input_state.num_vertex_buffers = 2;
-        info.vertex_input_state.vertex_buffer_descriptions = objectBuffers;
-        info.vertex_input_state.vertex_attributes = objectAttributes;
-        info.vertex_input_state.num_vertex_attributes =
-            static_cast<Uint32>(std::size(objectAttributes));
         info.primitive_type = SDL_GPU_PRIMITIVETYPE_TRIANGLELIST;
         info.rasterizer_state.front_face = SDL_GPU_FRONTFACE_COUNTER_CLOCKWISE;
         info.depth_stencil_state.enable_depth_test = true;
@@ -501,11 +496,25 @@ bool Renderer::createPipelines()
         info.target_info.num_color_targets = 4;
         info.target_info.has_depth_stencil_target = true;
         info.target_info.depth_stencil_format = depthFormat_;
-        for(int bothSides = 0; bothSides < 2; bothSides++)
+        for(int skinned = 0; skinned < 2; skinned++)
         {
-            info.rasterizer_state.cull_mode =
-                bothSides ? SDL_GPU_CULLMODE_NONE : SDL_GPU_CULLMODE_BACK;
-            p.pick[bothSides] = SDL_CreateGPUGraphicsPipeline(device_, &info);
+            if(skinned && !skinnedVert)
+            {
+                break;
+            }
+            info.vertex_shader = skinned ? skinnedVert : objectVert;
+            info.vertex_input_state.vertex_buffer_descriptions =
+                skinned ? skinnedBuffers : objectBuffers;
+            info.vertex_input_state.vertex_attributes =
+                skinned ? skinnedAttributes : objectAttributes;
+            info.vertex_input_state.num_vertex_attributes = static_cast<Uint32>(
+                skinned ? std::size(skinnedAttributes) : std::size(objectAttributes));
+            for(int bothSides = 0; bothSides < 2; bothSides++)
+            {
+                info.rasterizer_state.cull_mode =
+                    bothSides ? SDL_GPU_CULLMODE_NONE : SDL_GPU_CULLMODE_BACK;
+                p.pick[skinned * 2 + bothSides] = SDL_CreateGPUGraphicsPipeline(device_, &info);
+            }
         }
     }
     // The outline: the prim's mask (depth tested against the view, both
@@ -677,7 +686,7 @@ bool Renderer::createPipelines()
         info.target_info.num_color_targets = 1;
         p.outline = SDL_CreateGPUGraphicsPipeline(device_, &info);
     }
-    if(!p.hudComposite || !p.pick[0] || !p.pick[1] || !p.outlineMask || !p.outline || !p.label ||
+    if(!p.hudComposite || !p.pick[0] || !p.pick[1] || !p.pick[2] || !p.pick[3] || !p.outlineMask || !p.outline || !p.label ||
        !p.hudLabel || !p.panelImage)
     {
         log::error("creating the HUD pipelines failed: {}", SDL_GetError());
@@ -837,7 +846,7 @@ bool Renderer::createPipelines()
 
     return sceneReady && p.tonemap && p.luminance && p.exposure && p.probeRadiance &&
            p.probeIrradiance && p.brdfTable && p.hudLegacy[0] && p.hudLegacy[1] && p.hudPbr[0] &&
-           p.hudPbr[1] && p.hudComposite && p.pick[0] && p.pick[1] && p.outlineMask && p.outline &&
+           p.hudPbr[1] && p.hudComposite && p.pick[0] && p.pick[1] && p.pick[2] && p.pick[3] && p.outlineMask && p.outline &&
            p.label && p.hudLabel && p.glowMask && p.glowMaskSkinned && p.glowExtract &&
            p.glowBlur && p.occlusionReduce && p.shadowObject && p.shadowObjectMasked &&
            p.shadowSkinned && p.shadowSkinnedMasked && p.shadowTerrain && p.waterMask &&
