@@ -12,6 +12,8 @@ listens on 9001 and sends to 9000.
     python3 osc_test.py bone mHead        # a joint's position and rotation
     python3 osc_test.py nod               # /avatar/bone/mHead/rotation, then let go
     python3 osc_test.py reach             # /avatar/bone/mWristLeft/ik, then let go
+    python3 osc_test.py eyes [seconds]    # /tracking/eye/...: look around, blink
+    python3 osc_test.py lids AMOUNT [seconds]  # hold EyesClosedAmount (1 shut; more: further)
     python3 osc_test.py walk [seconds]    # /input/MoveForward
     python3 osc_test.py turn [seconds]    # /input/LookHorizontal
     python3 osc_test.py jump
@@ -21,7 +23,8 @@ listens on 9001 and sends to 9000.
     python3 osc_test.py chatbox TEXT [--send]
 
 Chat, gestures, walking and typing are seen by people nearby; the bone poses
-only by you.
+only by you. Eye tracking turns your eyes for you (in third person), and
+others see your eyes and head turn towards where they look.
 """
 
 import argparse
@@ -241,6 +244,41 @@ def cmd_reach(viewer, args):
     return 0
 
 
+def cmd_eyes(viewer, args):
+    """Looks round in a circle, crossing and blinking now and then."""
+    print("Eye tracking: looking around (third person to see it)...")
+    end = time.monotonic() + args.seconds
+    while time.monotonic() < end:
+        t = time.monotonic()
+        phase = (t % 4.0) / 4.0
+        if phase < 0.5:
+            # A circle, pitch down and yaw right positive (degrees).
+            a = phase * 4 * math.pi
+            viewer.send("/tracking/eye/CenterPitchYaw", [15 * math.sin(a), 25 * math.cos(a)])
+        elif phase < 0.75:
+            # Cross-eyed at 15 cm.
+            viewer.send("/tracking/eye/CenterPitchYawDist", [0.0, 0.0, 0.15])
+        else:
+            # Each eye its own way (Unity axes: +x right, +y up, +z forward).
+            viewer.send("/tracking/eye/LeftRightVec", [-0.4, 0.0, 0.9, 0.4, 0.0, 0.9])
+        # A blink about every 3 seconds, 0.15 s long.
+        viewer.send("/tracking/eye/EyesClosedAmount", 1.0 if (t % 3.0) < 0.15 else 0.0)
+        time.sleep(1 / 30)
+    print("Stopped; the viewer goes back to its own eyes 10 seconds after.")
+    return 0
+
+
+def cmd_lids(viewer, args):
+    """Holds the eyes at an amount closed, to tune the eyelids' angles."""
+    print(f"EyesClosedAmount {args.amount} for {args.seconds} s (then open)...")
+    end = time.monotonic() + args.seconds
+    while time.monotonic() < end:
+        viewer.send("/tracking/eye/EyesClosedAmount", args.amount)
+        time.sleep(0.1)
+    viewer.send("/tracking/eye/EyesClosedAmount", 0.0)
+    return 0
+
+
 def cmd_walk(viewer, args):
     print(f"Walking forward for {args.seconds} s...")
     hold(viewer, "/input/MoveForward", args.seconds)
@@ -335,10 +373,13 @@ def main():
     commands.add_parser("query")
     p = commands.add_parser("bone")
     p.add_argument("name")
-    for name, default in (("nod", 3.0), ("reach", 4.0), ("walk", 1.0), ("turn", 1.0),
+    for name, default in (("nod", 3.0), ("reach", 4.0), ("eyes", 8.0), ("walk", 1.0), ("turn", 1.0),
                           ("typing", 3.0)):
         p = commands.add_parser(name)
         p.add_argument("seconds", type=float, nargs="?", default=default)
+    p = commands.add_parser("lids")
+    p.add_argument("amount", type=float)
+    p.add_argument("seconds", type=float, nargs="?", default=10.0)
     commands.add_parser("jump")
     p = commands.add_parser("gesture")
     p.add_argument("name")
