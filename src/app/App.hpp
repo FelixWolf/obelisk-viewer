@@ -304,6 +304,13 @@ private:
                                           (pose.position - vr_.head) * vr_.handScale),
                 vr_.heading * pose.orientation};
     }
+    // Where a controller puts our avatar's wrist (0 left, 1 right), in the
+    // scene: the fingers along its laser.
+    xr::Pose vrWrist(size_t hand) const;
+    // Where a controller's laser starts: our avatar's index fingertip, as
+    // last posed relative to its wrist, on the wrist vrWrist puts it
+    // (nothing: no avatar, or no index finger bones).
+    std::optional<glm::vec3> vrFingertip(size_t hand) const;
     // Our avatar's IK from the headset and controllers.
     void updateVrIk(const render::Scene& scene, const Uuid& self);
     // The settings (settings.llsd): before the main menu, whose Settings
