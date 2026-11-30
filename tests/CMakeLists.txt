@@ -40,6 +40,7 @@ add_executable(viewer_tests
   OffersTests.cpp
   PeopleTests.cpp
   LocalChatTests.cpp
+  ChatLogsTests.cpp
   LoginTests.cpp
   LegacyMaterialTests.cpp
   MaterialTests.cpp
@@ -80,6 +81,7 @@ add_executable(viewer_tests
   ${PROJECT_SOURCE_DIR}/src/app/Offers.cpp
   ${PROJECT_SOURCE_DIR}/src/app/People.cpp
   ${PROJECT_SOURCE_DIR}/src/app/LocalChat.cpp
+  ${PROJECT_SOURCE_DIR}/src/app/ChatLogs.cpp
   ${PROJECT_SOURCE_DIR}/src/app/OscInput.cpp
   ${PROJECT_SOURCE_DIR}/src/app/Gestures.cpp
   ${PROJECT_SOURCE_DIR}/src/app/FlexibleView.cpp

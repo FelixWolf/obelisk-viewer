@@ -1331,7 +1331,7 @@ void MainMenu::update(const Status& status)
     }
     if(status.chat && status.ims)
     {
-        chat_.update(*status.chat, *status.ims, status.self, tab_ == "chat", status.headset,
+        chat_.update(*status.chat, *status.ims, status.chatLogs, status.self, tab_ == "chat", status.headset,
                      surface_->document());
     }
     if(tab_ == "home")

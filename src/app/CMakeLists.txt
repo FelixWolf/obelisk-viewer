@@ -37,6 +37,7 @@ add_executable(viewer
   FlexibleView.cpp
   FloatingText.cpp
   LocalChat.cpp
+  ChatLogs.cpp
   LoginPanel.cpp
   LoginScreen.cpp
   LoginFlow.cpp

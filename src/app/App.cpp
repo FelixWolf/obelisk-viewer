@@ -2021,6 +2021,7 @@ int App::run()
         profile_.beginFrame();
         // Keep the session going even while minimized.
         updateSession();
+        logChat();
         updateVoice();
         updateOsc();
         updateGestures();
@@ -3493,6 +3494,7 @@ void App::endSession()
     keyboardForDialog_.reset();
     keyboardForChat_.reset();
     ims_->clear();
+    chatLogs_.close();
     offers_->clear();
     sounds_->clear();
     soundAssets_->clear();
@@ -5038,6 +5040,34 @@ void App::sayIn(const std::string& conversation, std::string_view typed)
     }
 }
 
+void App::logChat()
+{
+    const auto* login = session_ ? session_->login() : nullptr;
+    if(!login)
+    {
+        return;
+    }
+    if(!chatLogs_.isOpen())
+    {
+        chatLogs_.open(ChatLogs::accountFolder(login->name.first, login->name.last,
+                                               session_->loginUri()));
+    }
+    chatLogs_.record(localChat_);
+    chatLogs_.record(*ims_,
+                     [this](const Uuid& id) -> std::optional<std::string>
+                     {
+                         if(const AvatarName* name = avatarNames_->get(id))
+                         {
+                             return name->username;
+                         }
+                         if(avatarNames_->missing(id))
+                         {
+                             return std::string(); // never known: the conversation's name
+                         }
+                         return std::nullopt;
+                     });
+}
+
 void App::objectMessage(const InstantMessages::FromObject& m)
 {
     localChat_.handle(ChatSource::Object, ChatType::Owner, 1, m.object, m.owner, m.name, m.text,
@@ -5949,6 +5979,7 @@ void App::updateMainMenu()
     destinations_->update();
     status.chat = &localChat_;
     status.ims = ims_.get();
+    status.chatLogs = chatLogs_.isOpen() ? &chatLogs_ : nullptr;
     if(const auto* login = session_ ? session_->login() : nullptr)
     {
         status.self = login->agentId;
