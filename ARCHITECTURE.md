@@ -78,6 +78,8 @@ src/ui       ImGui context + SDL3/SDL GPU backends                 -> viewer::ui
 src/media    The media host's protocol, shared memory, starting it
              and listening to it (no CEF)                          -> viewer::media
 src/media/host  The media host program (CEF): obelisk-media
+src/launcher The launcher: looks for updates, installs them, starts the viewer
+             (desktop or VR): obelisk-launcher (with a few of app/'s files)
 src/app      App (owns everything), LoginPanel, TextureBrowser, camera,
              TerrainView, ObjectView, AvatarView, AnimationManager, TextureManager, procedural test scene, main()
 tests/       doctest unit tests (fixtures in tests/data)

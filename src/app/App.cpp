@@ -1,4 +1,5 @@
 #include "App.hpp"
+#include "Programs.hpp"
 
 #include "viewer/core/Branding.hpp"
 #include "viewer/core/Log.hpp"
@@ -644,13 +645,17 @@ std::unique_ptr<App> App::create(const AppOptions& options, std::unique_ptr<Sett
         ViewerConfig::Options{
             config.get(kViewerConfig) == "off" ? std::string() : config.get(kViewerConfig),
             cacheRoot / "viewerconfig", VIEWER_VERSION, std::string(platformName())});
-    if(config.get(kAutoUpdate) && config.get(kViewerConfig) != "off")
+    // Only said: Update starts the launcher, which installs it.
+    if(config.get(kAutoUpdate) && config.get(kViewerConfig) != "off" &&
+       fs::exists(siblingProgram(branding::kLauncherExecutable)))
     {
         app->updater_ = Updater::create(
             *app->http_,
-            {config.get(kViewerConfig),
-             std::format("{}/{} ({})", branding::kUserAgent, VIEWER_VERSION, platformName()),
-             options.arguments});
+            {.baseUrl = config.get(kViewerConfig),
+             .userAgent =
+                 std::format("{}/{} ({})", branding::kUserAgent, VIEWER_VERSION, platformName()),
+             .restartArguments = {},
+             .keepLooking = true});
     }
     if(app->gui_)
     {
@@ -7687,17 +7692,11 @@ void App::drawUi()
                 log::warn("the web browser couldn't be opened: {}", SDL_GetError());
             }
         }
-        if(loginScreen_->takeRestart() && updater_)
+        if(loginScreen_->takeUpdate() && updater_)
         {
-            if(updater_->restart())
-            {
-                running_ = false;
-            }
-            else
-            {
-                loginScreen_->setUpdateProblem(
-                    "It couldn't be installed now. Close any other viewers, then try again.");
-            }
+            log::info("updates: closing, for the launcher to install it");
+            updateAsked_ = true;
+            running_ = false;
         }
     }
     // Our profile picture, for the account on the login screen.

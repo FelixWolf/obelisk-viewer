@@ -172,6 +172,8 @@ public:
     App& operator=(const App&) = delete;
 
     int run();
+    // Update was clicked: the launcher's to do, once the viewer's gone (main()).
+    bool updateAsked() const { return updateAsked_; }
 
 private:
     App() = default;
@@ -461,7 +463,10 @@ private:
     // shown until we're in the world. (After http_: it asks it for the
     // terms of service, and cancels that when it goes.)
     std::unique_ptr<LoginScreen> loginScreen_;
-    std::unique_ptr<Updater> updater_; // null: this build doesn't update itself
+    // Looks for updates (installing them is the launcher's); null: this build
+    // doesn't update itself, or there's no launcher beside it.
+    std::unique_ptr<Updater> updater_;
+    bool updateAsked_ = false;
     GridPopulation population_;        // people in regions, for the main menu
     ParcelInfo parcel_;                // the parcel we're on, for the main menu
     ParcelSounds parcelSounds_;        // which sounds parcels keep in

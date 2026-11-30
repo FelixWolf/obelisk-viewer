@@ -1,0 +1,54 @@
+<rml>
+<head>
+    <title>Launcher</title>
+    <link type="text/rcss" href="theme.rcss"/>
+    <link type="text/rcss" href="themes.rcss"/>
+    <link type="text/rcss" href="launcher.rcss"/>
+</head>
+<body>
+<!-- The launcher (src/launcher/Launcher.hpp): updates first, then the
+     viewer on the screen or in VR. -->
+<div id="launcher" class="frame" data-model="launcher">
+    <div class="brand frame-title">{{ appName }}</div>
+    <div id="middle" class="inset">
+
+        <div class="card status">
+            <div data-if="stage == 'looking'" class="muted">Looking for updates...</div>
+            <div data-if="stage == 'uptodate'">All up to date.</div>
+            <div data-if="stage == 'none'" class="muted">This copy doesn't update itself.</div>
+            <div data-if="stage == 'failed' && newVersion == ''">
+                <div class="line">Couldn't look for updates.</div>
+                <div class="actions"><div class="button key" data-event-click="retry">Try again</div></div>
+            </div>
+            <div data-if="stage == 'failed' && newVersion != ''">
+                <div class="line">Version {{ newVersion }} couldn't be downloaded.</div>
+                <div class="actions"><div class="button key" data-event-click="retry">Try again</div></div>
+            </div>
+            <div data-if="stage == 'available'">
+                <div class="line" data-if="required">A required update is available: version {{ newVersion }}. Update?</div>
+                <div class="line" data-if="!required">An update is available: version {{ newVersion }}. Update now?</div>
+                <div class="muted small" data-if="required">This version can't be used until it's updated.</div>
+                <div class="notes sunk" data-if="notes != ''">{{ notes }}</div>
+                <div class="actions"><div class="primary key orange" data-event-click="update">Update</div></div>
+            </div>
+            <div data-if="stage == 'downloading'">
+                <div class="line">Downloading version {{ newVersion }}... {{ progress }}%</div>
+                <div class="bar well"><div class="fill" data-style-width="progress + '%'"></div></div>
+            </div>
+            <div data-if="stage == 'ready'">
+                <div class="line">Version {{ newVersion }} is downloaded. Install it now?</div>
+                <div class="muted small" data-if="required">This version can't be used until it's installed.</div>
+                <div class="actions"><div class="primary key orange" data-event-click="install">Install</div></div>
+            </div>
+            <div class="problem" data-if="problem != ''">{{ problem }}</div>
+        </div>
+
+        <div class="launch">
+            <div class="key big" data-class-off="!canLaunch" data-event-click="desktop">Launch desktop mode</div>
+            <div class="key big" data-class-off="!canLaunch" data-event-click="vr">Launch VR mode</div>
+        </div>
+        <div class="version muted">Version {{ version }}</div>
+    </div>
+</div>
+</body>
+</rml>
