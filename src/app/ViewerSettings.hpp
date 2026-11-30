@@ -74,6 +74,11 @@ inline constexpr SettingKey<std::string> kVrTurning{"vr.turning"};  // "snap", "
 inline constexpr SettingKey<int32_t> kVrSnapAngle{"vr.snap_angle"}; // degrees
 inline constexpr SettingKey<int32_t> kVrTurnSpeed{"vr.turn_speed"}; // degrees a second
 inline constexpr SettingKey<double> kVrOverscan{"vr.overscan"};     // percent a side
+// The headset's view moved from the avatar's eyes (m; X forward, Y left,
+// Z up, turning with the head). The camera only: the avatar's head stays.
+inline constexpr SettingKey<double> kVrViewOffsetX{"vr.view_offset_x"};
+inline constexpr SettingKey<double> kVrViewOffsetY{"vr.view_offset_y"};
+inline constexpr SettingKey<double> kVrViewOffsetZ{"vr.view_offset_z"};
 // Interface.
 inline constexpr SettingKey<double> kSelectDistance{"interface.select_distance"}; // m
 inline constexpr SettingKey<std::string> kTheme{"interface.theme"};               // "default"

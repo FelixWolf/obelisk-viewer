@@ -384,6 +384,38 @@ std::vector<SettingDefinition> viewerSettings()
                        .unit = "%",
                        .decimals = 0,
                        .restart = true}),
+        defineSetting(kVrViewOffsetX, 0.0,
+                      {.page = "VR",
+                       .section = "Head offset",
+                       .label = "Forward (X)",
+                       .description = "Moves the headset's view forward of the avatar's eyes "
+                                      "(back, below 0). Only where you see from: your avatar's "
+                                      "head stays where it is.",
+                       .minimum = -0.5,
+                       .maximum = 0.5,
+                       .step = 0.01,
+                       .unit = "m",
+                       .decimals = 2}),
+        defineSetting(kVrViewOffsetY, 0.0,
+                      {.page = "VR",
+                       .label = "Left (Y)",
+                       .description = "Moves the headset's view to the avatar's left (right, "
+                                      "below 0).",
+                       .minimum = -0.5,
+                       .maximum = 0.5,
+                       .step = 0.01,
+                       .unit = "m",
+                       .decimals = 2}),
+        defineSetting(kVrViewOffsetZ, 0.0,
+                      {.page = "VR",
+                       .label = "Up (Z)",
+                       .description = "Moves the headset's view up from the avatar's eyes "
+                                      "(down, below 0).",
+                       .minimum = -0.5,
+                       .maximum = 0.5,
+                       .step = 0.01,
+                       .unit = "m",
+                       .decimals = 2}),
 
         // --- Interface --------------------------------------------------------------
         defineSetting(kTheme, std::string("default"),
