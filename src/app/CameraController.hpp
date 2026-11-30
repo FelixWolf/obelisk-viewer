@@ -102,6 +102,14 @@ public:
     void setWalking(bool on);
     bool walking() const { return walking_; }
     void setEye(glm::vec3 eye) { eye_ = eye; }
+    // Limits a script set (RLV, desktop only): no nearer to the target
+    // than `minDistance` nor further than `maxDistance` (m; nothing: no
+    // limit), and when `locked` no focusing elsewhere or panning.
+    void setLimits(std::optional<float> minDistance, std::optional<float> maxDistance, bool locked);
+    bool locked() const { return locked_; }
+    // The view's vertical field of view (radians; a script's, RLV).
+    void setFov(float radians) { fov_ = radians; }
+    float fov() const { return fov_; }
     // What the wheel asked for since last time: first person (true),
     // third (false), or nothing.
     std::optional<bool> takeModeRequest() { return std::exchange(modeRequest_, std::nullopt); }
@@ -109,6 +117,8 @@ public:
 private:
     glm::vec3 forward() const;
     void pan(float dx, float dy);
+    // A distance within the limits (setLimits).
+    float limited(float distance) const;
 
     // Where a glide ends.
     struct Glide
@@ -133,6 +143,10 @@ private:
     bool walking_ = false;
     glm::vec3 eye_{0.0f};
     std::optional<bool> modeRequest_;
+    std::optional<float> minDistance_;
+    std::optional<float> maxDistance_;
+    bool locked_ = false;
+    float fov_ = render::Camera{}.verticalFov;
 };
 
 } // namespace viewer

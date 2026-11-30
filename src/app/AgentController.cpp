@@ -41,6 +41,11 @@ void AgentController::update(float seconds, bool keyboardFree)
         flags |= control::kStandUp;
         standUpFor_ -= seconds;
     }
+    if(sitGroundFor_ > 0.0f)
+    {
+        flags |= control::kSitOnGround;
+        sitGroundFor_ -= seconds;
+    }
     if(firstPerson_)
     {
         flags |= control::kMouselook;

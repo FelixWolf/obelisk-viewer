@@ -19,6 +19,7 @@ add_executable(viewer
   ${asset_header}
   main.cpp
   App.cpp
+  AppRlv.cpp
   FrameProfile.cpp
   ImpostorPlanner.cpp
   AnimationManager.cpp
@@ -78,6 +79,8 @@ add_executable(viewer
   Offers.cpp
   InventoryBrowser.cpp
   ChatView.cpp
+  Rlv.cpp
+  RlvFolders.cpp
   SoundAssets.cpp
   SoundManager.cpp
   People.cpp

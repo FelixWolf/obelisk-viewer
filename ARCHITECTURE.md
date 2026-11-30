@@ -1096,6 +1096,91 @@ instead of chatting. Not yet: muting an object or owner (Block), script
 teleport requests (llMapDestination), group names for group-owned web
 pages.
 
+### RLV
+
+RLV (RestrainedLove) lets scripts in what we wear restrict our avatar
+through the viewer: an llOwnerSay starting with "@" is a list of commands,
+`@behaviour[:option]=param,...`. It's off unless `rlv.enabled` (the
+Settings tab's RLV page); `rlv.blacklist` names commands not obeyed (they
+are acknowledged all the same). Written from the RestrainedLove viewer
+specification (v2.9; `@versionnum` answers 2092900), with other RLV
+viewers consulted only for what it leaves open.
+
+`rlv::Engine` (Rlv.hpp, no UI; tested alone with a fake host) parses
+commands and keeps rules per object: `n`/`add` keeps one, `y`/`rem` drops
+it, `force` does something once, a channel number answers a question on
+it, `@clear[=text]` drops the object's rules (those containing the text).
+A rule restricts (`sendim`) or makes an exception to a restriction
+(`sendim:<uuid>`); an exception counts whoever made it, unless the
+restriction is a secure one (`sendim_sec`) or `@permissive` is held, when
+only the same object's do. Limits with numbers take the strictest of all
+objects' (`camdistmax` the least, `camdistmin` the greatest). Changes are
+said to `@notify` listeners ("/sendchat=n"), as are sitting, standing,
+attaching and detaching ("attached legally chest"), and inventory given.
+Rules of objects not in the world on two garbage collections 30 s apart
+(not while teleporting or just arrived) go. Nothing is kept between
+logins: objects send their rules again when they rez.
+
+What the engine needs of the viewer goes through `rlv::Host`, which the
+App implements (AppRlv.cpp, `App::RlvHost`): answering on a channel (never
+restricted), what we sit on and wear, positions, the inventory and #RLV,
+and the actions (sit, stand, teleport, attach, detach, wear, take off,
+turn, the field of view, the active group, the sky's time). The App asks
+the engine at each place something is done:
+
+| What | Where | Rules |
+| --- | --- | --- |
+| Saying | `sayChat` (typed, gestures, OSC) | sendchat, chatshout/normal/whisper, redirchat, rediremote, emote, sendchannel(_sec, _except), sendgesture |
+| Hearing | `hearChat` | recvchat(_sec, from), recvemote(_sec, from); the @ lines themselves aren't shown |
+| Instant messages | `rlvInstantMessage`, `sayIn`, the People tab | sendim(_sec, to), startim(to), recvim(_sec, from), by group name or allgroups; `@version` asked by IM answered |
+| Teleports | picks, Destinations, lures, requests | tplm, tploc, tplure(_sec), accepttp, accepttprequest, tprequest(_sec), unsit; `@tpto` |
+| Sitting | `sitOn`, the radial menu | sit, unsit, sittp, standtp, interact; `@sit`, `@unsit`, `@sitground`, `@getsitid` |
+| Touching | `pressPointer`, the radial menu | touchall, touchworld, touchthis, touchme, touchattach(self, other), touchhud, fartouch/touchfar, interact |
+| Names, text | name tags, chat, People's Nearby, floating text | shownames(_sec), shownametags, shownearby, showhovertext(all, hud, world) |
+| Places | Home's location and map | showloc, showworldmap, showminimap |
+| Wearing | the Inventory tab, `rlvLookAtWorn` | detach (the object, a point), addattach, remattach, addoutfit, remoutfit, (un)sharedwear, (un)sharedunwear, attachthis/detachthis and their _except; showinv |
+| Camera (desktop) | `CameraController::setLimits`, `setFirstPerson` | camdistmax/min, setcam_avdistmax/min (0: first person only), camunlock, setcam_fovmin/max, camzoommin/max, `@setcam_fov` |
+| Other | | fly, alwaysrun/temprun (OSC's running), acceptpermission (attach and take controls granted without asking), setgroup, setenv_daytime |
+
+The desktop's camera rules don't apply in a headset, whose view is the
+head's.
+
+What we wear is looked at twice a second (with `worn_`): each attachment's
+item, root prim and point (and which of its prims are its: a child prim's
+script locks its whole attachment). Once our avatar has been in its region
+15 s (what it wears comes back after a teleport), a locked attachment that
+went is put back (2 s later, every 10 s for 30 s), and one put on a point
+locked empty is taken off again. An outfit put on wears around what's
+locked: what may not come off stays, what may not be put on isn't
+(`CurrentOutfit::Holds`).
+
+Shared folders (RlvFolders.hpp) are "#RLV" in the inventory's root and
+what's under it, fetched through AISv3 (10 levels) at login; commands wait
+for that (20 s at most), and for the fetch after something's given into it,
+but otherwise answer from what's known while it's fetched again (at most
+every 5 minutes). Behind an object's command that waits, its later ones
+wait too, so they're done in the order sent (outfit HUDs lock a folder,
+take the outfit off around it and unlock it, in one message). Shared
+folders may hold links (outfits often are): before a command wears or
+takes off from folders, what their links point to is fetched (AISv3's
+`links`, a folder at a time) and waited for, and an item linked into #RLV
+counts as shared where its links are (for `@sharedwear` and the like, and
+folder locks). Folders starting with "." are hidden from scripts;
+paths ignore case and a name with a slash is matched whole first. Objects
+are attached at the point their name names ("(l forearm)", else the
+longest point name in it), or, for a no-modify item alone in a folder, the
+folder's; a folder starting with "+" adds instead of replacing. Folder
+locks (`@attachallthis:<path>=n` and the like) go by the nearest locked or
+excepted folder above. A folder given as "#RLV/~name" and kept is moved
+into #RLV as "~name" (UpdateInventoryFolder; an object's, found by name in
+the root once it arrives).
+
+Not yet: the camera's fog and blindness (`camdraw*`, `camavdist`,
+`camtextures`), `@setenv` beyond the time of day, `@adjustheight`,
+`@setdebug` beyond remembering AvatarSex, editing and rezzing rules (there's
+no building), notecard and texture viewing rules, and local teleports by
+double click (`tplocal`; there are none).
+
 ### Profiles
 
 `AvatarProfiles` asks the region's AgentProfile capability for a resident's

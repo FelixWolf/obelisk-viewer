@@ -9,12 +9,12 @@
 #include "AvatarRenderInfo.hpp"
 #include "AvatarView.hpp"
 #include "CameraController.hpp"
+#include "ChatLogs.hpp"
 #include "CurrentOutfit.hpp"
 #include "EnvironmentManager.hpp"
 #include "FrameProfile.hpp"
 #include "Gestures.hpp"
 #include "ImpostorPlanner.hpp"
-#include "ChatLogs.hpp"
 #include "InstantMessages.hpp"
 #include "LegacyMaterialManager.hpp"
 #include "LobbyBoards.hpp"
@@ -38,6 +38,7 @@
 #include "PointerController.hpp"
 #include "ProfilePage.hpp"
 #include "RegionMap.hpp"
+#include "Rlv.hpp"
 #include "SceneAssets.hpp"
 #include "ScriptDialogPage.hpp"
 #include "ScriptDialogs.hpp"
@@ -87,6 +88,12 @@
 
 namespace viewer
 {
+
+namespace protocol::msg
+{
+struct ImprovedInstantMessage;
+struct ScriptQuestion;
+} // namespace protocol::msg
 
 #if defined(VIEWER_TEST_OPTIONS)
 // For testing and measuring: only in Debug builds, or with CMake's
@@ -686,6 +693,96 @@ private:
     // the login named. Nothing while waiting.
     std::optional<Uuid> systemFolder(int type, double waited);
     uint64_t clickedTicks_ = 0; // --click-at's press, released a moment later
+
+    // RLV (rlv.enabled; AppRlv.cpp): the engine while it's on (null: off,
+    // nothing restricted), and what it asks of the app.
+    class RlvHost;
+    std::unique_ptr<rlv::Host> rlvHost_; // an App::RlvHost
+    std::unique_ptr<rlv::Engine> rlv_;
+    void setRlv(bool on);
+    // Logged out: what RLV knew of the session forgotten.
+    void rlvEndSession();
+    // Once a frame: garbage collection, what waited for the shared folders,
+    // and restrictions that hold continuously (flying, the camera, the
+    // Inventory tab), sitting's and standing's notices.
+    void updateRlv();
+    // Local chat heard (ChatFromSimulator): RLV's commands taken, what it
+    // hides hidden; the rest to localChat_.
+    void hearChat(const protocol::CircuitEvent& event);
+    // An instant message RLV takes (answered, refused, accepted for us):
+    // true if it's not for the rest of the app.
+    bool rlvInstantMessage(const protocol::msg::ImprovedInstantMessage& im);
+    // A permission request RLV answers by itself (@acceptpermission).
+    bool rlvPermissions(uint64_t region, const protocol::msg::ScriptQuestion& question);
+    // Says something in local chat (RLV may change it, send it elsewhere, or
+    // not at all).
+    void sayChat(std::string_view text, int32_t channel = 0, uint8_t type = 1);
+    // A line from the viewer about RLV in local chat.
+    void rlvTell(std::string_view text);
+    // Whether RLV lets us do these (false: told why in chat).
+    bool rlvTeleport(rlv::Teleport kind);
+    bool rlvTouch(const PointerController::Hover& target);
+    bool rlvSit(const world::Object& object);
+    bool rlvStand();
+    bool rlvInventoryAction(const MainMenu::InventoryAction& action);
+    // An item's place in the inventory ("Folder/Sub/Item", as far as it's
+    // fetched; its id if it isn't known), for the log.
+    std::string inventoryPath(const Uuid& item) const;
+    // What an outfit put on leaves on and doesn't put on (none: no RLV).
+    CurrentOutfit::Holds rlvOutfitHolds();
+    // An inventory offer answered: scripts told (@notify), and a folder
+    // given as "#RLV/~name" put in #RLV as "~name" (once it's here: an
+    // object's isn't until accepted, then found by name in the root).
+    void rlvOfferAnswered(const Offer& offer, bool accepted);
+    struct RlvGift
+    {
+        std::string given; // "#RLV/~name"
+        Uuid folder;       // known (someone's), or found
+        double since = 0.0;
+        double lookedAt = -1e9;
+    };
+    std::vector<RlvGift> rlvGifts_;
+    void updateRlvGifts(double now);
+    // Names in a line of chat, made up (@shownames).
+    std::string rlvCensorNames(std::string text) const;
+    // What we wear, for RLV (refreshed with worn_): each attachment's item,
+    // root prim and point, and its prims; whether each could be taken off.
+    std::vector<rlv::WornAttachment> rlvWorn_;
+    std::unordered_map<Uuid, size_t> rlvPrims_; // prim -> rlvWorn_ index
+    std::unordered_map<Uuid, bool> rlvLocked_;  // item -> locked last time
+    // Taken off while locked: put back once gone a moment (when first
+    // missed), or put on where it may not be: taken off again.
+    std::unordered_map<Uuid, std::pair<rlv::WornAttachment, double>> rlvMissing_;
+    std::unordered_map<Uuid, double> rlvReattached_; // item -> when last put back
+    std::vector<rlv::WornWearable> rlvWearing_;
+    std::optional<world::ObjectKey> rlvSelfKey_; // our avatar's, and since when
+    double rlvSelfSince_ = 0.0;
+    void rlvLookAtWorn(double now);
+    // The #RLV folder: when it was last fetched (with what's under it;
+    // negative: never), fetching now.
+    Uuid rlvShared_;
+    double rlvSharedAt_ = -1e9;
+    bool rlvSharedFetching_ = false;
+    bool rlvSharedWait_ = false; // something given into it: wait for the next fetch
+    bool rlvSharedReady(double now);
+    // The links in these folders resolved (their items fetched: a folder's
+    // links at a time, once each); false while they're asked for.
+    bool rlvLinksReady(std::span<const Uuid> folders);
+    std::unordered_set<Uuid> rlvLinksFetching_;
+    std::unordered_set<Uuid> rlvLinksFetched_;
+    double rlvGarbageAt_ = 0.0;
+    // Sitting and standing: what on, where we stood before (global), and
+    // whether we could stand (for the notice).
+    bool rlvWasSitting_ = false;
+    Uuid rlvSatOn_;
+    std::optional<glm::dvec3> rlvStoodAt_;
+    std::optional<glm::dvec3> rlvSatFrom_;
+    bool rlvCouldStand_ = true;
+    std::optional<float> rlvDayTime_; // the sky's time a script set
+    // Our groups (AgentGroupDataUpdate) and the active one's name.
+    std::vector<std::pair<Uuid, std::string>> groups_;
+    std::string activeGroupName_;
+    bool agentDataAsked_ = false;
 
     // The VR controls (radial menu, keyboard): the controllers point at
     // them; on the desktop, in first person, the mouse does (the right

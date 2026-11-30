@@ -22,7 +22,8 @@ constexpr float kMaxDrawDistance = 64.0f;
 } // namespace
 
 void addFloatingText(render::Scene& scene, const world::World& world, const ObjectView& objects,
-                     uint64_t originHandle, const AvatarView* avatars)
+                     uint64_t originHandle, const AvatarView* avatars,
+                     const std::function<bool(const world::Object&, bool hud)>& hidden)
 {
     const render::Camera& camera = scene.camera;
     const glm::vec3 forward = glm::normalize(camera.target - camera.position);
@@ -40,6 +41,10 @@ void addFloatingText(render::Scene& scene, const world::World& world, const Obje
         }
         render::Label label;
         label.hud = objects.onHud(object, world, avatars);
+        if(hidden && hidden(object, label.hud))
+        {
+            continue;
+        }
         label.position = glm::vec3((*frame)[3]) + glm::vec3(0.0f, 0.0f, object.scale.z * 0.6f);
         glm::vec4 color = glm::vec4(object.hoverTextColor[0], object.hoverTextColor[1],
                                     object.hoverTextColor[2], object.hoverTextColor[3]) /

@@ -69,6 +69,7 @@ add_executable(viewer_tests
   VolumeTests.cpp
   WorldThreadTests.cpp
   ReflectionProbeTests.cpp
+  RlvTests.cpp
   # App code with no dependencies of its own, tested as is.
   ${PROJECT_SOURCE_DIR}/src/app/AutomaticProbes.cpp
   ${PROJECT_SOURCE_DIR}/src/app/AvatarComplexity.cpp
@@ -118,6 +119,8 @@ add_executable(viewer_tests
   ${PROJECT_SOURCE_DIR}/src/app/ObjectMedia.cpp
   ${PROJECT_SOURCE_DIR}/src/app/MicrophoneList.cpp
   ${PROJECT_SOURCE_DIR}/src/app/VoiceIndicators.cpp
+  ${PROJECT_SOURCE_DIR}/src/app/Rlv.cpp
+  ${PROJECT_SOURCE_DIR}/src/app/RlvFolders.cpp
 )
 target_include_directories(viewer_tests PRIVATE ${PROJECT_SOURCE_DIR}/src/app)
 target_link_libraries(viewer_tests PRIVATE

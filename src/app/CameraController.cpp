@@ -15,11 +15,11 @@ void CameraController::lookAt(glm::vec3 target, float distance, float yawDegrees
                               float pitchDegrees)
 {
     target_ = target;
-    distance_ = distance;
+    distance_ = limited(distance);
     yaw_ = yawDegrees;
     pitch_ = pitchDegrees;
     offAvatar_ = false;
-    followDistance_ = distance;
+    followDistance_ = distance_;
     glide_.reset();
 }
 
@@ -32,8 +32,8 @@ void CameraController::glideTo(glm::vec3 target, float distance, float yawDegree
         return;
     }
     offAvatar_ = false;
-    followDistance_ = distance;
-    glide_ = Glide{target, distance, yawDegrees, pitchDegrees};
+    followDistance_ = limited(distance);
+    glide_ = Glide{target, followDistance_, yawDegrees, pitchDegrees};
 }
 
 void CameraController::animate(float seconds)
@@ -73,8 +73,44 @@ void CameraController::animate(float seconds)
     pitch_ = std::clamp(glm::degrees(-std::asin(d.z / length)), -89.0f, 89.0f);
 }
 
+void CameraController::setLimits(std::optional<float> minDistance, std::optional<float> maxDistance,
+                                 bool locked)
+{
+    minDistance_ = minDistance;
+    maxDistance_ = maxDistance;
+    locked_ = locked;
+    if(locked_)
+    {
+        panning_ = false;
+        altDragging_ = false;
+    }
+    distance_ = limited(distance_);
+    followDistance_ = limited(followDistance_);
+    if(glide_)
+    {
+        glide_->distance = limited(glide_->distance);
+    }
+}
+
+float CameraController::limited(float distance) const
+{
+    if(maxDistance_)
+    {
+        distance = std::min(distance, std::max(*maxDistance_, 0.25f));
+    }
+    if(minDistance_)
+    {
+        distance = std::max(distance, *minDistance_);
+    }
+    return distance;
+}
+
 void CameraController::focusOn(glm::vec3 point)
 {
+    if(locked_)
+    {
+        return;
+    }
     const glm::vec3 position = camera().position;
     const glm::vec3 d = point - position;
     const float length = glm::length(d);
@@ -112,6 +148,7 @@ glm::vec3 CameraController::forward() const
 render::Camera CameraController::camera() const
 {
     render::Camera camera;
+    camera.verticalFov = fov_;
     if(firstPerson_)
     {
         // From the eyes, near enough not to cut through hands held close.
@@ -179,11 +216,11 @@ void CameraController::handleEvent(const SDL_Event& event)
         }
         else if(event.button.button == SDL_BUTTON_MIDDLE && !walking_)
         {
-            panning_ = down;
+            panning_ = down && !locked_;
         }
         else if(event.button.button == SDL_BUTTON_LEFT && !walking_)
         {
-            altDragging_ = down && (SDL_GetModState() & SDL_KMOD_ALT) != 0;
+            altDragging_ = down && !locked_ && (SDL_GetModState() & SDL_KMOD_ALT) != 0;
         }
         break;
     }
@@ -212,8 +249,8 @@ void CameraController::handleEvent(const SDL_Event& event)
             else
             {
                 // Up: closer. Left and right: around it, level.
-                distance_ =
-                    std::clamp(distance_ * std::exp(event.motion.yrel * 0.01f), 0.25f, 600.0f);
+                distance_ = limited(
+                    std::clamp(distance_ * std::exp(event.motion.yrel * 0.01f), 0.25f, 600.0f));
                 yaw_ = std::remainder(yaw_ - event.motion.xrel * 0.3f, 360.0f);
             }
         }
@@ -241,13 +278,13 @@ void CameraController::handleEvent(const SDL_Event& event)
         {
             // Gliding back: the zoom is where it ends.
             glide_->distance =
-                std::clamp(glide_->distance * std::pow(0.9f, event.wheel.y), 1.0f, 600.0f);
+                limited(std::clamp(glide_->distance * std::pow(0.9f, event.wheel.y), 1.0f, 600.0f));
             followDistance_ = glide_->distance;
             break;
         }
         // Not out to 1 m at once from closer in (an Alt zoom goes nearer).
-        distance_ = std::clamp(distance_ * std::pow(0.9f, event.wheel.y),
-                               std::min(distance_, 1.0f), 600.0f);
+        distance_ = limited(std::clamp(distance_ * std::pow(0.9f, event.wheel.y),
+                                       std::min(distance_, 1.0f), 600.0f));
         if(!offAvatar_)
         {
             followDistance_ = distance_;

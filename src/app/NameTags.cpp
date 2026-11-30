@@ -151,7 +151,8 @@ void addNameTags(render::Scene& scene, const world::World& world, const AvatarVi
                  AvatarNames& names, LocalChat& chat, const Uuid& self, uint64_t originHandle,
                  LocalChat::Clock::time_point now,
                  const std::function<std::optional<render::VoiceMark>(const Uuid&)>& voice,
-                 const std::function<uint64_t(const world::ObjectKey&)>& pickId)
+                 const std::function<uint64_t(const world::ObjectKey&)>& pickId,
+                 const std::function<bool(const Uuid&)>& nameHidden)
 {
     const render::Camera& camera = scene.camera;
     const glm::vec3 forward = glm::normalize(camera.target - camera.position);
@@ -165,6 +166,11 @@ void addNameTags(render::Scene& scene, const world::World& world, const AvatarVi
             continue;
         }
         const LocalChat::Bubble* bubble = chat.bubble(object.id, now);
+        const bool anonymous = nameHidden && nameHidden(object.id);
+        if(anonymous && !bubble)
+        {
+            continue;
+        }
         const float fadeDistance = bubble ? kChatFadeDistance : kFadeDistance;
         const glm::mat4 root = avatars.rootFrame(object, world, originHandle);
         const glm::vec3 rootPosition(root[3]);
@@ -236,14 +242,15 @@ void addNameTags(render::Scene& scene, const world::World& world, const AvatarVi
         // tag's font (LLHUDNameTag labels).
         glm::vec4 color = bubble ? glm::vec4(0.0f, 0.0f, 0.0f, 1.0f) : kNameColor;
         color.a *= alpha;
-        const bool header = bubble != nullptr;
+        const bool header = bubble != nullptr && !anonymous;
         auto addName = [&](std::string text, const glm::vec4& c, float points)
         { label.lines.push_back({std::move(text), c, header ? kNamePoints : points, header}); };
-        if(std::string status = statusLine(world, object.id); !status.empty())
+        if(std::string status = anonymous ? std::string() : statusLine(world, object.id);
+           !status.empty())
         {
             addName(std::move(status), color, kSmallPoints);
         }
-        if(!object.groupTitle.empty())
+        if(!anonymous && !object.groupTitle.empty())
         {
             addName(printable(object.groupTitle), color, kSmallPoints);
         }
@@ -257,7 +264,11 @@ void addNameTags(render::Scene& scene, const world::World& world, const AvatarVi
         {
             nameColor = glm::vec4(bubble ? kSpeakingDark : kSpeaking, color.a);
         }
-        if(const AvatarName* name = names.get(object.id))
+        if(anonymous)
+        {
+            // No names.
+        }
+        else if(const AvatarName* name = names.get(object.id))
         {
             addName(name->displayName, nameColor, kNamePoints);
             if(!name->displayNameDefault)
@@ -280,8 +291,11 @@ void addNameTags(render::Scene& scene, const world::World& world, const AvatarVi
         {
             addChatLines(label, *bubble, object.id == self, now, alpha);
             label.alignLeft = true;
-            label.headerBackground =
-                glm::vec4(kNameColor.r, kNameColor.g, kNameColor.b, kBubble.a * alpha);
+            if(!anonymous)
+            {
+                label.headerBackground =
+                    glm::vec4(kNameColor.r, kNameColor.g, kNameColor.b, kBubble.a * alpha);
+            }
         }
         label.background = kBubble;
         label.background.a *= alpha;

@@ -49,9 +49,10 @@ void CurrentOutfit::takeOff(const Uuid& item)
     changing_.insert(item);
 }
 
-void CurrentOutfit::wearOutfit(const Uuid& folder)
+void CurrentOutfit::wearOutfit(const Uuid& folder, Holds holds)
 {
     outfit_ = folder;
+    holds_ = std::move(holds);
 }
 
 Uuid CurrentOutfit::baseOutfit()
@@ -156,6 +157,40 @@ void CurrentOutfit::slamOutfit(const inventory::Folder& cof, const Uuid& outfit)
         log::warn("outfit: nothing to wear in that outfit");
         return;
     }
+    // What may not be put on isn't; what may not come off stays (its body
+    // parts before the outfit's, so they're the ones of their kinds kept).
+    if(holds_.allowed)
+    {
+        for(auto* list : {&bodyParts, &clothing, &objects})
+        {
+            std::erase_if(*list, [&](const Entry& e) { return !holds_.allowed(*e.item); });
+        }
+    }
+    if(holds_.keep)
+    {
+        for(const inventory::Item* i : model_.items(cof.id))
+        {
+            const inventory::Item* target = model_.resolve(i->id);
+            if(!target || i->type == inventory::kFolderLink || !holds_.keep(*target))
+            {
+                continue;
+            }
+            const Entry e{target, i->description};
+            if(target->type == kBodyPart)
+            {
+                bodyParts.insert(bodyParts.begin(), e);
+            }
+            else if(target->type == kClothing)
+            {
+                clothing.push_back(e);
+            }
+            else if(target->type == inventory::kObject)
+            {
+                objects.push_back(e);
+            }
+        }
+    }
+    holds_ = {};
     sort(cof.id, false); // body parts worn, after the outfit's
     // One body part of each kind: the outfit's first.
     std::unordered_set<int> kinds;
@@ -214,6 +249,25 @@ bool CurrentOutfit::wearing(const Uuid& item)
 {
     const inventory::Folder* cof = outfitFolder();
     return cof && !linksTo(*cof, item).empty();
+}
+
+std::vector<const inventory::Item*> CurrentOutfit::wearables()
+{
+    std::vector<const inventory::Item*> out;
+    const inventory::Folder* cof = outfitFolder();
+    if(!cof)
+    {
+        return out;
+    }
+    for(const inventory::Item* link : model_.items(cof->id))
+    {
+        const inventory::Item* item = model_.resolve(link->id);
+        if(item && isWearable(*item) && std::ranges::find(out, item) == out.end())
+        {
+            out.push_back(item);
+        }
+    }
+    return out;
 }
 
 const inventory::Folder* CurrentOutfit::outfitFolder()
