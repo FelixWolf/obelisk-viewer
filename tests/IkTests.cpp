@@ -295,6 +295,102 @@ TEST_CASE("IK: a lone joint moved to its goal, or only turned")
     CHECK(glm::length(at(r, moved, neck) - at(r, rest, neck)) < 1e-5f);
 }
 
+TEST_CASE("IK: eye tracking's gaze turns the eyes, as far as eyes go")
+{
+    const Rig r = rig();
+    const Skeleton& s = r.base->skeleton;
+    std::vector<JointPose> rest(s.joints.size());
+    auto forward = [&](const std::vector<JointPose>& pose, int eye)
+    {
+        return poseFrames(*r.base, r.shape, pose)[static_cast<size_t>(eye)].rotation *
+               glm::vec3(1, 0, 0);
+    };
+
+    IkGoals goals;
+    goals.avatarSpace = true;
+    // 20 degrees to the right (-Y) and a little down.
+    const glm::vec3 look = glm::normalize(glm::vec3(1.0f, -0.36f, -0.1f));
+    goals.gaze = IkGoals::Gaze{look, look, std::nullopt, 1.0f};
+    std::vector<JointPose> pose = rest;
+    applyIk(*r.base, r.shape, r.joints, goals, pose);
+    for(const int eye : {r.joints.eyeLeft, r.joints.eyeRight})
+    {
+        CHECK(glm::dot(forward(pose, eye), look) > 0.9999f);
+    }
+    // The head's as it was.
+    CHECK(!pose[static_cast<size_t>(r.joints.head)].rotation);
+
+    // Both at a point 30 cm ahead: they turn in.
+    goals.gaze = IkGoals::Gaze{{1, 0, 0}, {1, 0, 0}, 0.3f, 1.0f};
+    pose = rest;
+    applyIk(*r.base, r.shape, r.joints, goals, pose);
+    CHECK(forward(pose, r.joints.eyeLeft).y < -0.01f); // the left eye looks right
+    CHECK(forward(pose, r.joints.eyeRight).y > 0.01f);
+
+    // Mesh heads' eyes (Bento's alt eyes) turn with them.
+    goals.gaze = IkGoals::Gaze{look, look, std::nullopt, 1.0f};
+    pose = rest;
+    applyIk(*r.base, r.shape, r.joints, goals, pose);
+    REQUIRE(r.joints.eyeAltLeft >= 0);
+    CHECK(glm::dot(forward(pose, r.joints.eyeAltLeft), look) > 0.9999f);
+    CHECK(glm::dot(forward(pose, r.joints.eyeAltRight), look) > 0.9999f);
+
+    // Straight back: as far as eyes go (45 degrees).
+    goals.gaze = IkGoals::Gaze{{-1, 0.01f, 0}, {-1, 0.01f, 0}, std::nullopt, 1.0f};
+    pose = rest;
+    applyIk(*r.base, r.shape, r.joints, goals, pose);
+    CHECK(forward(pose, r.joints.eyeLeft).x ==
+          doctest::Approx(std::cos(glm::radians(45.0f))).epsilon(0.01));
+}
+
+TEST_CASE("IK: eye tracking's eyelids turn Bento's lid bones shut")
+{
+    const Rig r = rig();
+    const Skeleton& s = r.base->skeleton;
+    std::vector<JointPose> rest(s.joints.size());
+    auto forward = [&](const std::vector<JointPose>& pose, int joint)
+    {
+        return poseFrames(*r.base, r.shape, pose)[static_cast<size_t>(joint)].rotation *
+               glm::vec3(1, 0, 0);
+    };
+    REQUIRE(r.joints.lidUpperLeft >= 0);
+    REQUIRE(r.joints.lidLowerRight >= 0);
+
+    IkGoals goals;
+    goals.avatarSpace = true;
+    goals.lids = IkGoals::Lids{1.0f, glm::radians(30.0f), glm::radians(10.0f), 1.0f};
+    std::vector<JointPose> shut = rest;
+    applyIk(*r.base, r.shape, r.joints, goals, shut);
+    // The upper lids down 30 degrees, the lower up 10.
+    for(const int upper : {r.joints.lidUpperLeft, r.joints.lidUpperRight})
+    {
+        CHECK(forward(shut, upper).z ==
+              doctest::Approx(-std::sin(glm::radians(30.0f))).epsilon(0.001));
+    }
+    for(const int lower : {r.joints.lidLowerLeft, r.joints.lidLowerRight})
+    {
+        CHECK(forward(shut, lower).z ==
+              doctest::Approx(std::sin(glm::radians(10.0f))).epsilon(0.001));
+    }
+    // Half shut, half way; open, as they rest.
+    goals.lids->closed = 0.5f;
+    std::vector<JointPose> half = rest;
+    applyIk(*r.base, r.shape, r.joints, goals, half);
+    CHECK(forward(half, r.joints.lidUpperLeft).z ==
+          doctest::Approx(-std::sin(glm::radians(15.0f))).epsilon(0.001));
+    // Past 1, further.
+    goals.lids->closed = 1.5f;
+    std::vector<JointPose> further = rest;
+    applyIk(*r.base, r.shape, r.joints, goals, further);
+    CHECK(forward(further, r.joints.lidUpperLeft).z ==
+          doctest::Approx(-std::sin(glm::radians(45.0f))).epsilon(0.001));
+    goals.lids->closed = 0.0f;
+    std::vector<JointPose> open = rest;
+    applyIk(*r.base, r.shape, r.joints, goals, open);
+    CHECK(glm::length(forward(open, r.joints.lidUpperLeft) - forward(rest, r.joints.lidUpperLeft)) <
+          1e-5f);
+}
+
 namespace
 {
 

@@ -325,6 +325,26 @@ std::vector<SettingDefinition> viewerSettings()
                                       "said again. \"/5 text\" says it on channel 5, for "
                                       "scripts.",
                        .choices = {{"nearby", "Nearby chat"}, {"off", "Ignore"}}}),
+        defineSetting(kOscLidUpper, 30.0,
+                      {.page = "Network",
+                       .label = "Eye tracking: upper eyelids",
+                       .description = "How far a mesh head's upper eyelids turn down to shut "
+                                      "(its Bento eyelid bones), with eyes closed by eye "
+                                      "tracking. Heads differ: set it so yours shut.",
+                       .minimum = 0.0,
+                       .maximum = 90.0,
+                       .step = 1.0,
+                       .unit = "deg",
+                       .decimals = 0}),
+        defineSetting(kOscLidLower, 10.0,
+                      {.page = "Network",
+                       .label = "Eye tracking: lower eyelids",
+                       .description = "How far its lower eyelids turn up to meet them.",
+                       .minimum = 0.0,
+                       .maximum = 90.0,
+                       .step = 1.0,
+                       .unit = "deg",
+                       .decimals = 0}),
 
         // --- VR ---------------------------------------------------------------------
         defineSetting(kVrTurning, std::string("snap"),

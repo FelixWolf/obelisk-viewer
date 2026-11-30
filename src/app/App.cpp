@@ -1286,9 +1286,11 @@ void App::applyOscInput(double now, float seconds)
     OscInput& in = oscInput_;
     if(!session_)
     {
-        // A new session starts walking and not typing.
+        // A new session starts walking and not typing, its avatar's
+        // eyelids set again.
         oscRunning_ = false;
         oscTyping_ = false;
+        oscLidsShown_.reset();
     }
     const bool headset = headset_ && headset_->running();
     const bool embodied = session_ && world_ && originHandle_;
@@ -1349,6 +1351,24 @@ void App::applyOscInput(double now, float seconds)
     {
         oscTyping(*typing);
     }
+    // Eye tracking: each part as VRChat's, given up 10 seconds after it
+    // stops coming (our own look-at and open eyes again).
+    constexpr double kEyeTimeout = 10.0;
+    if(in.gazeCount() != oscGazeCount_)
+    {
+        oscGazeCount_ = in.gazeCount();
+        oscGazeAt_ = now;
+    }
+    oscGazeActive_ = in.gaze() && now - oscGazeAt_ < kEyeTimeout;
+    if(in.eyesClosedCount() != oscLidsCount_)
+    {
+        oscLidsCount_ = in.eyesClosedCount();
+        oscLidsAt_ = now;
+    }
+    const std::optional<float> lids =
+        in.eyesClosed() && now - oscLidsAt_ < kEyeTimeout ? in.eyesClosed() : std::nullopt;
+    setOscLids(lids);
+
     // Ours: said as it is, on its channel.
     for(const OscInput::ChannelChat& chat : in.takeChannelChat())
     {
@@ -1451,8 +1471,29 @@ void App::oscTyping(bool on)
     session_->say({}, 0, on ? ChatType::StartTyping : ChatType::StopTyping);
 }
 
+void App::setOscLids(std::optional<float> closed)
+{
+    const auto* login = session_ ? session_->login() : nullptr;
+    if(closed == oscLidsShown_ || !avatars_ || !login)
+    {
+        return;
+    }
+    oscLidsShown_ = closed;
+    // A system head's: its and the eyelashes' Blink_Left and Blink_Right
+    // morphs. (A mesh head's are its Bento lid bones: addOscBones.)
+    constexpr int kBlinkLeft = 58;
+    constexpr int kBlinkRight = 59;
+    // (The morphs go from open to shut, no further.)
+    const float morph = closed ? std::clamp(*closed, 0.0f, 1.0f) : 0.0f;
+    avatars_->setMorphs(login->agentId,
+                        closed ? std::map<int, float>{{kBlinkLeft, morph}, {kBlinkRight, morph}}
+                               : std::map<int, float>{});
+}
+
 void App::releaseOsc()
 {
+    setOscLids(std::nullopt);
+    oscGazeActive_ = false;
     for(const std::string& name : oscGesturesHeld_)
     {
         gestures_->release(name);
@@ -1476,11 +1517,42 @@ void App::releaseOsc()
     oscTicks_ = 0;
 }
 
+std::optional<glm::vec3> App::oscGazeDirection(const world::Object& me) const
+{
+    const auto& gaze = oscInput_.gaze();
+    if(!oscGazeActive_ || !gaze || !avatars_ || !world_ || !originHandle_)
+    {
+        return std::nullopt;
+    }
+    const glm::vec3 average = gaze->left + gaze->right;
+    const auto head = avatars_->jointInAvatar(me.id, "mHead");
+    if(glm::length(average) < 1e-4f || !head)
+    {
+        return std::nullopt;
+    }
+    const glm::mat3 axes(glm::normalize(glm::vec3((*head)[0])),
+                         glm::normalize(glm::vec3((*head)[1])),
+                         glm::normalize(glm::vec3((*head)[2])));
+    const glm::mat3 body(avatars_->rootFrame(me, *world_, *originHandle_));
+    return glm::normalize(body * (axes * glm::normalize(average)));
+}
+
 void App::addOscBones(avatar::IkGoals& goals) const
 {
     if(!avatars_)
     {
         return;
+    }
+    if(const auto& gaze = oscInput_.gaze(); oscGazeActive_ && gaze)
+    {
+        goals.gaze = avatar::IkGoals::Gaze{gaze->left, gaze->right, gaze->distance, 1.0f};
+    }
+    if(oscLidsShown_)
+    {
+        // Mesh heads' eyelids (system heads' shut by the morphs).
+        goals.lids = avatar::IkGoals::Lids{
+            *oscLidsShown_, static_cast<float>(glm::radians(settings_->get(setting::kOscLidUpper))),
+            static_cast<float>(glm::radians(settings_->get(setting::kOscLidLower))), 1.0f};
     }
     const avatar::Skeleton& skeleton = avatars_->base().skeleton;
     std::vector<avatar::IkGoals::Chain> reaching;
@@ -6436,7 +6508,8 @@ void App::updateIk(const render::Scene& scene, const std::optional<PointerContro
         goals.leftHand = avatar::IkGoals::Effector{*ik_.reachPoint, std::nullopt, ik_.handWeight};
     }
     addOscBones(goals);
-    const bool any = goals.lookAt || goals.leftHand || !goals.chains.empty();
+    const bool any =
+        goals.lookAt || goals.leftHand || !goals.chains.empty() || goals.gaze || goals.lids;
     avatars_->setIk(login->agentId, any ? std::optional(goals) : std::nullopt);
     updateOthersIk(login->agentId, seconds);
     sendAttention(login->agentId, look.has_value(), static_cast<double>(now) * 1e-9,
@@ -6493,8 +6566,9 @@ void App::updateVrIk(const render::Scene& scene, const Uuid& self)
              {grip.position - fingers * (kWristBehindGrip * vr_.scale), wrist, 1.0f}});
     }
     addOscBones(goals);
-    avatars_->setIk(self, goals.chains.empty() && !goals.head ? std::nullopt
-                                                               : std::optional(goals));
+    avatars_->setIk(self, goals.chains.empty() && !goals.head && !goals.gaze && !goals.lids
+                              ? std::nullopt
+                              : std::optional(goals));
 
     // Send motion here: (boneid, position, rotation)
 }
@@ -6698,7 +6772,14 @@ void App::sendAttention(const Uuid& self, bool looking, double seconds,
         constexpr int kSkull = 2;
         const auto head = avatars_->attachmentFrame(*me, *world_, kSkull, *originHandle_);
         const glm::vec3 offset = head ? ik_.lookPoint - glm::vec3((*head)[3]) : glm::vec3(0.0f);
-        if(camera_.firstPerson() && glm::length(cameraForward) > 1e-4f)
+        if(const auto gaze = oscGazeDirection(*me))
+        {
+            // Eye tracking: a free look where the eyes do (others' viewers
+            // turn our eyes, and head, towards it).
+            const glm::vec3 d = *gaze * 2.0f;
+            lookAt = ViewerEffects::Target{ViewerEffects::kLookFreeLook, self, {d.x, d.y, d.z}};
+        }
+        else if(camera_.firstPerson() && glm::length(cameraForward) > 1e-4f)
         {
             // First person: a mouselook look, the camera's direction in
             // world axes (as llagentcamera.cpp updateLookAt).

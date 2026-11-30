@@ -499,8 +499,20 @@ private:
     void oscTyping(bool on);
     // Lets go of what the programs held (OSC closed).
     void releaseOsc();
-    // The joints programs pose (/avatar/bone/...), added to our IK goals.
+    // The joints programs pose (/avatar/bone/...) and the eyes they track
+    // (/tracking/eye/...), added to our IK goals.
     void addOscBones(avatar::IkGoals& goals) const;
+    // Eye tracking: while it comes (each part until 10 seconds after it
+    // last did). Where the eyes look (world axes), for our look-at; the
+    // eyelids, as morphs.
+    uint64_t oscGazeCount_ = 0;
+    double oscGazeAt_ = -1e9;
+    bool oscGazeActive_ = false;
+    uint64_t oscLidsCount_ = 0;
+    double oscLidsAt_ = -1e9;
+    std::optional<float> oscLidsShown_;
+    std::optional<glm::vec3> oscGazeDirection(const world::Object& me) const;
+    void setOscLids(std::optional<float> closed);
     // Sends to the programs (nothing while OSC is closed).
     void oscSend(std::string address, std::vector<net::osc::Argument> arguments);
     // A value we answer for (/avatar/position ...), sent; false if it's not

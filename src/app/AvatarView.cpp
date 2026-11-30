@@ -194,6 +194,18 @@ void AvatarView::setIk(const Uuid& avatar, std::optional<avatar::IkGoals> goals)
     }
 }
 
+void AvatarView::setMorphs(const Uuid& avatar, std::map<int, float> weights)
+{
+    if(weights.empty())
+    {
+        morphs_.erase(avatar);
+    }
+    else
+    {
+        morphs_[avatar] = std::move(weights);
+    }
+}
+
 std::optional<glm::vec3> AvatarView::jointPosition(const world::Object& avatar,
                                                    const world::World& world,
                                                    std::string_view joint,
@@ -275,6 +287,23 @@ const render::Mesh* AvatarView::expressedPart(Avatar& a, const std::shared_ptr<c
         if(morphs(id) && step != std::lround(body->weights[id] * kSteps))
         {
             weights[id] = static_cast<float>(step) / kSteps;
+        }
+    }
+    // Set over the expressions (the eyelids, tracked).
+    for(const auto& [id, weight] : a.morphs)
+    {
+        const int step = static_cast<int>(std::lround(weight * kSteps));
+        if(!morphs(id))
+        {
+            continue;
+        }
+        if(step != std::lround(body->weights[id] * kSteps))
+        {
+            weights[id] = static_cast<float>(step) / kSteps;
+        }
+        else
+        {
+            weights.erase(id);
         }
     }
     if(physics)
@@ -634,6 +663,7 @@ void AvatarView::clear()
 {
     avatars_.clear();
     ikGoals_.clear();
+    morphs_.clear();
     overrides_.clear();
     bakesInUse_.clear();
     animatedParts_.clear();
@@ -858,6 +888,14 @@ void AvatarView::pose(Avatar& a, const avatar::Shape& shape, const world::World&
     a.animator.evaluate(now, base_.skeleton.joints.size(), a.pose, &context);
     complete(a.pose);
     // Viewer-made motion (ours only), from scene to avatar space.
+    if(const auto m = morphs_.find(id); m != morphs_.end())
+    {
+        a.morphs = m->second;
+    }
+    else
+    {
+        a.morphs.clear();
+    }
     if(const auto ik = ikGoals_.find(id); ik != ikGoals_.end())
     {
         const glm::mat4 toAvatar = glm::inverse(root);

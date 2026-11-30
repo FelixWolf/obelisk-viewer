@@ -73,6 +73,31 @@ struct IkGoals
         bool avatarSpace = false;
     };
     std::vector<Chain> chains;
+    // Eye tracking: where each eye looks, as directions in the head's space
+    // (mHead's: +X forward, +Y left, +Z up as the avatar stands), or both
+    // at the point `distance` along their average from between them. After
+    // everything else (the head as it ends up), over the look-at's eyes.
+    struct Gaze
+    {
+        glm::vec3 left{1.0f, 0.0f, 0.0f};
+        glm::vec3 right{1.0f, 0.0f, 0.0f};
+        std::optional<float> distance;
+        float weight = 1.0f;
+    };
+    std::optional<Gaze> gaze;
+    // Eye tracking's eyelids: how closed (0 open, 1 shut), as Bento's lid
+    // bones turned from their rest about the eye's left axis, the upper
+    // down by `upper` and the lower up by `lower` at 1 (radians; mesh heads
+    // differ), in proportion (past 1 further). Over what animations do
+    // with them.
+    struct Lids
+    {
+        float closed = 0.0f;
+        float upper = 0.5f;
+        float lower = 0.15f;
+        float weight = 1.0f;
+    };
+    std::optional<Lids> lids;
     // Positions and rotations given in avatar space already, not the scene's.
     bool avatarSpace = false;
 };
@@ -82,6 +107,11 @@ struct IkJoints
 {
     int pelvis = -1, torso = -1, chest = -1, neck = -1, head = -1;
     int eyeLeft = -1, eyeRight = -1;
+    // Bento's: the eyes mesh heads are often rigged to (turned with the
+    // others, as the official LLEyeMotion does), and the eyelids (each
+    // turning about the eye's centre).
+    int eyeAltLeft = -1, eyeAltRight = -1;
+    int lidUpperLeft = -1, lidLowerLeft = -1, lidUpperRight = -1, lidLowerRight = -1;
     // Shoulder, elbow, wrist; hip, knee, ankle.
     std::array<int, 3> leftArm{-1, -1, -1};
     std::array<int, 3> rightArm{-1, -1, -1};

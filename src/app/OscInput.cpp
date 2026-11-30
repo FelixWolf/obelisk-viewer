@@ -2,6 +2,8 @@
 
 #include <algorithm>
 #include <cmath>
+
+#include <glm/glm.hpp>
 #include <string_view>
 
 namespace viewer
@@ -66,6 +68,10 @@ bool OscInput::handle(const net::osc::Message& message)
     if(address.starts_with("/avatar/"))
     {
         return handleAvatar(address, args);
+    }
+    if(address.starts_with("/tracking/eye/"))
+    {
+        return handleEyes(address, args);
     }
 
     if(address == "/chatbox/input")
@@ -342,6 +348,118 @@ bool OscInput::handleAvatar(std::string_view address, std::span<const net::osc::
         bones_.erase(name);
     }
     return ok;
+}
+
+bool OscInput::handleEyes(std::string_view address, std::span<const net::osc::Argument> args)
+{
+    const std::string_view name = address.substr(std::string_view("/tracking/eye/").size());
+    // The numbers, if that's all there is and there are `count` of them.
+    auto numbers = [&](size_t count) -> std::optional<std::vector<float>>
+    {
+        if(args.size() != count)
+        {
+            return std::nullopt;
+        }
+        std::vector<float> out;
+        for(const net::osc::Argument& a : args)
+        {
+            const auto n = number(a);
+            if(!n || std::holds_alternative<bool>(a))
+            {
+                return std::nullopt;
+            }
+            out.push_back(*n);
+        }
+        return out;
+    };
+    // Pitch down and yaw right (degrees) as a direction: +X forward, +Y
+    // left, +Z up.
+    auto fromPitchYaw = [](float pitch, float yaw)
+    {
+        const float p = glm::radians(pitch);
+        const float y = glm::radians(yaw);
+        return glm::vec3(std::cos(p) * std::cos(y), -std::cos(p) * std::sin(y), -std::sin(p));
+    };
+    // Unity's (+X right, +Y up, +Z forward) as ours; nothing if it's no
+    // direction.
+    auto fromUnity = [](float x, float y, float z) -> std::optional<glm::vec3>
+    {
+        const glm::vec3 v(z, -x, y);
+        return glm::length(v) > 1e-4f ? std::optional(v) : std::nullopt;
+    };
+
+    if(name == "EyesClosedAmount")
+    {
+        const auto v = numbers(1);
+        if(!v)
+        {
+            return false;
+        }
+        // Not limited to 0..1: past 1 turns mesh heads' lids further (to
+        // shut heads whose lids need it), below 0 opens them wider.
+        eyesClosed_ = (*v)[0];
+        eyesClosedCount_++;
+        return true;
+    }
+
+    Gaze g;
+    if(name == "CenterPitchYaw" || name == "CenterPitchYawDist")
+    {
+        const bool withDistance = name == "CenterPitchYawDist";
+        const auto v = numbers(withDistance ? 3 : 2);
+        if(!v)
+        {
+            return false;
+        }
+        g.left = g.right = fromPitchYaw((*v)[0], (*v)[1]);
+        if(withDistance && (*v)[2] > 0.0f)
+        {
+            g.distance = (*v)[2];
+        }
+    }
+    else if(name == "CenterVec" || name == "CenterVecFull")
+    {
+        const auto v = numbers(3);
+        const auto d = v ? fromUnity((*v)[0], (*v)[1], (*v)[2]) : std::nullopt;
+        if(!d)
+        {
+            return false;
+        }
+        g.left = g.right = glm::normalize(*d);
+        if(name == "CenterVecFull")
+        {
+            g.distance = glm::length(*d);
+        }
+    }
+    else if(name == "LeftRightPitchYaw")
+    {
+        const auto v = numbers(4);
+        if(!v)
+        {
+            return false;
+        }
+        g.left = fromPitchYaw((*v)[0], (*v)[1]);
+        g.right = fromPitchYaw((*v)[2], (*v)[3]);
+    }
+    else if(name == "LeftRightVec")
+    {
+        const auto v = numbers(6);
+        const auto l = v ? fromUnity((*v)[0], (*v)[1], (*v)[2]) : std::nullopt;
+        const auto r = v ? fromUnity((*v)[3], (*v)[4], (*v)[5]) : std::nullopt;
+        if(!l || !r)
+        {
+            return false;
+        }
+        g.left = glm::normalize(*l);
+        g.right = glm::normalize(*r);
+    }
+    else
+    {
+        return false;
+    }
+    gaze_ = g;
+    gazeCount_++;
+    return true;
 }
 
 void OscInput::clear()
