@@ -30,6 +30,7 @@
 #include <string>
 #include <string_view>
 #include <thread>
+#include <utility>
 #include <vector>
 
 namespace Rml
@@ -171,6 +172,14 @@ public:
     // again; returns the new one. The page's data models stay.
     Rml::ElementDocument* reload();
     Rml::ElementDocument* document() const { return document_; }
+    // Another document from the documents folder, in the same context but
+    // laid out on its own: changes to the page don't lay it out again, nor
+    // its changes the page. It's drawn over the page (its body should have
+    // a z-index, so focusing the page doesn't raise the page over it) and
+    // starts hidden. Read again by reload(); null if it can't be read.
+    Rml::ElementDocument* loadLayer(const std::string& path);
+    // The layer loaded from `path` (as it is since the last reload), or null.
+    Rml::ElementDocument* layer(const std::string& path) const;
 
     // Layout and animations: once a frame, before render().
     void update();
@@ -206,6 +215,8 @@ private:
     SDL_GPUTexture* texture_ = nullptr;
     std::string path_;
     Rml::ElementDocument* document_ = nullptr;
+    // loadLayer's: path, document.
+    std::vector<std::pair<std::string, Rml::ElementDocument*>> layers_;
     int modifiers_ = 0; // RmlUi's, from the last key
     // Hears the page's clicks (for setClick's sound).
     std::unique_ptr<Rml::EventListener> clicks_;

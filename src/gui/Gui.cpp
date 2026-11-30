@@ -442,9 +442,51 @@ Rml::ElementDocument* Surface::load(const std::string& path)
     return document_;
 }
 
+Rml::ElementDocument* Surface::loadLayer(const std::string& path)
+{
+    const std::filesystem::path full = gui_.documents() / path;
+    Rml::ElementDocument* document = context_->LoadDocument(full.string());
+    // Kept unread too, so reload tries it again.
+    layers_.emplace_back(path, document);
+    if(!document)
+    {
+        log::warn("interface page {} didn't load", full.string());
+        return nullptr;
+    }
+    document->AddEventListener(Rml::EventId::Click, clicks_.get());
+    return document;
+}
+
+Rml::ElementDocument* Surface::layer(const std::string& path) const
+{
+    for(const auto& [p, document] : layers_)
+    {
+        if(p == path)
+        {
+            return document;
+        }
+    }
+    return nullptr;
+}
+
 Rml::ElementDocument* Surface::reload()
 {
-    return path_.empty() ? nullptr : load(path_);
+    std::vector<std::string> layers;
+    for(const auto& [path, document] : layers_)
+    {
+        layers.push_back(path);
+        if(document)
+        {
+            context_->UnloadDocument(document);
+        }
+    }
+    layers_.clear();
+    Rml::ElementDocument* page = path_.empty() ? nullptr : load(path_);
+    for(const std::string& path : layers)
+    {
+        loadLayer(path);
+    }
+    return page;
 }
 
 void Surface::update()

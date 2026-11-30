@@ -300,12 +300,21 @@ body
 }
 
 /* About: the licenses, a list of names and the chosen one's text. */
+/* About fills the page, never scrolling it: the license text is laid
+   over its box (license_text.rml), which has to stay where it's put. */
+.about
+{
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+}
 .about p { margin-bottom: 8dp; }
 .licenses
 {
+    flex: 1 1 0;
+    min-height: 0;
     display: flex;
     flex-direction: row;
-    height: 410dp;
 }
 .license-list
 {
@@ -323,21 +332,14 @@ body
 }
 .license-name:hover { background-color: var(--hover-bg); color: var(--text-bright); }
 .license-name.active { background-color: var(--accent-fill); color: var(--text-bright); }
+/* Just the box: the text over it is license_text.rml. */
 .license-text
 {
     flex: 1 1 0;
-    overflow-y: auto;
     background-color: var(--field-bg);
     border-radius: 12dp;
     border-width: 2dp;
     border-color: var(--sunk-edges);
-    padding: 14dp 18dp;
-}
-.license-text .text
-{
-    font-size: 14dp;
-    color: var(--text-detail);
-    white-space: pre-wrap;
 }
 
 /* Destinations: the categories as cards (four a row), a category's places

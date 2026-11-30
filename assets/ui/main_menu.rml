@@ -189,7 +189,10 @@
                          data-class-active="it_index == license"
                          data-event-click="license = it_index">{{ l }}</div>
                 </div>
-                <div class="license-text"><div class="text">{{ licenseText }}</div></div>
+                <!-- The text is license_text.rml, laid over this (MainMenu
+                     places it): a document of its own, so the numbers
+                     changing up top don't lay all of it out again. -->
+                <div class="license-text" id="license-box"></div>
             </div>
         </div>
 

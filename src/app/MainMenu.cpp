@@ -422,7 +422,6 @@ std::unique_ptr<MainMenu> MainMenu::create(gui::Gui& gui, Destinations& destinat
     model.Bind("builtWith", &m->builtWith_);
     model.Bind("licenses", &m->licenseNames_);
     model.Bind("license", &m->license_);
-    model.Bind("licenseText", &m->licenseText_);
     model.BindEventCallback("close", [m](Rml::DataModelHandle, Rml::Event&, const Rml::VariantList&)
                             { m->setOpen(false); });
     model.BindEventCallback("logOut", [m](Rml::DataModelHandle, Rml::Event&,
@@ -441,6 +440,19 @@ std::unique_ptr<MainMenu> MainMenu::create(gui::Gui& gui, Destinations& destinat
     {
         return nullptr;
     }
+
+    // The license shown on About: a document of its own, laid over the
+    // page's box for it (placeLicenseText), with a model of its own.
+    // std::vector<Rml::String> is registered with the menu's model above.
+    Rml::DataModelConstructor licenses = menu->surface_->context()->CreateDataModel("licenses");
+    if(!licenses)
+    {
+        log::error("the license text's data model couldn't be made");
+        return nullptr;
+    }
+    licenses.Bind("chunks", &m->licenseChunks_);
+    m->licensesModel_ = licenses.GetModelHandle();
+    menu->surface_->loadLayer(kLicenseText);
     return menu;
 }
 
@@ -486,27 +498,66 @@ void MainMenu::readLicenses()
         const std::string_view body = all.substr(nameEnd + 1, next == std::string_view::npos
                                                                   ? std::string_view::npos
                                                                   : next - nameEnd - 1);
-        // RmlUi drops a line with nothing of width on it, so a blank line
-        // between paragraphs would vanish even under pre-wrap: each gets a
-        // no-break space (not whitespace to RmlUi). Carriage returns go.
-        std::string text;
-        text.reserve(body.size());
-        for(const char c : body)
+        // In chunks, each a block of its own: RmlUi skips drawing a text
+        // only when none of it is in sight, so one block for all of it
+        // would draw every line, every frame. A chunk ends after a
+        // paragraph (its blank lines), or at kChunkLines.
+        constexpr int kChunkLines = 24;
+        std::vector<Rml::String> chunks;
+        std::string chunk;
+        int lines = 0;
+        bool blankBefore = false;
+        auto flush = [&]
         {
-            if(c == '\r')
+            chunks.push_back(std::move(chunk));
+            chunk.clear();
+            lines = 0;
+        };
+        size_t lineAt = 0;
+        while(lineAt < body.size())
+        {
+            size_t lineEnd = body.find('\n', lineAt);
+            if(lineEnd == std::string_view::npos)
             {
-                continue;
+                lineEnd = body.size();
             }
-            if(c == '\n' && (text.empty() || text.back() == '\n'))
+            std::string_view line = body.substr(lineAt, lineEnd - lineAt);
+            lineAt = lineEnd + 1;
+            if(!line.empty() && line.back() == '\r')
             {
-                text += " ";
+                line.remove_suffix(1);
             }
-            text += c;
+            const bool blank = line.empty();
+            if(lines > 0 && ((blankBefore && !blank) || lines >= kChunkLines))
+            {
+                flush();
+            }
+            if(lines > 0)
+            {
+                chunk += '\n';
+            }
+            // RmlUi drops a line with nothing of width on it, so a blank
+            // line would vanish even under pre-wrap: each gets a no-break
+            // space (not whitespace to RmlUi).
+            if(blank)
+            {
+                chunk += " ";
+            }
+            else
+            {
+                chunk += line;
+            }
+            lines++;
+            blankBefore = blank;
         }
-        licenses_.push_back(std::move(text));
+        if(lines > 0)
+        {
+            flush();
+        }
+        licenses_.push_back(std::move(chunks));
         at = next;
     }
-    licenseText_ = licenses_.empty() ? std::string() : licenses_.front();
+    licenseChunks_ = licenses_.empty() ? std::vector<Rml::String>() : licenses_.front();
     shownLicense_ = 0;
 
     version_ = VIEWER_VERSION;
@@ -1323,8 +1374,9 @@ void MainMenu::update(const Status& status)
     if(license_ != shownLicense_ && license_ >= 0 && license_ < static_cast<int>(licenses_.size()))
     {
         shownLicense_ = license_;
-        licenseText_ = licenses_[static_cast<size_t>(license_)];
-        model_.DirtyVariable("licenseText");
+        licenseChunks_ = licenses_[static_cast<size_t>(license_)];
+        licensesModel_.DirtyVariable("chunks");
+        licenseFromTop_ = true;
     }
     // The chosen tab's name (the page sets which).
     for(const Tab& t : tabs_)
@@ -1381,6 +1433,53 @@ void MainMenu::update(const Status& status)
     if(chat_.scrollAfterLayout(surface_->document()))
     {
         surface_->update();
+    }
+    placeLicenseText();
+}
+
+void MainMenu::placeLicenseText()
+{
+    Rml::ElementDocument* text = surface_->layer(kLicenseText);
+    if(!text)
+    {
+        return;
+    }
+    // Over the page's box for it, while About's shown.
+    Rml::ElementDocument* page = surface_->document();
+    Rml::Element* box = page ? page->GetElementById("license-box") : nullptr;
+    if(!box)
+    {
+        if(text->IsVisible())
+        {
+            text->Hide();
+        }
+        return;
+    }
+    const Rml::Vector2f at = box->GetAbsoluteOffset(Rml::BoxArea::Padding);
+    const Rml::Vector2f size = box->GetBox().GetSize(Rml::BoxArea::Padding);
+    const glm::vec4 rect(at.x, at.y, size.x, size.y);
+    const bool shown = text->IsVisible();
+    if(rect != licensePlaced_ || !shown)
+    {
+        licensePlaced_ = rect;
+        text->SetProperty(Rml::PropertyId::Left, Rml::Property(at.x, Rml::Unit::PX));
+        text->SetProperty(Rml::PropertyId::Top, Rml::Property(at.y, Rml::Unit::PX));
+        text->SetProperty(Rml::PropertyId::Width, Rml::Property(size.x, Rml::Unit::PX));
+        text->SetProperty(Rml::PropertyId::Height, Rml::Property(size.y, Rml::Unit::PX));
+        if(shown)
+        {
+            text->UpdateDocument();
+        }
+        else
+        {
+            // Not focused: the menu keeps the keyboard.
+            text->Show(Rml::ModalFlag::None, Rml::FocusFlag::None);
+        }
+    }
+    if(licenseFromTop_)
+    {
+        licenseFromTop_ = false;
+        text->SetScrollTop(0.0f);
     }
 }
 
