@@ -269,6 +269,36 @@ TEST_CASE("IK: bone numbers as the official viewer's, and chain goals by them")
     CHECK(!pose[static_cast<size_t>(collar)].rotation);
 }
 
+TEST_CASE("IK: a chain without limits turns the wrist past them")
+{
+    const Rig r = rig();
+    const Skeleton& s = r.base->skeleton;
+    std::vector<JointPose> rest(s.joints.size());
+    const int wrist = r.joints.leftArm[2];
+    const glm::vec3 shoulder = at(r, rest, r.joints.leftArm[0]);
+    IkGoals goals;
+    goals.avatarSpace = true;
+    goals.chains.push_back({wrist, 3, {shoulder + glm::vec3(0.3f, 0.25f, -0.1f), std::nullopt, 1.0f}});
+    std::vector<JointPose> plain = rest;
+    applyIk(*r.base, r.shape, r.joints, goals, plain);
+    // Flexed down 100 degrees: past the wrist's limits (-70 to 60).
+    const glm::quat turn = poseFrames(*r.base, r.shape, plain)[static_cast<size_t>(wrist)].rotation *
+                           glm::angleAxis(glm::radians(-100.0f), glm::vec3(1.0f, 0.0f, 0.0f));
+    goals.chains[0].goal.rotation = turn;
+
+    std::vector<JointPose> held = rest;
+    applyIk(*r.base, r.shape, r.joints, goals, held);
+    CHECK(std::abs(glm::dot(poseFrames(*r.base, r.shape, held)[static_cast<size_t>(wrist)].rotation,
+                            turn)) < 0.999f);
+
+    goals.chains[0].limits = false;
+    std::vector<JointPose> free = rest;
+    applyIk(*r.base, r.shape, r.joints, goals, free);
+    CHECK(glm::length(at(r, free, wrist) - goals.chains[0].goal.position) < 0.01f);
+    CHECK(std::abs(glm::dot(poseFrames(*r.base, r.shape, free)[static_cast<size_t>(wrist)].rotation,
+                            turn)) > 0.9999f);
+}
+
 TEST_CASE("IK: a lone joint moved to its goal, or only turned")
 {
     const Rig r = rig();

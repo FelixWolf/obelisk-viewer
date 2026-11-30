@@ -114,6 +114,10 @@ public:
     // Unanimated, how high its eyes are above its feet (standing); known
     // in first person only, as the eyes are.
     std::optional<float> eyeHeight(const world::Object& avatar) const;
+    // Unanimated, how far it reaches: from between its eyes to its wrist,
+    // the arm straight out from there (the longer arm's); known when its
+    // eye height is.
+    std::optional<float> reach(const world::Object& avatar) const;
     // A joint's position as posed (scene coordinates); nothing for an
     // avatar not posed yet or an unknown joint.
     std::optional<glm::vec3> jointPosition(const world::Object& avatar, const world::World& world,
@@ -322,6 +326,7 @@ private:
         glm::vec3 eyesFromHead{0.0f}; // unanimated: between the eyes, from mHead
         float eyesForward = 0.0f;     // unanimated: how far the eyes are ahead of the pelvis
         float eyeHeight = 0.0f;       // unanimated: how high the eyes are above the feet
+        float reach = 0.0f;           // unanimated: eyes to shoulder, and the arm to the wrist
         bool hasEyes = false;
         uint64_t seen = 0; // frame last updated
         world::ObjectKey key;

@@ -276,15 +276,32 @@ private:
         // as the wearer's do, in proportion.
         float scale = 1.0f;
         float loggedScale = 1.0f;
+        // The avatar's reach over the wearer's: the hands' distances from
+        // the head scaled by it, so they're within the avatar's arms'
+        // reach however `scale` is (a wearer sitting down measures short,
+        // but their arms don't).
+        float handScale = 1.0f;
+        float loggedHandScale = 1.0f;
+        glm::vec3 head{0.0f}; // the headset's, from its origin
     };
     Vr vr_;
     std::optional<float> vrEyeHeight_; // vr.eye_height (nothing: measured)
     // How much the headset's movements are scaled this frame (Vr::scale).
     float vrScale(const xr::HeadsetFrame& frame) const;
+    // How much the hands' distances from the head are (Vr::handScale).
+    float vrHandScale(const xr::HeadsetFrame& frame) const;
     // A pose from the headset's origin into the scene.
     xr::Pose vrToScene(const xr::Pose& pose) const
     {
         return {vr_.base + vr_.heading * (pose.position * vr_.scale),
+                vr_.heading * pose.orientation};
+    }
+    // A controller's pose into the scene: from the head as vrToScene puts
+    // it, its distance from it scaled by Vr::handScale.
+    xr::Pose vrHandToScene(const xr::Pose& pose) const
+    {
+        return {vr_.base + vr_.heading * (vr_.head * vr_.scale +
+                                          (pose.position - vr_.head) * vr_.handScale),
                 vr_.heading * pose.orientation};
     }
     // Our avatar's IK from the headset and controllers.
