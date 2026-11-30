@@ -63,7 +63,7 @@ TEST_CASE("Object sounds: one-offs play once per event, loops until stopped")
     JobSystem jobs(1);
     SoundAssets assets(*http, jobs, store);
     SoundManager sounds(std::move(engine), assets);
-    sounds.setVolumes(0.0f, 0.0f);
+    sounds.setVolumes(0.0f, 0.0f, 0.0f);
 
     const world::ObjectKey key{1, 2};
     SoundManager::Source source;

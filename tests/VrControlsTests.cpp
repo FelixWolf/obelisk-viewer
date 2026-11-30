@@ -8,6 +8,7 @@
 
 #include <format>
 #include <string>
+#include <utility>
 #include <vector>
 
 using namespace viewer;
@@ -35,8 +36,13 @@ TEST_CASE("RadialMenu: actions, submenus and back")
              MenuItem::run("Stand up", [&] { ran.push_back("stand"); }).when([] { return false; }),
              MenuItem::submenu("More", {MenuItem::run("Deep", [&] { ran.push_back("deep"); })})}));
     menu.open(ahead());
-    REQUIRE(menu.slots().size() == 3); // no Back at the top
+    // Always every slice, those past the items empty; no Back at the top.
+    REQUIRE(menu.slots().size() == RadialMenu::kSlices);
+    CHECK(menu.slots()[3].kind == RadialMenu::Slot::Kind::Empty);
+    CHECK(menu.slots()[7].kind == RadialMenu::Slot::Kind::Empty);
     CHECK(menu.title().empty());
+    menu.hover(5);
+    CHECK_FALSE(menu.choose()); // an empty slice: nothing
 
     // A toggle that keeps the menu open, its label following.
     menu.hover(0);
@@ -57,9 +63,10 @@ TEST_CASE("RadialMenu: actions, submenus and back")
     CHECK(menu.choose());
     CHECK(menu.depth() == 2);
     CHECK(menu.title() == "More");
-    REQUIRE(menu.slots().size() == 2);
-    CHECK(menu.slots()[1].kind == RadialMenu::Slot::Kind::Back);
-    menu.hover(1);
+    REQUIRE(menu.slots().size() == RadialMenu::kSlices);
+    CHECK(menu.slots()[1].kind == RadialMenu::Slot::Kind::Empty);
+    CHECK(menu.slots()[7].kind == RadialMenu::Slot::Kind::Back); // down and right
+    menu.hover(7);
     CHECK(menu.choose());
     CHECK(menu.depth() == 1);
     menu.hover(2);
@@ -85,7 +92,7 @@ TEST_CASE("RadialMenu: a level with more items than slices pages")
     auto slots = menu.slots();
     REQUIRE(slots.size() == RadialMenu::kSlices);
     CHECK(slots.back().kind == RadialMenu::Slot::Kind::NextPage);
-    CHECK(slots.back().label == "More 1/3");
+    CHECK(slots.back().label == "More 1/3 >");
     menu.hover(RadialMenu::kSlices - 1);
     menu.choose();
     CHECK(menu.page() == 1);
@@ -93,9 +100,10 @@ TEST_CASE("RadialMenu: a level with more items than slices pages")
     menu.hover(RadialMenu::kSlices - 1);
     menu.choose();
     slots = menu.slots();
-    CHECK(slots.size() == 4); // 14, 15, 16 and the turn
-    CHECK(slots[0].label == "Item 14");
-    menu.hover(3);
+    CHECK(slots[0].label == "Item 14"); // 14, 15, 16, empties and the turn
+    CHECK(slots[3].kind == RadialMenu::Slot::Kind::Empty);
+    CHECK(slots[7].kind == RadialMenu::Slot::Kind::NextPage);
+    menu.hover(7);
     menu.choose();
     CHECK(menu.page() == 0); // round to the first
 
@@ -139,15 +147,20 @@ TEST_CASE("RadialMenu: pointed at by stick and by ray")
     }
     menu.setRoot(MenuItem::submenu("", std::move(four)));
     menu.open(ahead());
-    // Clockwise from the top: up, right, down, left.
-    menu.pointToward({0.0f, 1.0f});
-    CHECK(menu.hovered() == 0);
+    // Counterclockwise from the right, as Second Life's pie: right, up
+    // and right, up, ..., down and right.
     menu.pointToward({1.0f, 0.0f});
+    CHECK(menu.hovered() == 0);
+    menu.pointToward({0.7f, 0.7f});
     CHECK(menu.hovered() == 1);
-    menu.pointToward({0.0f, -1.0f});
+    menu.pointToward({0.1f, 1.0f});
     CHECK(menu.hovered() == 2);
     menu.pointToward({-0.9f, 0.1f});
-    CHECK(menu.hovered() == 3);
+    CHECK(menu.hovered() == 4);
+    menu.pointToward({0.0f, -1.0f});
+    CHECK(menu.hovered() == 6);
+    menu.pointToward({0.7f, -0.7f});
+    CHECK(menu.hovered() == 7);
     CHECK(menu.cursor());
     menu.pointToward({0.1f, 0.1f}); // let be: the middle, nothing
     CHECK_FALSE(menu.hovered());
@@ -160,7 +173,7 @@ TEST_CASE("RadialMenu: pointed at by stick and by ray")
     CHECK(menu.pointRay(glm::vec3(0.0f), glm::vec3(1.0f, 0.0f, 0.0f)));
     CHECK_FALSE(menu.hovered());
     CHECK(menu.pointRay(glm::vec3(0.0f), glm::normalize(glm::vec3(1.0f, -0.11f, 0.0f))));
-    CHECK(menu.hovered() == 1);
+    CHECK(menu.hovered() == 0);
     CHECK_FALSE(menu.pointRay(glm::vec3(0.0f), glm::vec3(-1.0f, 0.0f, 0.0f)));
 }
 
@@ -253,8 +266,9 @@ TEST_CASE("VrControls: the menu opened by a hold, closed by a press; presses kep
     controls.update(input);
     CHECK(controls.menuOpen());
 
-    // The ray on the top slice; a click on it is the menu's, not the world's.
-    mouse.direction = glm::normalize(glm::vec3(0.5f, 0.0f, 0.06f));
+    // The ray on the first slice (to the right: -Y, looking along +X); a
+    // click on it is the menu's, not the world's.
+    mouse.direction = glm::normalize(glm::vec3(0.5f, -0.06f, 0.0f));
     pointed = controls.update(input);
     CHECK(pointed[1].onControls);
     CHECK(controls.menu().hovered() == 0);
@@ -309,7 +323,12 @@ TEST_CASE("VrControls: the menu follows the hand that opened it; its stick, let 
     int ran = 0;
     VrControls controls;
     controls.setMenu(
-        MenuItem::submenu("", {MenuItem::run("A", [&] { ran++; }), MenuItem::run("B", [] {})}));
+        MenuItem::submenu("", {MenuItem::run("A", [&] { ran++; }), MenuItem::run("B", [] {}),
+                               MenuItem::run("C", [] {}).when([] { return false; })}));
+    std::vector<std::pair<VrControls::MenuSound, int>> sounds;
+    controls.setMenuSound([&](VrControls::MenuSound sound, int slice)
+                          { sounds.emplace_back(sound, slice); });
+    using Sound = VrControls::MenuSound;
     VrControls::Input input;
     input.eye = glm::vec3(0.0f, 0.0f, 1.6f);
     VrControls::Pointer& left = input.pointers[0];
@@ -323,6 +342,7 @@ TEST_CASE("VrControls: the menu follows the hand that opened it; its stick, let 
     controls.update(input);
     REQUIRE(controls.menuOpen());
     CHECK(controls.menuPointer() == 0);
+    CHECK(sounds == decltype(sounds){{Sound::Appear, 0}}); // once, as it opened
     CHECK(glm::length(glm::vec3(controls.menu().panel().frame[3]) - *left.menuAt) < 1e-4f);
 
     left.menuAt = glm::vec3(0.5f, -0.1f, 1.2f);
@@ -341,11 +361,35 @@ TEST_CASE("VrControls: the menu follows the hand that opened it; its stick, let 
     left.button = false;
     controls.update(input);
 
-    // The stick up to the top slice, then let go: chosen.
-    left.stick = glm::vec2(0.0f, 1.0f);
+    // Sounds: a slice newly pointed at that can be chosen (not the
+    // greyed out one, nor the same one again).
+    sounds.clear();
+    left.stick = glm::vec2(0.0f, 1.0f); // up: C, greyed out
+    controls.update(input);
+    CHECK(sounds.empty());
+    left.stick = glm::vec2(0.7f, 0.7f); // B
+    controls.update(input);
+    left.stick = glm::vec2(0.7f, 0.7f);
+    controls.update(input);
+    CHECK(sounds == decltype(sounds){{Sound::Slice, 1}});
+    left.stick = glm::vec2(0.0f);
+    controls.update(input); // B chosen: it closes
+    CHECK_FALSE(controls.menuOpen());
+    left.menu = true;
+    controls.update(input);
+    input.now += 0.6;
+    controls.update(input);
+    left.menu = false;
+    controls.update(input);
+    REQUIRE(controls.menuOpen());
+    sounds.clear();
+
+    // The stick out to the right (the first slice), then let go: chosen.
+    left.stick = glm::vec2(1.0f, 0.0f);
     controls.update(input);
     CHECK(controls.menu().hovered() == 0);
-    left.stick = glm::vec2(0.0f, 0.4f); // on its way back: still the one
+    CHECK(sounds == decltype(sounds){{Sound::Slice, 0}});
+    left.stick = glm::vec2(0.4f, 0.0f); // on its way back: still the one
     controls.update(input);
     CHECK(controls.menu().hovered() == 0);
     CHECK(ran == 0);
@@ -380,8 +424,8 @@ TEST_CASE("VrControls: the menu can be made anew as it opens (for what's pointed
     REQUIRE(controls.menuOpen());
     CHECK(opened == 1);
     const auto slots = controls.menu().slots();
-    REQUIRE(slots.size() == 2);
     CHECK(slots[0].label == "Sit here");
+    CHECK(slots[2].kind == RadialMenu::Slot::Kind::Empty);
     // Held on (moving it to the hand again): not made anew.
     input.now += 0.6;
     controls.update(input);

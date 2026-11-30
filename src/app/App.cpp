@@ -519,6 +519,14 @@ std::unique_ptr<App> App::create(const AppOptions& options, std::unique_ptr<Sett
     }
     app->controls_.setMenu(app->radialMenu());
     app->controls_.setMenuOpening([app = app.get()] { app->radialMenuOpening(); });
+    app->controls_.setMenuSound(
+        [app = app.get()](VrControls::MenuSound sound, int slice)
+        {
+            app->sounds_->ui(sound == VrControls::MenuSound::Appear
+                                 ? SoundManager::UiSound::MenuAppear
+                                 : SoundManager::UiSound::MenuSlice0,
+                             slice);
+        });
     app->controls_.setSubmit(
         [app = app.get()](const std::string& text)
         {
@@ -1072,10 +1080,11 @@ void App::applySettings(const std::vector<std::string>& names)
         {
             diskCache_->setLimit(uint64_t(s.get(kCacheLimit)) << 30);
         }
-        else if(name == kMasterVolume.name || name == kSoundVolume.name)
+        else if(name == kMasterVolume.name || name == kSoundVolume.name || name == kUiVolume.name)
         {
             sounds_->setVolumes(static_cast<float>(s.get(kMasterVolume)) / 100.0f,
-                                static_cast<float>(s.get(kSoundVolume)) / 100.0f);
+                                static_cast<float>(s.get(kSoundVolume)) / 100.0f,
+                                static_cast<float>(s.get(kUiVolume)) / 100.0f);
         }
         else if(name == kMusicVolume.name)
         {
@@ -2342,6 +2351,7 @@ void App::updateSession()
     textures_->setViewerAssetUrl(viewerAsset);
     environment_->setViewerAssetUrl(viewerAsset);
     soundAssets_->setViewerAssetUrl(viewerAsset);
+    sounds_->preloadUi();
     if(avatars_)
     {
         const auto* login = session_->login();
@@ -4800,6 +4810,7 @@ std::string App::voiceText() const
 void App::updateSounds(const render::Scene& scene)
 {
     soundAssets_->update();
+    sounds_->updateUi();
     if(!world_ || !originHandle_)
     {
         return;

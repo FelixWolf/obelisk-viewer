@@ -14,25 +14,39 @@ namespace viewer
 namespace
 {
 
-// The layout, in panel pixels: slices round a ring, a round middle.
+// The layout, in panel pixels: Second Life's pie menu (as Firestorm draws
+// it) at 210/96 its size, a disc with a hole in the middle.
 constexpr float kSize = 460.0f;
 constexpr float kMetersPerPixel = 0.0007f; // about 32 cm across
-constexpr float kRing = 160.0f;            // slices' centers from the middle
-constexpr glm::vec2 kSlice{132.0f, 60.0f};
-constexpr float kSliceCorner = 14.0f;
-constexpr float kMiddle = 46.0f; // the middle's radius
-constexpr float kOuter = 230.0f; // further out than this isn't on the menu
+constexpr float kRadius = 210.0f;          // the disc's
+constexpr float kMiddle = 46.0f;           // the hole's
+constexpr float kShade = kRadius * 1.09f;  // a submenu's band outside the disc
+constexpr float kOuter = 230.0f;           // further out than this isn't on the menu
+constexpr float kRing = 150.0f;            // as far out as a stick's cursor goes
+constexpr float kDivider = 0.04f;          // a line between slices across (radians)
+constexpr float kLine = 2.0f;              // the rings' lines (pixels)
+// The slices' labels' middles, counterclockwise from the right (y up).
+constexpr float kLabelScale = kRadius / 96.0f;
+constexpr glm::vec2 kLabels[] = {{64, 0},  {45, 44},   {0, 73},  {-45, 44},
+                                 {-63, 0}, {-45, -44}, {0, -73}, {45, -44}};
 constexpr float kTextPixels = 22.0f;
+constexpr float kLabelWidth = 124.0f; // wraps wider labels
 // A stick pushed less far than this points at the middle.
 constexpr float kStickDeadZone = 0.5f;
 constexpr float kCursor = 9.0f; // its radius
 const glm::vec4 kCursorColor{1.0f, 1.0f, 1.0f, 0.95f};
 
-const glm::vec4 kSliceColor{0.08f, 0.10f, 0.14f, 0.85f};
-const glm::vec4 kHoverColor{0.22f, 0.45f, 0.85f, 0.95f};
-const glm::vec4 kMiddleColor{0.16f, 0.18f, 0.24f, 0.9f};
+// Its colors (sRGB): the disc's fades out to its edge, the lines' and the
+// pointed at slice's too.
+const glm::vec4 kDiscColor{0.24f, 0.24f, 0.24f, 0.59f};
+const glm::vec4 kEdgeColor{0.24f, 0.24f, 0.24f, 0.59f * 0.3f};
+const glm::vec4 kLineColor{0.0f, 0.0f, 0.0f, 0.5f};
+const glm::vec4 kHoverColor{0.72f, 0.72f, 0.74f, 0.3f};
 const glm::vec4 kTextColor{1.0f, 1.0f, 1.0f, 1.0f};
-const glm::vec4 kDisabledText{0.55f, 0.55f, 0.6f, 1.0f};
+const glm::vec4 kDisabledText{1.0f, 1.0f, 1.0f, 0.3f};
+const glm::vec4 kTitleColor{1.0f, 1.0f, 1.0f, 0.7f};
+
+constexpr float kStep = glm::two_pi<float>() / static_cast<float>(RadialMenu::kSlices);
 
 } // namespace
 
@@ -50,6 +64,7 @@ void RadialMenu::open(const glm::mat4& frame)
     levels_ = {Level{&root_, 0}};
     hovered_.reset();
     open_ = true;
+    shown_++;
 }
 
 void RadialMenu::close()
@@ -81,7 +96,7 @@ int RadialMenu::pages() const
 
 std::vector<RadialMenu::Slot> RadialMenu::slots() const
 {
-    std::vector<Slot> out;
+    std::vector<Slot> out(kSlices);
     const std::vector<MenuItem>& items = shownItems();
     const int total = pages();
     const int first = page() * perPage();
@@ -89,18 +104,21 @@ std::vector<RadialMenu::Slot> RadialMenu::slots() const
     for(int i = first; i < last; i++)
     {
         const MenuItem& item = items[static_cast<size_t>(i)];
-        out.push_back({Slot::Kind::Item, &item,
-                       item.isSubmenu() ? item.shownLabel() + " >" : item.shownLabel(),
-                       item.isEnabled()});
+        out[static_cast<size_t>(i - first)] = {
+            Slot::Kind::Item, &item,
+            item.isSubmenu() ? item.shownLabel() + " >" : item.shownLabel(), item.isEnabled()};
+    }
+    // Going back in the last slice (down and right), as Second Life's
+    // "< Back"; the next page before it.
+    int corner = kSlices - 1;
+    if(hasBack())
+    {
+        out[static_cast<size_t>(corner--)] = {Slot::Kind::Back, nullptr, "< Back", true};
     }
     if(total > 1)
     {
-        out.push_back(
-            {Slot::Kind::NextPage, nullptr, std::format("More {}/{}", page() + 1, total), true});
-    }
-    if(hasBack())
-    {
-        out.push_back({Slot::Kind::Back, nullptr, "< Back", true});
+        out[static_cast<size_t>(corner)] = {Slot::Kind::NextPage, nullptr,
+                                            std::format("More {}/{} >", page() + 1, total), true};
     }
     return out;
 }
@@ -108,14 +126,6 @@ std::vector<RadialMenu::Slot> RadialMenu::slots() const
 std::string RadialMenu::title() const
 {
     return hasBack() ? levels_.back().menu->shownLabel() : std::string();
-}
-
-glm::vec2 RadialMenu::slotCenter(int slot, int count) const
-{
-    // Clockwise from the top (pixels: y down).
-    const float angle = glm::half_pi<float>() -
-                        glm::two_pi<float>() * static_cast<float>(slot) / static_cast<float>(count);
-    return glm::vec2(kSize * 0.5f) + glm::vec2(std::cos(angle), -std::sin(angle)) * kRing;
 }
 
 std::optional<int> RadialMenu::slotAt(glm::vec2 pixel) const
@@ -130,17 +140,11 @@ std::optional<int> RadialMenu::slotAt(glm::vec2 pixel) const
     {
         return std::nullopt;
     }
-    const int count = static_cast<int>(slots().size());
-    if(count == 0)
-    {
-        return std::nullopt;
-    }
-    // Clockwise from the top, as slotCenter.
+    // Counterclockwise from the right (pixels: y down), each slice
+    // centered on its direction.
     const float angle = std::atan2(-from.y, from.x);
-    const float turned = glm::half_pi<float>() - angle;
-    const float step = glm::two_pi<float>() / static_cast<float>(count);
-    const int slot = static_cast<int>(std::lround(turned / step));
-    return ((slot % count) + count) % count;
+    const int slot = static_cast<int>(std::lround(angle / kStep));
+    return ((slot % kSlices) + kSlices) % kSlices;
 }
 
 void RadialMenu::pointToward(glm::vec2 stick)
@@ -201,11 +205,13 @@ bool RadialMenu::choose()
     if(slot.kind == Slot::Kind::Back)
     {
         levels_.pop_back();
+        shown_++;
         return true;
     }
     if(slot.kind == Slot::Kind::NextPage)
     {
         levels_.back().page = (levels_.back().page + 1) % pages();
+        shown_++;
         return true;
     }
     if(!slot.item || !slot.enabled)
@@ -215,6 +221,7 @@ bool RadialMenu::choose()
     if(slot.item->isSubmenu())
     {
         levels_.push_back({slot.item, 0});
+        shown_++;
         return true;
     }
     // The action may change what the menu holds: closed (if it closes)
@@ -233,29 +240,51 @@ bool RadialMenu::choose()
 
 render::Panel RadialMenu::panel() const
 {
+    // As Firestorm's PieMenu::draw: the disc; the pointed at slice; each
+    // slice's line before it (a submenu's band outside); the labels; the
+    // rings round the edge and the hole.
     render::Panel p;
     p.frame = frame_;
     p.size = glm::vec2(kSize);
     p.metersPerPixel = kMetersPerPixel;
+    const glm::vec2 middle(kSize * 0.5f);
+    auto wedge = [&](float inner, float outer, float from, float to, const glm::vec4& innerColor,
+                     const glm::vec4& outerColor)
+    { p.wedges.push_back({middle, inner, outer, from, to, innerColor, outerColor}); };
+    const float round = glm::two_pi<float>();
+    wedge(kMiddle, kRadius, 0.0f, round, kDiscColor, kEdgeColor);
+
     const std::vector<Slot> shown = slots();
-    const int count = static_cast<int>(shown.size());
-    for(int i = 0; i < count; i++)
+    for(int i = 0; i < kSlices; i++)
     {
         const Slot& slot = shown[static_cast<size_t>(i)];
-        const glm::vec2 center = slotCenter(i, count);
-        const bool hot = hovered_ == i && slot.enabled;
-        p.boxes.push_back(
-            {center - kSlice * 0.5f, kSlice, hot ? kHoverColor : kSliceColor, kSliceCorner});
-        p.texts.push_back({slot.label, center, kTextPixels,
-                           slot.enabled ? kTextColor : kDisabledText, kSlice.x - 8.0f});
+        const float start = kStep * static_cast<float>(i) - kStep * 0.5f;
+        const float from = start + kDivider * 0.5f;
+        const float to = start + kStep - kDivider * 0.5f;
+        if(slot.kind == Slot::Kind::Item && slot.item->isSubmenu())
+        {
+            wedge(kRadius, kShade, from, to, kHoverColor, kHoverColor);
+        }
+        if(hovered_ == i && slot.enabled)
+        {
+            wedge(kMiddle, kRadius, from, to, kHoverColor, kEdgeColor);
+        }
+        wedge(kMiddle, kRadius, start - kDivider * 0.5f, start + kDivider * 0.5f, kLineColor,
+              kEdgeColor);
+        if(slot.kind != Slot::Kind::Empty)
+        {
+            const glm::vec2 at = kLabels[i] * kLabelScale;
+            p.texts.push_back({slot.label, middle + glm::vec2(at.x, -at.y), kTextPixels,
+                               slot.enabled ? kTextColor : kDisabledText, kLabelWidth, true});
+        }
     }
-    const glm::vec2 middlePoint(kSize * 0.5f);
-    p.boxes.push_back(
-        {middlePoint - glm::vec2(kMiddle), glm::vec2(kMiddle * 2.0f), kMiddleColor, kMiddle});
+    wedge(kRadius - kLine, kRadius, 0.0f, round, kLineColor, kEdgeColor);
+    wedge(kMiddle - kLine * 0.5f, kMiddle + kLine * 0.5f, 0.0f, round, kEdgeColor, kLineColor);
+
     const std::string name = title();
     if(!name.empty())
     {
-        p.texts.push_back({name, middlePoint, kTextPixels * 0.8f, kDisabledText, kMiddle * 1.9f});
+        p.texts.push_back({name, middle, kTextPixels * 0.7f, kTitleColor, kMiddle * 1.9f, true});
     }
     if(cursor_)
     {
