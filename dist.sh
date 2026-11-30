@@ -84,7 +84,7 @@ branding()
 version=$(branding version)
 pack_id=$(branding package_id)
 pack_title=$(branding name)
-main_exe=$(branding executable)$exe_suffix
+main_exe=$(branding launcher)$exe_suffix
 icon=$(branding icon)$icon_suffix
 if [[ -z "$version" || -z "$pack_id" || -z "$pack_title" || "$main_exe" == "$exe_suffix" ||
       "$icon" == "$icon_suffix" ]]; then
@@ -100,7 +100,7 @@ else
     strip=()
 fi
 
-cmake --build "$build_dir" --target viewer
+cmake --build "$build_dir" --target viewer viewer_launcher
 
 # Only what ships (the viewer component), from a clean folder.
 rm -rf "$stage"

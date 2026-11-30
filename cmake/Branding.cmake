@@ -24,6 +24,9 @@ viewer_branding(VIEWER_SHORT_NAME "obelisk")
 
 # The program's file name (without .exe) and its log's.
 viewer_branding(VIEWER_EXECUTABLE "${VIEWER_SHORT_NAME}")
+# The launcher's file name: it looks for updates, then starts the viewer
+# (on the screen or in VR). Packaged builds' installer and shortcuts start it.
+viewer_branding(VIEWER_LAUNCHER_EXECUTABLE "${VIEWER_EXECUTABLE}-launcher")
 # The folder under ~/.config, ~/.cache, %APPDATA%, ..., and the name saved
 # passwords are under in the system's credential store. Changing it starts
 # afresh: nothing is moved from the old one.
@@ -52,7 +55,7 @@ foreach(name VIEWER_NAME VIEWER_CHANNEL)
     message(FATAL_ERROR "${name} can't have any of \\ \" $ @ ; | in it: ${${name}}")
   endif()
 endforeach()
-foreach(name VIEWER_EXECUTABLE VIEWER_DIRECTORY VIEWER_PACKAGE_ID)
+foreach(name VIEWER_EXECUTABLE VIEWER_LAUNCHER_EXECUTABLE VIEWER_DIRECTORY VIEWER_PACKAGE_ID)
   if(NOT "${${name}}" MATCHES "^[A-Za-z0-9][A-Za-z0-9._-]*$")
     message(FATAL_ERROR "${name} must be letters, digits, '.', '_' and '-': \"${${name}}\"")
   endif()
@@ -62,6 +65,7 @@ endforeach()
 file(CONFIGURE OUTPUT "${PROJECT_BINARY_DIR}/branding.txt" @ONLY CONTENT
 "name=@VIEWER_NAME@
 executable=@VIEWER_EXECUTABLE@
+launcher=@VIEWER_LAUNCHER_EXECUTABLE@
 package_id=@VIEWER_PACKAGE_ID@
 version=@PROJECT_VERSION@
 icon=@VIEWER_ICON@

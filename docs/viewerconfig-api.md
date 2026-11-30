@@ -172,8 +172,13 @@ Velopack's feed and packages, for packaged builds (`docs/packaging.md`).
   trust rests on this service.
 - **Privacy:** Velopack's own HTTP source sends an installation id in the feed's
   query, so the viewer doesn't use it: requests are as in General.
-- **When:** at startup and every 6 hours while running (15 minutes after a
-  failure), unless `network.auto_update` is off or the service is.
+- **When:** the launcher looks once as it opens (and installs only when the
+  user says so); the viewer looks at startup and every 6 hours while running
+  (15 minutes after a failure), unless `network.auto_update` is off, and only
+  says there's an update. Neither looks when the service is off.
+- **Required:** the launcher also asks for the config: an update is required
+  when `latest_version.required` is true and that version is newer than the
+  launcher's own. It then won't start the viewer until it's installed.
 
 ## News: `GET /api/v1/news`
 

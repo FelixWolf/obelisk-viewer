@@ -72,14 +72,20 @@ std::wstring programOf(HANDLE process)
 
 } // namespace
 
-bool anotherInstanceRunning()
+bool otherProgramsRunning()
 {
     const std::wstring ours = programOf(GetCurrentProcess());
+    const size_t slash = ours.find_last_of(L'\\');
     const HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
-    if(ours.empty() || snapshot == INVALID_HANDLE_VALUE)
+    if(slash == std::wstring::npos || snapshot == INVALID_HANDLE_VALUE)
     {
+        if(snapshot != INVALID_HANDLE_VALUE)
+        {
+            CloseHandle(snapshot);
+        }
         return true; // can't tell: the update waits
     }
+    const std::wstring folder = ours.substr(0, slash + 1); // with its backslash
     bool found = false;
     PROCESSENTRY32W entry{};
     entry.dwSize = sizeof(entry);
@@ -93,7 +99,10 @@ bool anotherInstanceRunning()
         if(const HANDLE process =
                OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, entry.th32ProcessID))
         {
-            found = _wcsicmp(programOf(process).c_str(), ours.c_str()) == 0;
+            // In our folder, or one inside it (the media host's).
+            const std::wstring theirs = programOf(process);
+            found = theirs.size() > folder.size() &&
+                    _wcsnicmp(theirs.c_str(), folder.c_str(), folder.size()) == 0;
             CloseHandle(process);
         }
     }
@@ -103,7 +112,7 @@ bool anotherInstanceRunning()
 
 #else
 
-bool anotherInstanceRunning()
+bool otherProgramsRunning()
 {
     return false;
 }
@@ -294,10 +303,10 @@ private:
 class VelopackUpdater final : public Updater
 {
 public:
-    VelopackUpdater(net::HttpClient& http, Options options) : arguments_(options.restartArguments)
+    VelopackUpdater(net::HttpClient& http, Options options)
+        : arguments_(std::move(options.restartArguments)), keepLooking_(options.keepLooking)
     {
-        auto source =
-            std::make_unique<Source>(http, options.userAgent, stop_.get_token());
+        auto source = std::make_unique<Source>(http, options.userAgent, stop_.get_token());
         Source* s = source.get();
         manager_ = std::make_unique<Velopack::UpdateManager>(std::move(source)); // may throw
         std::string id = manager_->GetAppId();
@@ -307,7 +316,8 @@ public:
         {
             throw std::runtime_error("only from an https address");
         }
-        // Downloaded before, and not yet put in place (another was running).
+        // Downloaded before, and not yet put in place (another of our
+        // programs was running).
         if(auto pending = manager_->UpdatePendingRestart())
         {
             ready(*pending);
@@ -328,15 +338,37 @@ public:
     {
         const std::scoped_lock lock(mutex_);
         Status s = status_;
-        s.progress = progress_;
+        if(s.stage == Status::Stage::Downloading)
+        {
+            s.progress = progress_;
+        }
         return s;
     }
 
-    bool restart() override
+    void lookAgain() override
     {
-        if(anotherInstanceRunning())
+        const std::scoped_lock lock(mutex_);
+        lookAsked_ = true;
+        wake_.notify_all();
+    }
+
+    void download() override
+    {
+        const std::scoped_lock lock(mutex_);
+        if(status_.stage == Status::Stage::Available)
         {
-            log::warn("updates: not while another viewer is running");
+            progress_ = 0;
+            status_ = {Status::Stage::Downloading, status_.version, 0};
+            downloadAsked_ = true;
+            wake_.notify_all();
+        }
+    }
+
+    bool install() override
+    {
+        if(otherProgramsRunning())
+        {
+            log::warn("updates: not while the viewer is running");
             return false;
         }
         std::optional<Velopack::VelopackAsset> asset;
@@ -361,6 +393,8 @@ public:
     }
 
 private:
+    using Clock = std::chrono::steady_clock;
+
     void ready(const Velopack::VelopackAsset& asset)
     {
         const std::scoped_lock lock(mutex_);
@@ -371,45 +405,74 @@ private:
     void run()
     {
         const std::stop_token stop = stop_.get_token();
+        auto next = Clock::now(); // look at once
         while(!stop.stop_requested())
         {
-            const bool good = check();
-            std::unique_lock lock(mutex_);
-            wake_.wait_for(lock, stop, good ? std::chrono::minutes(kCheckEvery) : kRetry,
-                           [] { return false; });
+            bool look = false;
+            bool fetch = false;
+            {
+                std::unique_lock lock(mutex_);
+                wake_.wait_until(lock, stop, next, [&] { return lookAsked_ || downloadAsked_; });
+                if(stop.stop_requested())
+                {
+                    return;
+                }
+                look = std::exchange(lookAsked_, false) || Clock::now() >= next;
+                fetch = std::exchange(downloadAsked_, false);
+            }
+            if(look)
+            {
+                const bool good = check();
+                // Once only: not again unless asked.
+                next = Clock::now() + (!keepLooking_ ? std::chrono::hours(24 * 365)
+                                       : good         ? kCheckEvery
+                                                      : kRetry);
+            }
+            if(fetch)
+            {
+                downloadNow();
+            }
         }
     }
 
     // False: to be tried again soon.
     bool check()
     {
+        {
+            const std::scoped_lock lock(mutex_);
+            if(status_.stage == Status::Stage::Failed)
+            {
+                status_ = {};
+            }
+        }
         try
         {
             const auto update = manager_->CheckForUpdates();
-            if(!update || stop_.stop_requested())
+            if(stop_.stop_requested())
             {
                 return true;
             }
-            const std::string& version = update->TargetFullRelease.Version;
+            const std::scoped_lock lock(mutex_);
+            if(status_.stage == Status::Stage::Downloading)
             {
-                const std::scoped_lock lock(mutex_);
-                if(asset_ && asset_->Version == version)
-                {
-                    return true; // have it
-                }
-                progress_ = 0;
-                if(!asset_) // one that's ready stays offered meanwhile
-                {
-                    status_ = {Status::Stage::Downloading, version, 0};
-                }
+                return true; // asked for meanwhile
             }
-            log::info("updates: downloading {}", version);
-            manager_->DownloadUpdates(
-                *update, [](void* self, size_t percent)
-                { static_cast<VelopackUpdater*>(self)->progress_ = static_cast<int>(percent); },
-                this);
-            log::info("updates: {} is ready", version);
-            ready(update->TargetFullRelease);
+            if(!update)
+            {
+                if(!asset_)
+                {
+                    status_ = {Status::Stage::UpToDate, {}, 0};
+                }
+                return true;
+            }
+            const std::string& version = update->TargetFullRelease.Version;
+            if(asset_ && asset_->Version == version)
+            {
+                return true; // have it
+            }
+            update_ = *update;
+            status_ = {Status::Stage::Available, version, 0};
+            log::info("updates: {} is available", version);
             return true;
         }
         catch(const std::exception& e)
@@ -419,20 +482,58 @@ private:
                 log::warn("updates: {}", e.what());
             }
             const std::scoped_lock lock(mutex_);
-            if(!asset_)
+            if(!asset_ && !update_)
             {
-                status_ = {};
+                status_ = {Status::Stage::Failed, {}, 0};
             }
             return false;
         }
     }
 
+    void downloadNow()
+    {
+        std::optional<Velopack::UpdateInfo> update;
+        {
+            const std::scoped_lock lock(mutex_);
+            update = update_;
+        }
+        if(!update)
+        {
+            return;
+        }
+        const std::string version = update->TargetFullRelease.Version;
+        try
+        {
+            log::info("updates: downloading {}", version);
+            manager_->DownloadUpdates(
+                *update, [](void* self, size_t percent)
+                { static_cast<VelopackUpdater*>(self)->progress_ = static_cast<int>(percent); },
+                this);
+            log::info("updates: {} is ready", version);
+            ready(update->TargetFullRelease);
+        }
+        catch(const std::exception& e)
+        {
+            if(!stop_.stop_requested())
+            {
+                log::warn("updates: downloading {}: {}", version, e.what());
+            }
+            const std::scoped_lock lock(mutex_);
+            update_.reset(); // looked for again
+            status_ = {Status::Stage::Failed, version, 0};
+        }
+    }
+
     std::vector<std::string> arguments_;
+    bool keepLooking_ = false;
     std::stop_source stop_;
     std::unique_ptr<Velopack::UpdateManager> manager_;
     mutable std::mutex mutex_;
     std::condition_variable_any wake_;
+    bool lookAsked_ = false;
+    bool downloadAsked_ = false;
     Status status_;
+    std::optional<Velopack::UpdateInfo> update_; // what's available
     std::optional<Velopack::VelopackAsset> asset_; // what's ready
     std::atomic<int> progress_ = 0;
     std::jthread thread_;

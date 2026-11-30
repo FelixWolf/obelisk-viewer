@@ -288,9 +288,10 @@ std::vector<SettingDefinition> viewerSettings()
 
         defineSetting(kAutoUpdate, true,
                       {.page = "Network",
-                       .label = "Download updates",
-                       .description = "Look for new versions of the viewer and download them, to "
-                                      "install when it next starts. Installed copies only.",
+                       .label = "Look for updates",
+                       .description = "Say when there's a new version of the viewer, to install "
+                                      "from the launcher. Installed copies only (the launcher "
+                                      "always looks).",
                        .restart = true}),
 
         defineSetting(kOsc, false,

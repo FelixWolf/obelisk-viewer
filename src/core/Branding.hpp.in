@@ -10,6 +10,8 @@ namespace viewer::branding
 inline constexpr const char* kName = "@VIEWER_NAME@";
 // The program's file name, without .exe.
 inline constexpr const char* kExecutable = "@VIEWER_EXECUTABLE@";
+// The launcher's (updates, then the viewer), beside it.
+inline constexpr const char* kLauncherExecutable = "@VIEWER_LAUNCHER_EXECUTABLE@";
 // The folder for settings, cache and logs under the platform's own, and the
 // name in the system's credential store.
 inline constexpr const char* kDirectory = "@VIEWER_DIRECTORY@";

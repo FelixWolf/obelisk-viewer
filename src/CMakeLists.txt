@@ -12,6 +12,8 @@
 #   core, llsd  <-  environment         (sky settings, day cycles, lighting)
 #   core, audio  <-  media              (talks to the media host, its own program)
 #   app sees everything
+#   launcher: core, llsd, net, gui and a few of app's files (settings,
+#     viewerconfig, the updater); starts the viewer
 #
 # Planned: xr.
 
@@ -36,3 +38,4 @@ add_subdirectory(gui)
 add_subdirectory(xr)
 add_subdirectory(media)
 add_subdirectory(app)
+add_subdirectory(launcher)

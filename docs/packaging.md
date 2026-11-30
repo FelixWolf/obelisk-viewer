@@ -20,6 +20,7 @@ expects (it finds `assets/` beside itself):
 
 ```
 obelisk(.exe)
+obelisk-launcher(.exe)              (updates, then starts the viewer; Velopack's main program)
 openxr_loader.dll                   (Windows: the OpenXR loader SDL opens for VR)
 assets/character/  assets/ui/  assets/home.scene
 LICENSE  LICENSE-artwork.txt  LICENSE-Inter.txt
@@ -66,11 +67,12 @@ higher one, so raise it for every release.
   one and neither updates into the other.
 
 `VIEWER_VELOPACK` (off in everyday builds) downloads Velopack's prebuilt C
-library (`cmake/Dependencies.cmake`, pinned with its hash), links it and
-defines `VIEWER_VELOPACK`, so `main()` calls
+library (`cmake/Dependencies.cmake`, pinned with its hash), links it into the
+viewer and the launcher, and defines `VIEWER_VELOPACK`. The launcher is
+Velopack's main program (`vpk pack --mainExe`), so its `main()` calls
 `Velopack::VelopackApp::Build().Run()` first thing: the installer and
-updater start the viewer with their own arguments to run its hooks, and it
-exits there. On Windows the library is a DLL, installed beside
+updater start it with their own arguments to run its hooks, and it exits
+there. On Windows the library is a DLL, installed beside
 `obelisk.exe` as `velopack_libc.dll`, the name its import library links
 against (the zip's `velopack_libc_win_x64_msvc.dll`; MSVC-built,
 but a C interface, so the MinGW build links it; it needs only system DLLs).
@@ -85,13 +87,25 @@ dotnet tool install -g vpk --version 1.2.161
 Still to do: the packages aren't signed (`vpk pack --signTemplate`, e.g. with
 `osslsigncode`), so Windows SmartScreen warns about `Setup.exe`.
 
-## Updates
+## Launcher and updates
 
-Packaged builds update themselves from viewerconfig (`src/app/Updater.hpp`;
-the feed is in `docs/viewerconfig-api.md`, Updates). An update is downloaded
-in the background, then put in place by **Restart now** on the login screen,
-or the next time the viewer starts. On Windows it waits until no other copy
-of the viewer is running, since Velopack would end it.
+The installer's shortcuts (and the AppImage) start the launcher
+(`src/launcher`, `VIEWER_LAUNCHER_EXECUTABLE` in `cmake/Branding.cmake`), not
+the viewer. It runs Velopack's hooks, looks for an update
+(`src/app/Updater.hpp`; the feed is in `docs/viewerconfig-api.md`, Updates)
+and says what it found: a required update, an update, or all up to date.
+**Update** downloads it, then installs it: the launcher exits, Velopack puts
+the update in place and starts the launcher again. **Launch desktop mode**
+and **Launch VR mode** start the viewer with `--force-desktop` or
+`--force-vr`, passing on the launcher's other arguments. On Linux and macOS
+the launcher becomes the viewer (exec), because an AppImage is unmounted
+when its first process exits. On Windows it starts the viewer and exits.
+
+The viewer only looks for updates, at startup and every 6 hours. When it
+finds one, the login screen shows **Update**, which closes the viewer and
+starts the launcher. On Windows nothing is installed while another of the
+install's programs runs, since Velopack would end it. A download that's
+waiting is installed the next time the launcher starts.
 
 To release a version: raise it in `CMakeLists.txt`, run `./dist.sh` for each OS
 (keeping the `releases` folders, for delta packages), then

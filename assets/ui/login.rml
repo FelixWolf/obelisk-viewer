@@ -58,13 +58,11 @@
         </div>
 
         <div data-if="!busy && prompt != 'code' && prompt != 'terms' && prompt != 'critical'">
-            <!-- A newer version: coming, or ready. -->
+            <!-- A newer version: Update closes the viewer for the launcher,
+                 which installs it. -->
             <div class="card update" data-if="updateText != ''">
-                <div class="update-text">
-                    <div>{{ updateText }}</div>
-                    <div class="form-error" data-if="updateProblem != ''">{{ updateProblem }}</div>
-                </div>
-                <div class="primary key orange" data-if="updateReady" data-event-click="restart">Restart now</div>
+                <div class="update-text">{{ updateText }}</div>
+                <div class="primary key orange" data-event-click="update">Update</div>
             </div>
 
             <!-- Why the last login failed. -->

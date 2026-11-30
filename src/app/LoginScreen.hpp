@@ -64,11 +64,10 @@ public:
     // Where the next login starts: "last", "home" or "Region[/x/y/z]".
     void setStart(const std::string& where);
 
-    // The update shown: coming, or ready to restart into.
+    // A newer version, if there is one (the launcher installs it).
     void setUpdate(const Updater::Status& status);
-    void setUpdateProblem(const std::string& problem);
-    // Restart to update was clicked (once).
-    bool takeRestart() { return std::exchange(restart_, false); }
+    // Update was clicked (once): the viewer closes, for the launcher.
+    bool takeUpdate() { return std::exchange(update_, false); }
     // A link clicked (in the terms), to open in the web browser (once).
     std::optional<std::string> takeLink() { return std::exchange(link_, std::nullopt); }
     // In a headset: links are said to open on the desktop.
@@ -131,9 +130,7 @@ private:
     Rml::String formError_;
     std::vector<Rml::String> gridNames_;
     Rml::String updateText_; // empty: no update
-    bool updateReady_ = false;
-    Rml::String updateProblem_;
-    bool restart_ = false;
+    bool update_ = false;
 
     std::shared_ptr<MessageQueue<net::HttpResponse>> termsReplies_ =
         std::make_shared<MessageQueue<net::HttpResponse>>();

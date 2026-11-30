@@ -89,6 +89,7 @@ add_executable(viewer
   CurrentOutfit.cpp
   ParcelInfo.cpp
   ParcelSounds.cpp
+  Programs.cpp
   MusicStream.cpp
   ObjectMedia.cpp
   MainMenu.cpp
@@ -160,8 +161,9 @@ if(WIN32)
   install(FILES "${VIEWER_OPENXR_LOADER_DLL}" DESTINATION . COMPONENT viewer)
 endif()
 
-# Packaged builds (./dist.sh): main() runs Velopack's install/update hooks
-# first, and its DLL (Windows) goes beside the viewer.
+# Packaged builds (./dist.sh): the updater looks for updates (the launcher,
+# src/launcher, installs them), and Velopack's DLL (Windows) goes beside the
+# viewer and the launcher.
 if(VIEWER_VELOPACK)
   target_link_libraries(viewer PRIVATE velopack)
   target_compile_definitions(viewer PRIVATE VIEWER_VELOPACK=1)
