@@ -3,7 +3,7 @@
 Obelisk Viewer is an independently developed, VR-first third-party viewer for accessing Second Life®.
 
 
-This isn't a replacement for the official viewer or other third party viewers, it's intended to be it's own thing to view Second Life in VR, where as if you want the full experience, you should use the official or another third party viewer.
+**This isn't a replacement for the official viewer or other third party viewers**, it's intended to be it's own thing to view Second Life in VR, where as if you want the full experience, you should use the official or another third party viewer.
 
 ![Login screen for Obelisk Viewer](/docs/screenshot.webp)
 
@@ -54,6 +54,11 @@ We understand some people may not approve of the use of AI, so we want to be for
 All AI written code is thoroughly tested.
 
 **There is no AI integration in the viewer**. We have no plans of integrating AI into the viewer it's self.
+
+### Is the source code "ported"?
+No, we don't "port" source code. Everything is original. We use the [Official Second Life viewer](https://github.com/secondlife/viewer) as reference on how specific things should behave.
+
+However, that said, we are still LGPL licensed, and achnowledge the Official Second Life viewer as the reference source.
 
 ## Third-Party Viewer Notice
 
