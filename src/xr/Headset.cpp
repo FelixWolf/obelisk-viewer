@@ -16,6 +16,7 @@
 #include <cstdio>
 #include <initializer_list>
 #include <mutex>
+#include <string>
 #include <thread>
 #include <vector>
 
@@ -121,6 +122,8 @@ struct Headset::Impl
     PFN_xrGetActionStateFloat getFloat = nullptr;
     PFN_xrGetActionStateVector2f getVector2 = nullptr;
     PFN_xrGetActionStateBoolean getBoolean = nullptr;
+    PFN_xrGetCurrentInteractionProfile getCurrentInteractionProfile = nullptr;
+    PFN_xrPathToString pathToString = nullptr;
 
     // The controllers (one action each, for both hands: left, right).
     XrActionSet actions = XR_NULL_HANDLE;
@@ -137,6 +140,13 @@ struct Headset::Impl
     std::array<XrSpace, 2> aimSpaces{};
     bool createActions();
     void readHands(HeadsetFrame& frame);
+
+    // Diagnostics: the controllers the runtime says each hand holds, logged
+    // when they change, and the grip and aim poses logged when a trigger is
+    // pulled (to compare runtimes' grip poses).
+    void logInteractionProfiles();
+    std::string pathName(XrPath path) const;
+    std::array<bool, 2> triggerHeld{};
 
     struct Swapchain
     {
@@ -307,6 +317,8 @@ bool Headset::Impl::load()
     get("xrGetActionStateFloat", getFloat);
     get("xrGetActionStateVector2f", getVector2);
     get("xrGetActionStateBoolean", getBoolean);
+    get("xrGetCurrentInteractionProfile", getCurrentInteractionProfile);
+    get("xrPathToString", pathToString);
     return ok;
 }
 
@@ -529,6 +541,10 @@ void Headset::poll()
         else if(event.type == XR_TYPE_EVENT_DATA_REFERENCE_SPACE_CHANGE_PENDING)
         {
             m.recenterPending = true; // the runtime recentered: so do we
+        }
+        else if(event.type == XR_TYPE_EVENT_DATA_INTERACTION_PROFILE_CHANGED)
+        {
+            m.logInteractionProfiles();
         }
         event = make<XrEventDataBuffer>(XR_TYPE_EVENT_DATA_BUFFER);
     }
@@ -807,6 +823,40 @@ bool Headset::Impl::createActions()
     return true;
 }
 
+std::string Headset::Impl::pathName(XrPath path) const
+{
+    if(path == XR_NULL_PATH)
+    {
+        return "(none)";
+    }
+    char text[XR_MAX_PATH_LENGTH] = {};
+    uint32_t length = 0;
+    if(XR_FAILED(pathToString(instance, path, sizeof(text), &length, text)))
+    {
+        return "(unknown)";
+    }
+    return text;
+}
+
+void Headset::Impl::logInteractionProfiles()
+{
+    if(!actions)
+    {
+        return;
+    }
+    static constexpr const char* kHands[2] = {"left", "right"};
+    for(size_t h = 0; h < 2; h++)
+    {
+        XrInteractionProfileState state =
+            make<XrInteractionProfileState>(XR_TYPE_INTERACTION_PROFILE_STATE);
+        if(XR_SUCCEEDED(getCurrentInteractionProfile(session, handPaths[h], &state)))
+        {
+            log::info("OpenXR: {} hand controller profile {}", kHands[h],
+                      pathName(state.interactionProfile));
+        }
+    }
+}
+
 void Headset::Impl::readHands(HeadsetFrame& frame)
 {
     if(!actions)
@@ -867,10 +917,38 @@ void Headset::Impl::readHands(HeadsetFrame& frame)
             return true;
         };
         hand.tracked = locate(gripSpaces[h], hand.grip);
-        if(!locate(aimSpaces[h], hand.aim))
+        const bool aimTracked = locate(aimSpaces[h], hand.aim);
+        if(!aimTracked)
         {
             hand.aim = hand.grip;
         }
+
+        // A sample of the poses each time the trigger is pulled: the grip's
+        // and aim's axes in our frame (+X forward, +Y left, +Z up, turned to
+        // where the viewer was recentered), to compare runtimes.
+        const bool held = hand.trigger > 0.9f || (triggerHeld[h] && hand.trigger > 0.5f);
+        if(held && !triggerHeld[h] && hand.tracked)
+        {
+            auto describe = [](const Pose& p)
+            {
+                const glm::vec3 x = p.orientation * glm::vec3(1, 0, 0);
+                const glm::vec3 y = p.orientation * glm::vec3(0, 1, 0);
+                const glm::vec3 z = p.orientation * glm::vec3(0, 0, 1);
+                char text[256];
+                std::snprintf(text, sizeof(text),
+                              "pos (%.3f %.3f %.3f) X (%.2f %.2f %.2f) Y (%.2f %.2f %.2f) "
+                              "Z (%.2f %.2f %.2f) quat wxyz (%.3f %.3f %.3f %.3f)",
+                              p.position.x, p.position.y, p.position.z, x.x, x.y, x.z, y.x,
+                              y.y, y.z, z.x, z.y, z.z, p.orientation.w, p.orientation.x,
+                              p.orientation.y, p.orientation.z);
+                return std::string(text);
+            };
+            const char* name = h == 0 ? "left" : "right";
+            log::info("OpenXR: {} grip {}", name, describe(hand.grip));
+            log::info("OpenXR: {} aim {}{}", name, describe(hand.aim),
+                      aimTracked ? "" : " (untracked: the grip's)");
+        }
+        triggerHeld[h] = held;
     }
 }
 
