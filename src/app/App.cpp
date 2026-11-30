@@ -1229,6 +1229,7 @@ void App::openOsc()
     if(osc_)
     {
         osc_.reset();
+        releaseOsc();
         log::info("osc: closed");
     }
     if(!on)
@@ -1269,9 +1270,167 @@ void App::updateOsc()
                 oscHeard_ = true;
                 log::info("osc: first message: {}", net::osc::describe(message));
             }
-            // Nothing answers to OSC addresses yet.
+            oscInput_.handle(message);
         }
     }
+    const uint64_t ticks = SDL_GetTicksNS();
+    const float seconds = oscTicks_ == 0 ? 0.0f : static_cast<float>(ticks - oscTicks_) * 1e-9f;
+    oscTicks_ = ticks;
+    applyOscInput(static_cast<double>(ticks) * 1e-9, seconds);
+}
+
+void App::applyOscInput(double now, float seconds)
+{
+    using namespace setting;
+    OscInput& in = oscInput_;
+    if(!session_)
+    {
+        // A new session starts walking and not typing.
+        oscRunning_ = false;
+        oscTyping_ = false;
+    }
+    const bool headset = headset_ && headset_->running();
+    const bool embodied = session_ && world_ && originHandle_;
+
+    // Moving and jumping, as the keys; turning too, out of first person.
+    agent_.setRemote({in.move(), in.turn(), in.jump()});
+    // In first person (a headset's always) the body faces where the camera
+    // does, so turning turns the camera: in a headset as the right stick
+    // does (snap or smooth, as set), on the screen smoothly.
+    const int snaps = in.takeSnapTurns();
+    if(embodied && headset)
+    {
+        oscTurning_.smooth = vr_.turning.smooth;
+        oscTurning_.snapAngle = vr_.turning.snapAngle;
+        oscTurning_.speed = vr_.turning.speed;
+        camera_.turn(oscTurning_.update(in.turn(), seconds) -
+                     static_cast<float>(snaps) * vr_.turning.snapAngle);
+    }
+    else if(embodied && camera_.firstPerson() && in.turn() != 0.0f)
+    {
+        constexpr float kTurnDegreesPerSecond = 120.0f; // as the keys
+        camera_.turn(-in.turn() * kTurnDegreesPerSecond * std::min(seconds, 0.1f));
+    }
+
+    if(session_ && in.run() != oscRunning_)
+    {
+        oscRunning_ = in.run();
+        session_->setRunning(oscRunning_);
+    }
+
+    // Voice: with push to talk held while 1; otherwise each press turns
+    // the microphone on or off (as V).
+    const int presses = in.takeVoicePresses();
+    if(pushToTalk_)
+    {
+        if(in.voice() != oscTalking_)
+        {
+            oscTalking_ = in.voice();
+            setMicrophone(oscTalking_);
+        }
+    }
+    else if(presses % 2 == 1)
+    {
+        setMicrophone(!voice_->talking());
+    }
+
+    // The quick menu: here the main menu (as Escape, or the menu button).
+    if(in.takeMenuToggles() % 2 == 1 && mainMenu_)
+    {
+        mainMenu_->toggle();
+    }
+
+    for(const OscInput::Chat& chat : in.takeChat())
+    {
+        oscChatbox(chat, now);
+    }
+    if(const auto typing = in.takeTyping())
+    {
+        oscTyping(*typing);
+    }
+    // A line held back (said too soon after the last), once it may be.
+    constexpr double kChatInterval = 2.0;
+    if(oscChatWaiting_ && session_ && now - oscChatAt_ >= kChatInterval)
+    {
+        oscTyping(false); // as the official viewer, saying stops typing
+        say(*oscChatWaiting_);
+        oscChatSaid_ = std::move(*oscChatWaiting_);
+        oscChatWaiting_.reset();
+        oscChatAt_ = now;
+    }
+}
+
+void App::oscChatbox(const OscInput::Chat& chat, double now)
+{
+    if(settings_->get(setting::kOscChatbox) == "off" || !session_)
+    {
+        return;
+    }
+    if(!chat.send)
+    {
+        // To finish and send: in the chat field (on the VR keyboard in a
+        // headset), to nearby chat.
+        if(headset_ && headset_->running())
+        {
+            keyboardForDialog_.reset();
+            keyboardForChat_.reset(); // local chat
+            keyboardForSetting_.reset();
+            keyboardForMedia_ = false;
+            controls_.openKeyboard();
+            controls_.keyboard().setText(chat.text);
+        }
+        else if(mainMenu_)
+        {
+            mainMenu_->setOpen(true);
+            mainMenu_->showTab("chat");
+            mainMenu_->chat().open(ChatView::kNearby);
+            mainMenu_->chat().setDraft(chat.text);
+        }
+        return;
+    }
+    // Programs made for VRChat's chatbox send their line again and again
+    // (it fades there): nearby chat gets a line once a minute at most, and
+    // a line every 2 seconds (the latest waiting, the others dropped).
+    constexpr double kRepeatAfter = 60.0;
+    if(chat.text.empty() || (chat.text == oscChatSaid_ && now - oscChatAt_ < kRepeatAfter))
+    {
+        oscChatWaiting_.reset();
+        return;
+    }
+    oscChatWaiting_ = chat.text;
+}
+
+void App::oscTyping(bool on)
+{
+    if(on == oscTyping_ || !session_)
+    {
+        return;
+    }
+    oscTyping_ = on;
+    // As LLAgent::startTyping and stopTyping: the typing animation, and
+    // nearby viewers told (their "..." over our name).
+    static const Uuid kTypeAnimation = *Uuid::parse("c541c47f-e0c0-058b-ad1a-d6ae3a4584d9");
+    session_->animate(kTypeAnimation, on);
+    session_->say({}, 0, on ? ChatType::StartTyping : ChatType::StopTyping);
+}
+
+void App::releaseOsc()
+{
+    oscInput_.clear();
+    agent_.setRemote({});
+    oscChatWaiting_.reset();
+    oscTyping(false);
+    if(oscRunning_ && session_)
+    {
+        session_->setRunning(false);
+    }
+    oscRunning_ = false;
+    if(oscTalking_)
+    {
+        setMicrophone(false);
+    }
+    oscTalking_ = false;
+    oscTicks_ = 0;
 }
 
 void App::loadTerrainBlendRamp()

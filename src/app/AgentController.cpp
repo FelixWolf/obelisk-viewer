@@ -13,6 +13,9 @@ namespace
 {
 
 constexpr float kTurnDegreesPerSecond = 120.0f;
+// How far another program's axis goes before it moves or turns (the
+// simulator's moving is on or off).
+constexpr float kRemoteDeadZone = 0.25f;
 
 } // namespace
 
@@ -61,6 +64,7 @@ void AgentController::update(float seconds, bool keyboardFree)
         {
             flags |= control::kLeftNeg | control::kFastLeft;
         }
+        flags |= remoteFlags();
         if(held(SDL_SCANCODE_W) || held(SDL_SCANCODE_UP) || autoWalk_)
         {
             flags |= control::kAtPos | control::kFastAt;
@@ -113,6 +117,13 @@ void AgentController::update(float seconds, bool keyboardFree)
         yaw_ += (left ? 1.0f : -1.0f) * kTurnDegreesPerSecond * seconds;
         yaw_ = std::remainder(yaw_, 360.0f);
     }
+    else if(std::abs(remote_.turn) > kRemoteDeadZone)
+    {
+        flags |= remote_.turn < 0.0f ? control::kYawPos : control::kYawNeg;
+        yaw_ -= remote_.turn * kTurnDegreesPerSecond * seconds;
+        yaw_ = std::remainder(yaw_, 360.0f);
+    }
+    flags |= remoteFlags();
     if(held(SDL_SCANCODE_E) || held(SDL_SCANCODE_PAGEUP))
     {
         flags |= control::kUpPos | control::kFastUp;
@@ -122,6 +133,33 @@ void AgentController::update(float seconds, bool keyboardFree)
         flags |= control::kUpNeg | control::kFastUp;
     }
     flags_ = flags;
+}
+
+uint32_t AgentController::remoteFlags() const
+{
+    namespace control = session::control;
+    uint32_t flags = 0;
+    if(remote_.move.y > kRemoteDeadZone)
+    {
+        flags |= control::kAtPos | control::kFastAt;
+    }
+    if(remote_.move.y < -kRemoteDeadZone)
+    {
+        flags |= control::kAtNeg | control::kFastAt;
+    }
+    if(remote_.move.x < -kRemoteDeadZone)
+    {
+        flags |= control::kLeftPos | control::kFastLeft;
+    }
+    if(remote_.move.x > kRemoteDeadZone)
+    {
+        flags |= control::kLeftNeg | control::kFastLeft;
+    }
+    if(remote_.up)
+    {
+        flags |= control::kUpPos | control::kFastUp;
+    }
+    return flags;
 }
 
 protocol::Quaternion AgentController::bodyRotation() const

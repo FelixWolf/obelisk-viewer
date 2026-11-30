@@ -50,6 +50,7 @@ add_executable(viewer
   ObjectIndex.cpp
   ObjectProperties.cpp
   ObjectView.cpp
+  OscInput.cpp
   ParticleView.cpp
   PointerController.cpp
   Procedural.cpp

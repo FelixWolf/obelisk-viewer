@@ -27,6 +27,7 @@
 #include "ObjectMedia.hpp"
 #include "ObjectProperties.hpp"
 #include "ObjectView.hpp"
+#include "OscInput.hpp"
 #include "Offers.hpp"
 #include "OutfitAttachments.hpp"
 #include "ParcelSounds.hpp"
@@ -478,8 +479,25 @@ private:
     std::optional<net::osc::Socket> osc_;
     bool oscHeard_ = false;   // logged the first message since it opened
     bool oscRefused_ = false; // logged the first datagram that wasn't OSC
+    // What the programs hold (VRChat's /input and /chatbox), applied once
+    // a frame; and what of it we've told the simulator or the voice client.
+    OscInput oscInput_;
+    VrTurning oscTurning_; // LookHorizontal in a headset, as the stick
+    uint64_t oscTicks_ = 0;
+    bool oscRunning_ = false;
+    bool oscTyping_ = false;
+    bool oscTalking_ = false; // Voice held, with push to talk
+    // Chatbox lines to say: the latest waiting, the last said, and when.
+    std::optional<std::string> oscChatWaiting_;
+    std::string oscChatSaid_;
+    double oscChatAt_ = -1e9;
     void openOsc();
     void updateOsc();
+    void applyOscInput(double now, float seconds);
+    void oscChatbox(const OscInput::Chat& chat, double now);
+    void oscTyping(bool on);
+    // Lets go of what the programs held (OSC closed).
+    void releaseOsc();
     // V, on the desktop.
     void voiceKeyEvent(const SDL_Event& event, bool consumed);
     void setMicrophone(bool on);

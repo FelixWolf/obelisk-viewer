@@ -2,8 +2,8 @@
 
 // Moves our avatar: W/S and the up/down arrows walk forward and back, A/D
 // and left/right turn (with Shift, step sideways), E / Page Up and Q, C /
-// Page Down go up and down, Home toggles flying. The simulator does the moving; we send it control flags and the
-// direction the body faces (Session::setControls).
+// Page Down go up and down, Home toggles flying. The simulator does the moving; we send it control
+// flags and the direction the body faces (Session::setControls).
 
 #include "viewer/protocol/MessageTypes.hpp"
 
@@ -42,6 +42,18 @@ public:
     // A controller's stick (first person): x right, y forward, -1..1.
     void setStick(glm::vec2 stick) { stick_ = stick; }
 
+    // Another program's input (OSC), alongside the keys: moving (x right,
+    // y forward, -1..1; sideways steps in any view), turning (-1..1, right
+    // positive; out of first person only, where the body turns itself) and
+    // going up (jumping; flying up).
+    struct Remote
+    {
+        glm::vec2 move{0.0f};
+        float turn = 0.0f;
+        bool up = false;
+    };
+    void setRemote(const Remote& remote) { remote_ = remote; }
+
     bool flying() const { return flying_; }
     void setFlying(bool on) { flying_ = on; }
     // Stands up from what we sit on (the stand up flag, sent for a moment).
@@ -51,6 +63,8 @@ public:
     protocol::Quaternion bodyRotation() const;
 
 private:
+    uint32_t remoteFlags() const;
+
     float yaw_ = 0.0f;
     bool flying_ = false;
     float standUpFor_ = 0.0f; // seconds the stand up flag is still sent
@@ -60,6 +74,7 @@ private:
     bool mouselookUp_ = false;
     uint32_t flags_ = 0;
     glm::vec2 stick_{0.0f};
+    Remote remote_{};
 };
 
 } // namespace viewer
