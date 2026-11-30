@@ -762,6 +762,7 @@ std::unique_ptr<App> App::create(const AppOptions& options, std::unique_ptr<Sett
          std::string(setting::kPushToTalk.name), std::string(setting::kMicrophone.name),
          std::string(setting::kVoiceEcho.name)});
     app->objectMedia_ = std::make_unique<ObjectMedia>(*app->http_);
+    app->gestures_ = std::make_unique<Gestures>(*app->http_);
     app->complexity_ = std::make_unique<AvatarComplexity>(Settings::defaultFile().parent_path() /
                                                           "avatar_render.llsd");
     app->renderInfo_ = std::make_unique<AvatarRenderInfo>(*app->http_);
@@ -1348,6 +1349,42 @@ void App::applyOscInput(double now, float seconds)
     {
         oscTyping(*typing);
     }
+    // Ours: said as it is, on its channel.
+    for(const OscInput::ChannelChat& chat : in.takeChannelChat())
+    {
+        if(session_)
+        {
+            oscTyping(false);
+            session_->say(chat.text, chat.channel);
+        }
+    }
+    for(const OscInput::GesturePress& g : in.takeGestures())
+    {
+        if(!session_)
+        {
+            continue;
+        }
+        const bool known = g.down ? gestures_->press(g.name) : gestures_->release(g.name);
+        if(!known && g.down)
+        {
+            log::warn("osc: no active gesture called \"{}\"", g.name);
+            oscSend("/avatar/gesture/" + g.name, {int32_t{0}});
+        }
+        if(g.down && known)
+        {
+            oscGesturesHeld_.insert(g.name);
+        }
+        else
+        {
+            oscGesturesHeld_.erase(g.name);
+        }
+    }
+    for(const std::string& address : in.takeRequests())
+    {
+        oscAnswer(address);
+    }
+    oscReport(now);
+
     // A line held back (said too soon after the last), once it may be.
     constexpr double kChatInterval = 2.0;
     if(oscChatWaiting_ && session_ && now - oscChatAt_ >= kChatInterval)
@@ -1416,6 +1453,12 @@ void App::oscTyping(bool on)
 
 void App::releaseOsc()
 {
+    for(const std::string& name : oscGesturesHeld_)
+    {
+        gestures_->release(name);
+    }
+    oscGesturesHeld_.clear();
+    oscReported_ = {};
     oscInput_.clear();
     agent_.setRemote({});
     oscChatWaiting_.reset();
@@ -1431,6 +1474,295 @@ void App::releaseOsc()
     }
     oscTalking_ = false;
     oscTicks_ = 0;
+}
+
+void App::addOscBones(avatar::IkGoals& goals) const
+{
+    if(!avatars_)
+    {
+        return;
+    }
+    const avatar::Skeleton& skeleton = avatars_->base().skeleton;
+    std::vector<avatar::IkGoals::Chain> reaching;
+    for(const auto& [name, bone] : oscInput_.bones())
+    {
+        const int joint = skeleton.find(name);
+        if(joint < 0)
+        {
+            continue;
+        }
+        if(bone.position || bone.rotation)
+        {
+            avatar::IkGoals::Chain c{
+                joint, 1, {bone.position.value_or(glm::vec3(0.0f)), bone.rotation, 1.0f}};
+            c.move = bone.position.has_value();
+            c.avatarSpace = true;
+            goals.chains.push_back(c);
+        }
+        if(bone.ik)
+        {
+            avatar::IkGoals::Chain c{
+                joint, bone.ik->length, {bone.ik->position, bone.ik->rotation, 1.0f}};
+            c.avatarSpace = true;
+            reaching.push_back(c);
+        }
+    }
+    // Reaching after the joints set (which may be in the chains).
+    goals.chains.insert(goals.chains.end(), reaching.begin(), reaching.end());
+}
+
+void App::oscSend(std::string address, std::vector<net::osc::Argument> arguments)
+{
+    if(osc_)
+    {
+        osc_->send(net::osc::Message{std::move(address), std::move(arguments)});
+    }
+}
+
+namespace
+{
+
+std::vector<net::osc::Argument> oscArray(std::initializer_list<float> values)
+{
+    std::vector<net::osc::Argument> out{net::osc::ArrayBegin{}};
+    for(const float v : values)
+    {
+        out.emplace_back(v);
+    }
+    out.emplace_back(net::osc::ArrayEnd{});
+    return out;
+}
+
+std::vector<net::osc::Argument> oscVector(const glm::vec3& v)
+{
+    return oscArray({v.x, v.y, v.z});
+}
+
+std::vector<net::osc::Argument> oscQuaternion(const glm::quat& q)
+{
+    return oscArray({q.x, q.y, q.z, q.w}); // x, y, z, w
+}
+
+} // namespace
+
+bool App::oscAnswer(const std::string& address)
+{
+    const auto* login = session_ ? session_->login() : nullptr;
+    if(!login || !world_)
+    {
+        return false;
+    }
+    constexpr std::string_view kGesture = "/avatar/gesture/";
+    if(address.starts_with(kGesture))
+    {
+        const std::string name = address.substr(kGesture.size());
+        oscSend(address, {int32_t{gestures_->playing(name) ? 1 : 0}});
+        return true;
+    }
+    constexpr std::string_view kBone = "/avatar/bone/";
+    if(address.starts_with(kBone))
+    {
+        const std::string rest = address.substr(kBone.size());
+        const size_t slash = rest.rfind('/');
+        const auto frame = avatars_ ? avatars_->jointInAvatar(login->agentId, rest.substr(0, slash))
+                                    : std::nullopt;
+        if(!frame)
+        {
+            return false;
+        }
+        if(rest.substr(slash + 1) == "position")
+        {
+            oscSend(address, oscVector(glm::vec3((*frame)[3])));
+        }
+        else
+        {
+            const glm::mat3 axes((*frame)[0], (*frame)[1], (*frame)[2]);
+            const glm::mat3 unscaled(glm::normalize(axes[0]), glm::normalize(axes[1]),
+                                     glm::normalize(axes[2]));
+            oscSend(address, oscQuaternion(glm::normalize(glm::quat_cast(unscaled))));
+        }
+        return true;
+    }
+    if(address == "/avatar/region")
+    {
+        const auto handle = session_->agentRegion();
+        const session::Region* region = handle ? session_->regionByHandle(*handle) : nullptr;
+        if(!region || region->name.empty())
+        {
+            return false;
+        }
+        oscSend(address, {region->name});
+        return true;
+    }
+    const auto global = agentGlobalPosition();
+    if(!global)
+    {
+        return false;
+    }
+    if(address == "/avatar/global")
+    {
+        oscSend(address, oscVector(glm::vec3(*global)));
+    }
+    else if(address == "/avatar/position")
+    {
+        // In the region it's in (agentGlobalPosition found it).
+        const uint64_t region = agentKey_ ? agentKey_->region : 0;
+        const glm::dvec3 corner(static_cast<double>(region >> 32),
+                                static_cast<double>(region & 0xFFFFFFFFu), 0.0);
+        oscSend(address, oscVector(glm::vec3(*global - corner)));
+    }
+    else if(address == "/avatar/rotation")
+    {
+        const world::Object* me =
+            agentKey_ ? world_->object(agentKey_->region, agentKey_->localId) : nullptr;
+        if(!me || !avatars_ || !originHandle_)
+        {
+            return false;
+        }
+        const glm::mat3 axes(avatars_->rootFrame(*me, *world_, *originHandle_));
+        oscSend(address, oscQuaternion(glm::normalize(glm::quat_cast(axes))));
+    }
+    else
+    {
+        return false;
+    }
+    return true;
+}
+
+void App::oscReport(double now)
+{
+    if(!osc_ || !session_ || !world_)
+    {
+        return;
+    }
+    for(const auto& [name, playing] : gestures_->takeChanges())
+    {
+        oscSend("/avatar/gesture/" + name, {int32_t{playing ? 1 : 0}});
+    }
+    constexpr double kInterval = 0.1;
+    if(now - oscReported_.at < kInterval)
+    {
+        return;
+    }
+    oscReported_.at = now;
+    if(const auto global = agentGlobalPosition();
+       global && (!oscReported_.global || glm::distance(*global, *oscReported_.global) > 0.01))
+    {
+        oscReported_.global = global;
+        oscAnswer("/avatar/global");
+        oscAnswer("/avatar/position");
+    }
+    const world::Object* me =
+        agentKey_ ? world_->object(agentKey_->region, agentKey_->localId) : nullptr;
+    if(me && avatars_ && originHandle_)
+    {
+        const glm::quat q = glm::normalize(
+            glm::quat_cast(glm::mat3(avatars_->rootFrame(*me, *world_, *originHandle_))));
+        if(!oscReported_.rotation || std::abs(glm::dot(q, *oscReported_.rotation)) < 0.99999f)
+        {
+            oscReported_.rotation = q;
+            oscAnswer("/avatar/rotation");
+        }
+    }
+    const auto handle = session_->agentRegion();
+    const session::Region* region = handle ? session_->regionByHandle(*handle) : nullptr;
+    if(region && !region->name.empty() && region->name != oscReported_.region)
+    {
+        oscReported_.region = region->name;
+        oscAnswer("/avatar/region");
+    }
+}
+
+GestureActions App::gestureActions()
+{
+    GestureActions a;
+    a.animate = [this](const Uuid& animation, bool start)
+    {
+        if(session_)
+        {
+            session_->animate(animation, start);
+        }
+    };
+    a.sound = [this](const Uuid& sound)
+    {
+        const session::Region* main = session_ ? session_->mainRegion() : nullptr;
+        const auto global = main ? agentGlobalPosition() : std::nullopt;
+        if(!global)
+        {
+            return;
+        }
+        const glm::dvec3 corner(static_cast<double>(main->handle >> 32),
+                                static_cast<double>(main->handle & 0xFFFFFFFFu), 0.0);
+        const glm::vec3 at(*global - corner);
+        session_->triggerSound(sound, {at.x, at.y, at.z});
+    };
+    a.say = [this](const std::string& text)
+    {
+        if(session_)
+        {
+            session_->say(text);
+        }
+    };
+    return a;
+}
+
+void App::updateGestures()
+{
+    const auto* login = session_ ? session_->login() : nullptr;
+    if(!login || !world_)
+    {
+        return;
+    }
+    // The login's active gestures, once; their names from the inventory.
+    if(!gesturesLoaded_)
+    {
+        gesturesLoaded_ = true;
+        std::vector<Gestures::Active> active;
+        const llsd::Value& list = login->reply["gestures"];
+        for(size_t i = 0; i < list.size(); i++)
+        {
+            Gestures::Active a{list[i]["item_id"].asUuid(), list[i]["asset_id"].asUuid(), {}};
+            if(const inventory::Item* item = inventory_->item(a.item))
+            {
+                a.name = item->name;
+            }
+            active.push_back(std::move(a));
+        }
+        log::info("{} active gestures", active.size());
+        gestures_->setActive(std::move(active), gestureActions());
+    }
+    for(const Gestures::Active& a : gestures_->active())
+    {
+        if(!a.name.empty())
+        {
+            continue;
+        }
+        if(const inventory::Item* item = inventory_->item(a.item))
+        {
+            gestures_->setName(a.item, item->name);
+        }
+        else if(ais_->available() && gestureNamesAsked_.insert(a.item).second)
+        {
+            ais_->fetchItem(a.item,
+                            [this, id = a.item](bool, const inventory::Model::Merged&)
+                            {
+                                if(const inventory::Item* fetched = inventory_->item(id))
+                                {
+                                    gestures_->setName(id, fetched->name);
+                                }
+                            });
+        }
+    }
+    // Our animations, as the simulator has them.
+    std::unordered_set<Uuid> playing;
+    if(const auto* list = world_->animations(login->agentId))
+    {
+        for(const world::PlayingAnimation& p : *list)
+        {
+            playing.insert(p.id);
+        }
+    }
+    gestures_->update(static_cast<double>(SDL_GetTicksNS()) * 1e-9, playing, gestureActions());
 }
 
 void App::loadTerrainBlendRamp()
@@ -1607,6 +1939,7 @@ int App::run()
         updateSession();
         updateVoice();
         updateOsc();
+        updateGestures();
         updateMainMenu();
         // Settings changed (the Settings tab, the Media tab's volume): in
         // effect now, and saved a moment later.
@@ -2603,6 +2936,7 @@ void App::updateSession()
     textures_->setViewerAssetUrl(viewerAsset);
     environment_->setViewerAssetUrl(viewerAsset);
     soundAssets_->setViewerAssetUrl(viewerAsset);
+    gestures_->setViewerAssetUrl(std::string(session_->capability("ViewerAsset").value_or("")));
     sounds_->preloadUi();
     if(avatars_)
     {
@@ -3089,6 +3423,9 @@ void App::endSession()
     voiceIndicators_.clear();
     friends_.clear();
     friendsLoaded_ = false;
+    gestures_->clear({});
+    gesturesLoaded_ = false;
+    gestureNamesAsked_.clear();
     nearby_.clear();
     offerAnswers_.clear();
     if(animations_)
@@ -6098,7 +6435,8 @@ void App::updateIk(const render::Scene& scene, const std::optional<PointerContro
     {
         goals.leftHand = avatar::IkGoals::Effector{*ik_.reachPoint, std::nullopt, ik_.handWeight};
     }
-    const bool any = goals.lookAt || goals.leftHand;
+    addOscBones(goals);
+    const bool any = goals.lookAt || goals.leftHand || !goals.chains.empty();
     avatars_->setIk(login->agentId, any ? std::optional(goals) : std::nullopt);
     updateOthersIk(login->agentId, seconds);
     sendAttention(login->agentId, look.has_value(), static_cast<double>(now) * 1e-9,
@@ -6154,6 +6492,7 @@ void App::updateVrIk(const render::Scene& scene, const Uuid& self)
              3,
              {grip.position - fingers * (kWristBehindGrip * vr_.scale), wrist, 1.0f}});
     }
+    addOscBones(goals);
     avatars_->setIk(self, goals.chains.empty() && !goals.head ? std::nullopt
                                                                : std::optional(goals));
 

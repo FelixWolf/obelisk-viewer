@@ -1,22 +1,40 @@
 #pragma once
 
-// What OSC programs ask of us, in VRChat's addresses (so what's made for
-// VRChat works here too), kept as the state they've set: /input/... axes
-// and buttons (moving, turning, jumping, running, voice, the menu) and
-// /chatbox/... (saying something in nearby chat, or putting it in the chat
-// field to send; the typing indicator). The app reads it once a frame.
+// What OSC programs ask of us, kept as the state they've set; the app
+// reads it once a frame.
 //
-// Axes take -1..1; buttons are held while 1. Either may come as an int, a
-// float or true/false. VRChat's held-item inputs (Grab, Use, Drop,
-// MoveHold, SpinHold) and its PanicButton have nothing here to do and are
-// ignored.
+// In VRChat's addresses (so what's made for VRChat works here too):
+// /input/... axes and buttons (moving, turning, jumping, running, voice,
+// the menu) and /chatbox/... (saying something in nearby chat, or putting
+// it in the chat field to send; the typing indicator). Axes take -1..1;
+// buttons are held while 1. Either may come as an int, a float or
+// true/false. VRChat's held-item inputs (Grab, Use, Drop, MoveHold,
+// SpinHold) and its PanicButton have nothing here to do and are ignored.
+//
+// Ours: /obelisk/chat (channel, text) says it on that channel as it is;
+// /obelisk/typing (1 or 0). /avatar/gesture/<name> 1 plays an active
+// gesture by its name, 0 lets go of it (a gesture waiting for its key's
+// release goes on). /avatar/bone/<name>/position (x, y, z), /rotation
+// (x, y, z, w) and /ik (chain length, x, y, z[, x, y, z, w]) pose a joint
+// (by its skeleton name, mHead...) in avatar space (meters from the
+// avatar's root: +X forward, +Y left, +Z up) until nil (N) lets go of it.
+// Vectors may come as arrays ([...]) or not.
+//
+// A message with no arguments to an address we answer (the bones', a
+// gesture's, /avatar/global, /avatar/position, /avatar/rotation,
+// /avatar/region) asks for its value (takeRequests()).
 
 #include "viewer/net/Osc.hpp"
 
+#include <glm/gtc/quaternion.hpp>
 #include <glm/vec2.hpp>
+#include <glm/vec3.hpp>
 
+#include <map>
 #include <optional>
+#include <span>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -57,10 +75,49 @@ public:
         bool operator==(const Chat&) const = default;
     };
     std::vector<Chat> takeChat() { return std::exchange(chat_, {}); }
-    // /chatbox/typing, if it changed since last asked.
+    // /chatbox/typing or /obelisk/typing, if set since last asked.
     std::optional<bool> takeTyping() { return std::exchange(typing_, std::nullopt); }
 
+    // /obelisk/chat: to say on a channel.
+    struct ChannelChat
+    {
+        int32_t channel = 0;
+        std::string text;
+        bool operator==(const ChannelChat&) const = default;
+    };
+    std::vector<ChannelChat> takeChannelChat() { return std::exchange(channelChat_, {}); }
+
+    // /avatar/gesture/<name>: pressed (1) or let go (0), in order.
+    struct GesturePress
+    {
+        std::string name;
+        bool down = false;
+        bool operator==(const GesturePress&) const = default;
+    };
+    std::vector<GesturePress> takeGestures() { return std::exchange(gestures_, {}); }
+
+    // /avatar/bone/<name>/...: what's set of each joint, by name.
+    struct Bone
+    {
+        std::optional<glm::vec3> position;
+        std::optional<glm::quat> rotation;
+        struct Ik
+        {
+            int length = 1;
+            glm::vec3 position{0.0f};
+            std::optional<glm::quat> rotation;
+        };
+        std::optional<Ik> ik;
+        bool empty() const { return !position && !rotation && !ik; }
+    };
+    const std::map<std::string, Bone>& bones() const { return bones_; }
+
+    // Addresses asked for, in order.
+    std::vector<std::string> takeRequests() { return std::exchange(requests_, {}); }
+
 private:
+    bool handleAvatar(std::string_view address, std::span<const net::osc::Argument> args);
+
     float vertical_ = 0.0f;
     float horizontal_ = 0.0f;
     float lookHorizontal_ = 0.0f;
@@ -82,6 +139,10 @@ private:
     int menuToggles_ = 0;
     std::vector<Chat> chat_;
     std::optional<bool> typing_;
+    std::vector<ChannelChat> channelChat_;
+    std::vector<GesturePress> gestures_;
+    std::map<std::string, Bone> bones_;
+    std::vector<std::string> requests_;
 };
 
 } // namespace viewer

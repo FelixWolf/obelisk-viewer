@@ -5,6 +5,7 @@
 #include <cmath>
 
 using namespace viewer;
+namespace osc = viewer::net::osc;
 
 TEST_CASE("OSC input: axes and buttons move and turn together")
 {
@@ -85,4 +86,64 @@ TEST_CASE("OSC input: what isn't ours is left alone")
     CHECK_FALSE(in.handle({"/chatbox/input", {int32_t{1}}}));        // not text
     CHECK_FALSE(in.handle({"/input/Vertical", {std::nanf("")}}));    // not finite
     CHECK(in.move() == glm::vec2(0.0f));
+}
+
+TEST_CASE("OSC input: our chat and typing")
+{
+    OscInput in;
+    CHECK(in.handle({"/obelisk/chat", {int32_t{5}, std::string("hi script")}}));
+    CHECK(in.handle(
+        {"/obelisk/chat", {osc::ArrayBegin{}, int32_t{0}, std::string("hello"), osc::ArrayEnd{}}}));
+    CHECK_FALSE(in.handle({"/obelisk/chat", {std::string("no channel")}}));
+    CHECK(in.takeChannelChat() ==
+          std::vector<OscInput::ChannelChat>{{5, "hi script"}, {0, "hello"}});
+    CHECK(in.handle({"/obelisk/typing", {int32_t{1}}}));
+    CHECK(in.takeTyping() == true);
+}
+
+TEST_CASE("OSC input: gestures, and asking for values")
+{
+    OscInput in;
+    CHECK(in.handle({"/avatar/gesture/Hello_there", {int32_t{1}}}));
+    CHECK(in.handle({"/avatar/gesture/Hello_there", {false}}));
+    CHECK(in.takeGestures() ==
+          std::vector<OscInput::GesturePress>{{"Hello_there", true}, {"Hello_there", false}});
+    CHECK(in.handle({"/avatar/position"}));
+    CHECK(in.handle({"/avatar/gesture/Wave"}));
+    CHECK(in.handle({"/avatar/bone/mHead/rotation"}));
+    CHECK_FALSE(in.handle({"/avatar/position", {1.0f, 2.0f, 3.0f}})); // only read
+    CHECK(in.takeRequests() == std::vector<std::string>{"/avatar/position", "/avatar/gesture/Wave",
+                                                        "/avatar/bone/mHead/rotation"});
+}
+
+TEST_CASE("OSC input: posing bones")
+{
+    OscInput in;
+    CHECK(in.handle({"/avatar/bone/mHead/position",
+                     {osc::ArrayBegin{}, 0.1f, 0.0f, int32_t{1}, osc::ArrayEnd{}}}));
+    // x, y, z, w; made unit length.
+    CHECK(in.handle({"/avatar/bone/mHead/rotation", {0.0f, 0.0f, 0.0f, 2.0f}}));
+    REQUIRE(in.bones().contains("mHead"));
+    const OscInput::Bone& head = in.bones().at("mHead");
+    CHECK(*head.position == glm::vec3(0.1f, 0.0f, 1.0f));
+    CHECK(head.rotation->w == 1.0f);
+
+    CHECK(in.handle({"/avatar/bone/mWristLeft/ik",
+                     {int32_t{3}, osc::ArrayBegin{}, 0.3f, 0.2f, 1.2f, osc::ArrayEnd{},
+                      osc::ArrayBegin{}, 0.0f, 0.0f, 0.0f, 1.0f, osc::ArrayEnd{}}}));
+    CHECK(in.handle({"/avatar/bone/mWristRight/ik", {int32_t{3}, 0.3f, -0.2f, 1.2f}}));
+    CHECK(in.bones().at("mWristLeft").ik->length == 3);
+    CHECK(in.bones().at("mWristLeft").ik->rotation);
+    CHECK_FALSE(in.bones().at("mWristRight").ik->rotation);
+
+    CHECK_FALSE(in.handle({"/avatar/bone/mHead/rotation", {0.0f, 0.0f, 0.0f, 0.0f}}));
+    CHECK_FALSE(in.handle({"/avatar/bone/mHead/position", {1.0f, 2.0f}}));
+    CHECK_FALSE(in.handle({"/avatar/bone/mHead/scale", {1.0f, 2.0f, 3.0f}}));
+
+    // Nil lets go.
+    CHECK(in.handle({"/avatar/bone/mHead/position", {osc::Nil{}}}));
+    CHECK(in.handle({"/avatar/bone/mHead/rotation", {osc::Nil{}}}));
+    CHECK_FALSE(in.bones().contains("mHead"));
+    in.clear();
+    CHECK(in.bones().empty());
 }

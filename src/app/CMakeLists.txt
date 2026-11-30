@@ -51,6 +51,7 @@ add_executable(viewer
   ObjectProperties.cpp
   ObjectView.cpp
   OscInput.cpp
+  Gestures.cpp
   ParticleView.cpp
   PointerController.cpp
   Procedural.cpp

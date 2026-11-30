@@ -5,9 +5,11 @@
 // socket that listens on one port of 127.0.0.1 and sends to another.
 //
 // Arguments are 32-bit integers (i), 32-bit floats (f), strings (s), blobs
-// (b), true and false (T, F) and nil (N); a packet with any other type is
-// refused whole. Numbers are big-endian, and every part is padded to a
-// multiple of 4 bytes. A bundle's time tag is NTP's (seconds since 1900 in
+// (b), true and false (T, F), nil (N) and arrays ([ and ], OSC 1.1: kept
+// as markers among the arguments, as they are among the type tags); a
+// packet with any other type is refused whole. Numbers are big-endian, and
+// every part is padded to a multiple of 4 bytes. A bundle's time tag is
+// NTP's (seconds since 1900 in
 // the upper 32 bits, the fraction in the lower; 1: at once).
 
 #include "viewer/net/UdpSocket.hpp"
@@ -27,9 +29,21 @@ struct Nil
 {
     bool operator==(const Nil&) const = default;
 };
+// An array's start ([) and end (]).
+struct ArrayBegin
+{
+    bool operator==(const ArrayBegin&) const = default;
+};
+struct ArrayEnd
+{
+    bool operator==(const ArrayEnd&) const = default;
+};
 
 using Blob = std::vector<uint8_t>;
-using Argument = std::variant<int32_t, float, std::string, Blob, bool, Nil>;
+using Argument = std::variant<int32_t, float, std::string, Blob, bool, Nil, ArrayBegin, ArrayEnd>;
+
+// Arguments without array markers: [1, [2, 3]] as 1, 2, 3.
+std::vector<Argument> flattened(std::span<const Argument> arguments);
 
 struct Message
 {

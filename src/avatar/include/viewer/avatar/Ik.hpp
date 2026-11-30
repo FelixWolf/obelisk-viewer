@@ -66,6 +66,11 @@ struct IkGoals
         int joint = -1;
         int length = 1;
         Effector goal;
+        // Length 1: whether the joint is moved to the goal's position too,
+        // as an animation's position keys can (none: only the pelvis is).
+        std::optional<bool> move{};
+        // Given in avatar space already, whatever `avatarSpace` says.
+        bool avatarSpace = false;
     };
     std::vector<Chain> chains;
     // Positions and rotations given in avatar space already, not the scene's.
