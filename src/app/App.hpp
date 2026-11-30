@@ -286,6 +286,9 @@ private:
     };
     Vr vr_;
     std::optional<float> vrEyeHeight_; // vr.eye_height (nothing: measured)
+    // vr.view_offset_x/y/z: the eyes' cameras moved from the avatar's
+    // eyes, in the head's frame (m, unscaled).
+    glm::vec3 vrViewOffset_{0.0f};
     // How much the headset's movements are scaled this frame (Vr::scale).
     float vrScale(const xr::HeadsetFrame& frame) const;
     // How much the hands' distances from the head are (Vr::handScale).

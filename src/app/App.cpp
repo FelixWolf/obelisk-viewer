@@ -622,7 +622,7 @@ std::unique_ptr<App> App::create(const AppOptions& options, std::unique_ptr<Sett
     // The rest of the settings that apply at once, as they change.
     app->applySettings({std::string(kDayTime.name), std::string(kSkyAsset.name),
                         std::string(kVrTurning.name), std::string(kVrSnapAngle.name),
-                        std::string(kVrTurnSpeed.name)});
+                        std::string(kVrTurnSpeed.name), std::string(kVrViewOffsetX.name)});
     app->applyAntialiasing();
     app->shadows_ = config.get(kShadows);
     app->bandwidth_ = static_cast<float>(config.get(kBandwidth));
@@ -1196,6 +1196,13 @@ void App::applySettings(const std::vector<std::string>& names)
         else if(name == kVrTurnSpeed.name)
         {
             vr_.turning.speed = static_cast<float>(s.get(kVrTurnSpeed));
+        }
+        else if(name == kVrViewOffsetX.name || name == kVrViewOffsetY.name ||
+                name == kVrViewOffsetZ.name)
+        {
+            vrViewOffset_ = glm::vec3(static_cast<float>(s.get(kVrViewOffsetX)),
+                                      static_cast<float>(s.get(kVrViewOffsetY)),
+                                      static_cast<float>(s.get(kVrViewOffsetZ)));
         }
         else if(name == kDeveloper.name)
         {
@@ -4155,11 +4162,14 @@ void App::placeEyes(render::Camera& camera, const xr::HeadsetFrame& frame)
                   "{:.2f} m)",
                   vr_.handScale, frame.reach.value_or(0.0f));
     }
+    // The view offset (settings), turning with the head: where the eyes
+    // see from moves, not where the avatar's head is (vr_ stays as is).
+    const glm::vec3 viewOffset = heading * (frame.head.orientation * vrViewOffset_);
     auto place = [&](const xr::Pose& pose)
     {
         render::Camera c = base;
         const glm::quat orientation = heading * pose.orientation;
-        c.position = base.position + heading * (pose.position * scale);
+        c.position = base.position + heading * (pose.position * scale) + viewOffset;
         c.target = c.position + orientation * glm::vec3(1.0f, 0.0f, 0.0f);
         c.up = orientation * glm::vec3(0.0f, 0.0f, 1.0f);
         return c;
