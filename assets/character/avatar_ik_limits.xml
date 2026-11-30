@@ -323,9 +323,9 @@
             <real>0.0</real>
           </array>
           <key>min</key>
-          <real>-15.0</real>
+          <real>-90.0</real>
           <key>max</key>
-          <real>15.0</real>
+          <real>90.0</real>
         </map>
         <key>swing_z</key>
         <map>
@@ -1121,9 +1121,9 @@
             <real>0.0</real>
           </array>
           <key>min</key>
-          <real>-15.0</real>
+          <real>-90.0</real>
           <key>max</key>
-          <real>15.0</real>
+          <real>90.0</real>
         </map>
         <key>swing_z</key>
         <map>
