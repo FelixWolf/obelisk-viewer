@@ -16,6 +16,7 @@
 #include <Velopack.hpp>
 #endif
 
+#include <print>
 #include <string>
 #include <vector>
 
@@ -40,6 +41,20 @@ int main(int argc, char** argv)
     for(int i = 1; i < argc; i++)
     {
         const std::string arg = argv[i];
+        // Its own, not the viewer's (which would print its usage and end
+        // once started).
+        if(arg == "--help" || arg == "-h")
+        {
+            std::println(stderr,
+                         "usage: {} [the viewer's arguments]\n"
+                         "Looks for updates, then starts the viewer ({}) on the screen or in VR,\n"
+                         "with the arguments given (but --force-vr and --force-desktop: the\n"
+                         "choice made). --setting NAME VALUE applies here too. The viewer's:\n"
+                         "  {} --help",
+                         viewer::branding::kLauncherExecutable, viewer::branding::kExecutable,
+                         viewer::branding::kExecutable);
+            return 0;
+        }
         if(arg != "--force-vr" && arg != "--force-desktop")
         {
             arguments.push_back(arg);
