@@ -1,0 +1,30 @@
+<rml>
+<head>
+    <title>License text</title>
+    <link type="text/rcss" href="theme.rcss"/>
+    <link type="text/rcss" href="themes.rcss"/>
+    <style>
+        /* Laid over the main menu's license box (MainMenu sets where and
+           how big). A z-index of its own, so focusing the menu doesn't
+           raise the menu over this. */
+        body
+        {
+            position: absolute;
+            z-index: 1;
+            box-sizing: border-box;
+            overflow-y: auto;
+            padding: 14dp 18dp;
+            font-size: 14dp;
+            color: var(--text-detail);
+        }
+        /* The license a few lines at a time: text out of sight isn't drawn
+           only when it's in a block of its own. */
+        .chunk { white-space: pre-wrap; }
+    </style>
+</head>
+<body>
+<div data-model="licenses">
+    <div class="chunk" data-for="c : chunks">{{ c }}</div>
+</div>
+</body>
+</rml>

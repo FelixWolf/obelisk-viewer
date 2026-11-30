@@ -320,6 +320,10 @@ private:
     MainMenu() = default;
     void set(const char* variable, std::string& field, std::string value);
     void readLicenses();
+    // The license text's document over the page's box for it, shown while
+    // the box is there (About).
+    void placeLicenseText();
+    static constexpr const char* kLicenseText = "license_text.rml";
     void updateDestinations(const Status& status);
     void updateParcel(const Status& status);
     void updateMedia(const Status& status);
@@ -462,10 +466,15 @@ private:
     std::string version_;
     std::string builtWith_;
     std::vector<Rml::String> licenseNames_;
-    std::vector<std::string> licenses_;
+    // Each license in chunks of lines (readLicenses), the shown one's in
+    // license_text.rml (laid over the page: placeLicenseText).
+    std::vector<std::vector<Rml::String>> licenses_;
     int license_ = 0; // which is shown (the page picks it)
     int shownLicense_ = -1;
-    std::string licenseText_;
+    std::vector<Rml::String> licenseChunks_;
+    Rml::DataModelHandle licensesModel_;
+    glm::vec4 licensePlaced_{0.0f}; // where it was put: x, y, width, height
+    bool licenseFromTop_ = false;   // another license: back to its top
 };
 
 } // namespace viewer
