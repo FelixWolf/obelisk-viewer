@@ -28,6 +28,22 @@ const Uuid kStepOn[] = {
     *Uuid::parse("75cf3ade-9a5b-4c4d-bb35-f9799bda7fb2"), // plastic
     *Uuid::parse("153c8bf7-fb89-4d89-b263-47e58b1b4774"), // rubber
 };
+// Interface sounds (settings.xml UISndPieMenuAppear,
+// UISndPieMenuSliceHighlight0..7), and how late one may still play: a
+// slice's sound is no use once the pointer's moved on.
+const Uuid kMenuAppear = *Uuid::parse("8eaed61f-92ff-6485-de83-4dcc938a478e");
+const Uuid kMenuSlice[SoundManager::kMenuSlices] = {
+    *Uuid::parse("d9f73cf8-17b4-6f7a-1565-7951226c305d"),
+    *Uuid::parse("f6ba9816-dcaf-f755-7b67-51b31b6233e5"),
+    *Uuid::parse("7aff2265-d05b-8b72-63c7-dbf96dc2f21f"),
+    *Uuid::parse("09b2184e-8601-44e2-afbb-ce37434b8ba1"),
+    *Uuid::parse("bbe4c7fc-7044-b05e-7b89-36924a67593c"),
+    *Uuid::parse("d166039b-b4f5-c2ec-4911-c85c727b016c"),
+    *Uuid::parse("242af82b-43c2-9a3b-e108-3b0c7e384981"),
+    *Uuid::parse("c1f334fb-a5be-8fe7-22b3-29631c21cf0b"),
+};
+constexpr auto kUiWait = std::chrono::milliseconds(500);
+
 // The weather's share of the wind sound (AudioLevelWind), and how long it
 // takes to fade in or out (WIND_SOUND_TRANSITION_TIME).
 constexpr float kWeatherWind = 0.5f;
@@ -50,6 +66,54 @@ void SoundManager::trigger(const Uuid& sound, const glm::vec3& position, float g
     }
     assets_.get(sound);
     triggers_.push_back({sound, position, std::clamp(gain, 0.0f, 1.0f), Clock::now()});
+}
+
+void SoundManager::ui(UiSound sound, int slice)
+{
+    if(!engine_)
+    {
+        return;
+    }
+    const Uuid& id = sound == UiSound::MenuAppear
+                         ? kMenuAppear
+                         : kMenuSlice[std::clamp(slice, 0, kMenuSlices - 1)];
+    assets_.get(id);
+    uiTriggers_.push_back({id, glm::vec3(0.0f), 1.0f, Clock::now()});
+}
+
+void SoundManager::updateUi()
+{
+    if(!engine_)
+    {
+        return;
+    }
+    const auto now = Clock::now();
+    std::erase_if(uiTriggers_,
+                  [&](const Trigger& t)
+                  {
+                      if(now - t.asked > kUiWait || assets_.failed(t.sound))
+                      {
+                          return true;
+                      }
+                      if(const auto clip = assets_.get(t.sound))
+                      {
+                          audio::AudioEngine::PlayParams params;
+                          params.positional = false;
+                          params.gain = t.gain * ui_;
+                          engine_->play(clip, params);
+                          return true;
+                      }
+                      return false;
+                  });
+}
+
+void SoundManager::preloadUi()
+{
+    assets_.get(kMenuAppear);
+    for(const Uuid& id : kMenuSlice)
+    {
+        assets_.get(id);
+    }
 }
 
 void SoundManager::footstep(const glm::vec3& position, std::optional<uint8_t> material)
@@ -90,10 +154,11 @@ void SoundManager::updateWind(const glm::vec3& weather, const glm::vec3& velocit
     engine_->setWind(strength * windVolume_, frequency, theta);
 }
 
-void SoundManager::setVolumes(float master, float sounds)
+void SoundManager::setVolumes(float master, float sounds, float ui)
 {
     master_ = std::clamp(master, 0.0f, 1.0f);
     sounds_ = std::clamp(sounds, 0.0f, 1.0f);
+    ui_ = std::clamp(ui, 0.0f, 1.0f);
     if(engine_)
     {
         engine_->setVolume(master_);
@@ -325,6 +390,7 @@ void SoundManager::clear()
     }
     objects_.clear();
     triggers_.clear();
+    uiTriggers_.clear();
 }
 
 SoundManager::Stats SoundManager::stats() const

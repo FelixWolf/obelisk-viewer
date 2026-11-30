@@ -493,9 +493,45 @@ std::array<VrControls::Pointed, VrControls::kPointers> VrControls::update(const 
         }
         button_[i] = pointer.button;
     }
+    menuSounds();
     pointed_ = out;
     onPage_ = onPage;
     return out;
+}
+
+void VrControls::menuSounds()
+{
+    if(!menu_.isOpen())
+    {
+        return;
+    }
+    if(menu_.shown() != soundedShown_)
+    {
+        soundedShown_ = menu_.shown();
+        soundedSlice_.reset();
+        if(menuSound_)
+        {
+            menuSound_(MenuSound::Appear, 0);
+        }
+    }
+    // As Second Life's: a slice that can be chosen, once until another is
+    // (back to the middle and out to the same one: no sound).
+    const std::optional<int> slice = menu_.hovered();
+    if(!slice || slice == soundedSlice_)
+    {
+        return;
+    }
+    const std::vector<RadialMenu::Slot> slots = menu_.slots();
+    if(*slice < 0 || *slice >= static_cast<int>(slots.size()) ||
+       !slots[static_cast<size_t>(*slice)].enabled)
+    {
+        return;
+    }
+    soundedSlice_ = slice;
+    if(menuSound_)
+    {
+        menuSound_(MenuSound::Slice, *slice);
+    }
 }
 
 void VrControls::addTo(render::Scene& scene, bool rays,

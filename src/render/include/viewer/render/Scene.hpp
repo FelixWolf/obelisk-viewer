@@ -491,7 +491,23 @@ struct Panel
         float pixels = 24.0f;   // pixels per em
         glm::vec4 color{1.0f};
         float maxWidth = 0.0f; // wraps wider lines (0: never)
+        bool shadow = false;   // a soft drop shadow under it
     };
+    // A piece of a ring (all of it from 0 to 2 pi): between two radii round
+    // `center`, from one angle to another (radians, counterclockwise from
+    // the right as seen), its color going from the inner edge's to the
+    // outer's. Its edges are softened over a pixel.
+    struct Wedge
+    {
+        glm::vec2 center{0.0f};
+        float inner = 0.0f;
+        float outer = 0.0f;
+        float from = 0.0f;
+        float to = 0.0f;
+        glm::vec4 innerColor{1.0f};
+        glm::vec4 outerColor{1.0f};
+    };
+    std::vector<Wedge> wedges; // under the boxes, in list order
     std::vector<Box> boxes;
     std::vector<Text> texts; // over the boxes
     std::vector<Box> over;   // over the text (a cursor)

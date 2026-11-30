@@ -24,6 +24,8 @@
 //   faster the air goes past (the region's wind at half strength, less our
 //   own motion), from the side it comes from (llvieweraudio.cpp,
 //   llaudioengine.cpp mapWindVecTo*).
+// - Interface sounds (the VR menu's): not positioned, at their own volume
+//   (AudioLevelUI), Second Life's own sounds (UISnd* in settings.xml).
 // Sync (llLoopSoundMaster/Slave) plays as plain loops for now.
 
 #include "SoundAssets.hpp"
@@ -68,6 +70,21 @@ public:
     // Loads it ahead (PreloadSound).
     void preload(const Uuid& sound) { assets_.get(sound); }
 
+    // Interface sounds: the pie menu's opening, and a slice (0..7,
+    // counterclockwise from the right) being pointed at.
+    enum class UiSound : uint8_t
+    {
+        MenuAppear,
+        MenuSlice0, // ... MenuSlice0 + 7
+    };
+    static constexpr int kMenuSlices = 8;
+    // Plays it (if it's loaded soon; else it's too late to).
+    void ui(UiSound sound, int slice = 0);
+    // Loads them ahead (once there's somewhere to download them from).
+    void preloadUi();
+    // Once a frame (in the world or not): plays those that have loaded.
+    void updateUi();
+
     // An object's sound as it stands, and where it is (scene coordinates;
     // `hud`: on the screen, so where the listener is).
     struct Source
@@ -86,8 +103,8 @@ public:
                 const Locate& locate, const glm::vec3& listener, const glm::vec3& forward,
                 const glm::vec3& up);
 
-    // 0..1: everything, and objects' sounds.
-    void setVolumes(float master, float sounds);
+    // 0..1: everything, objects' sounds, and the interface's.
+    void setVolumes(float master, float sounds, float ui);
 
     // Logged out (or teleported): everything stops.
     void clear();
@@ -134,13 +151,15 @@ private:
     std::unique_ptr<audio::AudioEngine> engine_;
     SoundAssets& assets_;
     std::unordered_map<world::ObjectKey, Playing, world::ObjectKeyHash> objects_;
-    std::vector<Trigger> triggers_; // waiting for their sounds to load
+    std::vector<Trigger> triggers_;   // waiting for their sounds to load
+    std::vector<Trigger> uiTriggers_; // the same, not positioned
     glm::vec3 listener_{0.0f};
     glm::vec3 forward_{0.0f, 1.0f, 0.0f};
     glm::vec3 up_{0.0f, 0.0f, 1.0f};
     float windVolume_ = 0.0f; // fades in while flying
     float master_ = 1.0f;
     float sounds_ = 1.0f;
+    float ui_ = 0.5f;
 };
 
 } // namespace viewer

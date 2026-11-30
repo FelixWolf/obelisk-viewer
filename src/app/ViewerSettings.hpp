@@ -36,6 +36,7 @@ inline constexpr SettingKey<bool> kVsync{"graphics.vsync"};
 inline constexpr SettingKey<int32_t> kMasterVolume{"audio.master_volume"}; // percent
 inline constexpr SettingKey<int32_t> kSoundVolume{"audio.sound_volume"};
 inline constexpr SettingKey<int32_t> kMusicVolume{"audio.music_volume"};
+inline constexpr SettingKey<int32_t> kUiVolume{"audio.ui_volume"}; // percent
 inline constexpr SettingKey<bool> kMusicAutoPlay{"audio.music_autoplay"};
 // Media on prims.
 inline constexpr SettingKey<std::string> kMediaPlay{

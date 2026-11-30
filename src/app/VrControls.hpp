@@ -70,6 +70,16 @@ public:
     // Called just before the menu opens: a chance to setMenu() anew for
     // what's pointed at then.
     void setMenuOpening(std::function<void()> f) { menuOpening_ = std::move(f); }
+    // The menu's sounds, as Second Life's pie menu makes them: a level
+    // shown (opened, a submenu, back, a page turned), and a slice (0..7,
+    // counterclockwise from the right) newly pointed at that can be chosen.
+    // Once a frame at most, from where pointing ended up.
+    enum class MenuSound
+    {
+        Appear,
+        Slice,
+    };
+    void setMenuSound(std::function<void(MenuSound, int slice)> f) { menuSound_ = std::move(f); }
     void setSubmit(VrKeyboard::Submit submit) { keyboard_.setSubmit(std::move(submit)); }
     // A press of the menu button (not a hold) while the radial menu's
     // closed.
@@ -154,6 +164,11 @@ private:
 
     RadialMenu menu_;
     std::function<void()> menuOpening_;
+    std::function<void(MenuSound, int)> menuSound_;
+    // What the menu last sounded for: the level shown, the slice.
+    uint32_t soundedShown_ = 0;
+    std::optional<int> soundedSlice_;
+    void menuSounds();
     VrKeyboard keyboard_;
     Input last_;
     std::array<Pointed, kPointers> pointed_{};

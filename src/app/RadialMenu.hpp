@@ -2,10 +2,12 @@
 
 // The VR radial menu: a tree of items (each an action or a submenu) kept as
 // data, so what's in it is written in one place (App::radialMenu) and easy
-// to change. Shown as slices round a middle: up to kSlices to a ring; in a
-// submenu one of them goes back; a level with more pages (its last slice
-// turns the page). The middle is where pointing rests, choosing nothing; it
-// shows the submenu's name.
+// to change. Drawn as Second Life's pie menu is, so it's familiar: a disc
+// of kSlices slices, the first to the right and on counterclockwise, those
+// with nothing left empty. In a submenu the last slice (down and right)
+// goes back; a level with more pages turns the page in the one before it
+// (or the last, at the top). The middle is where pointing rests, choosing
+// nothing; it shows the submenu's name.
 //
 // It's pointed at by direction (a controller's stick, or where a ray meets
 // it from its middle) and chosen with choose(): an action runs (and the
@@ -16,6 +18,7 @@
 
 #include <glm/glm.hpp>
 
+#include <cstdint>
 #include <functional>
 #include <optional>
 #include <string>
@@ -81,14 +84,15 @@ public:
     {
         enum class Kind
         {
+            Empty,
             Item,
             NextPage,
             Back, // out of a submenu
         };
-        Kind kind = Kind::Item;
+        Kind kind = Kind::Empty;
         const MenuItem* item = nullptr;
         std::string label;
-        bool enabled = true;
+        bool enabled = false;
     };
 
     void setRoot(MenuItem root);
@@ -118,8 +122,9 @@ public:
     // Chooses what's pointed at (see the top); false if nothing was.
     bool choose();
 
-    // The slices of the level shown (its page), clockwise from the top; the
-    // middle's label (the submenu's name); which slice is pointed at.
+    // The slices of the level shown (its page; always kSlices of them),
+    // counterclockwise from the right; the middle's label (the submenu's
+    // name); which slice is pointed at.
     std::vector<Slot> slots() const;
     std::string title() const;
     std::optional<int> hovered() const { return hovered_; }
@@ -127,6 +132,9 @@ public:
     int page() const { return levels_.empty() ? 0 : levels_.back().page; }
     int pages() const;
     size_t depth() const { return levels_.size(); }
+    // Goes up each time a level's shown afresh (opened, into a submenu,
+    // back out, a page turned): for its sound.
+    uint32_t shown() const { return shown_; }
 
     render::Panel panel() const;
 
@@ -138,7 +146,6 @@ private:
     // Which slot a point on the panel (its pixels) is on (nothing in the
     // middle).
     std::optional<int> slotAt(glm::vec2 pixel) const;
-    glm::vec2 slotCenter(int slot, int count) const;
 
     MenuItem root_;
     bool open_ = false;
@@ -151,6 +158,7 @@ private:
     std::vector<Level> levels_;
     std::optional<int> hovered_;
     std::optional<glm::vec2> cursor_;
+    uint32_t shown_ = 0;
 };
 
 } // namespace viewer

@@ -11,6 +11,7 @@
 #include "viewer/text/TextLayout.hpp"
 
 #include <SDL3/SDL_error.h>
+#include <glm/gtc/constants.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -268,6 +269,78 @@ void Renderer::uploadLabels(SDL_GPUCommandBuffer* commands, const Scene& scene,
         }
         return false;
     };
+    // A piece of a ring (Panel::Wedge): rows from inside out (a softening
+    // pixel's fade, the inner edge, the outer, its fade), columns along the
+    // arc (the same at each end, unless it goes all the way round).
+    auto panelWedge = [&](const Panel::Wedge& w)
+    {
+        const text::Glyph* disc = glyphs_->disc(kTagCorner);
+        if(!disc)
+        {
+            return false;
+        }
+        const glm::vec2 mid = (disc->uv0 + disc->uv1) * 0.5f;
+        const float span = w.to - w.from;
+        if(span <= 0.0f || w.outer <= w.inner)
+        {
+            return true;
+        }
+        constexpr float kSoft = 1.0f; // pixels
+        const bool round = span >= glm::two_pi<float>() - 1e-4f;
+        const int steps =
+            std::max(1, static_cast<int>(std::ceil(span / glm::two_pi<float>() * 128.0f)));
+        const float radii[4] = {std::max(w.inner - kSoft, 0.0f), w.inner, w.outer, w.outer + kSoft};
+        const float rowAlpha[4] = {w.inner >= kSoft ? 0.0f : 1.0f, 1.0f, 1.0f, 0.0f};
+        const glm::vec4* rowColor[4] = {&w.innerColor, &w.innerColor, &w.outerColor, &w.outerColor};
+        const int columns = round ? steps + 1 : steps + 3;
+        std::vector<LabelVertex> grid;
+        grid.reserve(static_cast<size_t>(4 * columns));
+        for(int row = 0; row < 4; row++)
+        {
+            const float r = radii[row];
+            const float soft = kSoft / std::max(r, kSoft); // the fade's angle there
+            for(int column = 0; column < columns; column++)
+            {
+                float angle = 0.0f;
+                float alpha = rowAlpha[row];
+                if(round)
+                {
+                    angle = w.from + span * static_cast<float>(column) / static_cast<float>(steps);
+                }
+                else if(column == 0)
+                {
+                    angle = w.from - soft;
+                    alpha = 0.0f;
+                }
+                else if(column == columns - 1)
+                {
+                    angle = w.to + soft;
+                    alpha = 0.0f;
+                }
+                else
+                {
+                    angle =
+                        w.from + span * static_cast<float>(column - 1) / static_cast<float>(steps);
+                }
+                glm::vec4 color = *rowColor[row];
+                color.a *= alpha;
+                const glm::vec2 pixel = w.center + glm::vec2(std::cos(angle), -std::sin(angle)) * r;
+                grid.push_back({toClip(pixel, 0.0f), mid, packColor(color), 0});
+            }
+        }
+        for(int row = 0; row < 3; row++)
+        {
+            for(int column = 0; column + 1 < columns; column++)
+            {
+                const LabelVertex& a = grid[static_cast<size_t>(row * columns + column)];
+                const LabelVertex& b = grid[static_cast<size_t>(row * columns + column + 1)];
+                const LabelVertex& c = grid[static_cast<size_t>((row + 1) * columns + column)];
+                const LabelVertex& d = grid[static_cast<size_t>((row + 1) * columns + column + 1)];
+                vertices.insert(vertices.end(), {a, b, d, a, d, c});
+            }
+        }
+        return true;
+    };
     auto drawPanels = [&]
     {
         bool done = true;
@@ -280,6 +353,10 @@ void Renderer::uploadLabels(SDL_GPUCommandBuffer* commands, const Scene& scene,
                 const uint32_t first = static_cast<uint32_t>(vertices.size());
                 quad(glm::vec2(0.0f), p.size, glm::vec2(0.0f), glm::vec2(1.0f), 0xffffffffu, 0.0f);
                 labelImages_.push_back({first, 6, p.image});
+            }
+            for(const Panel::Wedge& w : p.wedges)
+            {
+                done = panelWedge(w) && done;
             }
             for(const Panel::Box& b : p.boxes)
             {
@@ -299,6 +376,22 @@ void Renderer::uploadLabels(SDL_GPUCommandBuffer* commands, const Scene& scene,
                 const uint32_t color = packColor(t.color);
                 const uint32_t white = packColor(glm::vec4(1.0f, 1.0f, 1.0f, t.color.a));
                 const glm::vec2 origin = t.center - layout.size * 0.5f;
+                if(t.shadow)
+                {
+                    // Soft: two steps down and right, each half dark.
+                    const uint32_t shade = packColor(glm::vec4(0.0f, 0.0f, 0.0f, t.color.a * 0.5f));
+                    for(const float step : {1.0f, 2.0f})
+                    {
+                        for(const text::PlacedGlyph& g : layout.glyphs)
+                        {
+                            if(!g.color)
+                            {
+                                quad(origin + g.position + glm::vec2(step), g.size, g.uv0, g.uv1,
+                                     shade, 0.0f);
+                            }
+                        }
+                    }
+                }
                 for(const text::PlacedGlyph& g : layout.glyphs)
                 {
                     quad(origin + g.position, g.size, g.uv0, g.uv1, g.color ? white : color, 0.0f,
