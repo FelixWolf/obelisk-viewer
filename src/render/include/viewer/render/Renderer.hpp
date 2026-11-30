@@ -516,6 +516,32 @@ private:
     std::shared_ptr<const OcclusionMap> occlusion_;
     uint64_t pickRequest_ = 0;
     std::optional<PickResult> pick_;
+    // Name tags as last laid out, for picking them: each one's pick id,
+    // point, and bubble (the view's pixels); the view they were laid out
+    // in, and where it's from.
+    struct LabelPick
+    {
+        uint64_t pickId = 0;
+        glm::vec3 anchor{0.0f};
+        glm::vec2 min{0.0f};
+        glm::vec2 max{0.0f};
+    };
+    std::vector<LabelPick> labelPicks_;
+    glm::mat4 labelViewProjection_{1.0f};
+    glm::vec2 labelSize_{0.0f};
+    glm::vec3 labelEye_{0.0f};
+    // The nearest name tag or impostor card along a pick's ray (worked out
+    // as it's asked; it wins if it's nearer than what the GPU hits).
+    struct CardHit
+    {
+        uint64_t pickId = 0;
+        float distance = 0.0f;
+        glm::vec3 position{0.0f};
+        glm::vec3 normal{0.0f};
+    };
+    std::optional<CardHit> cardHit(const Scene& scene, const PickRequest& request) const;
+    std::optional<CardHit> pickCard_;
+    glm::vec3 pickOrigin_{0.0f};
     SDL_GPUTexture* glowMask_ = nullptr;
     uint32_t glowMaskWidth_ = 0;
     uint32_t glowMaskHeight_ = 0;

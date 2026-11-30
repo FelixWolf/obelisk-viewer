@@ -110,9 +110,11 @@ struct Renderer::Pipelines
     SDL_GPUGraphicsPipeline* hudLegacy[2] = {};
     SDL_GPUGraphicsPipeline* hudPbr[2] = {};
     SDL_GPUGraphicsPipeline* hudComposite = nullptr;
-    // pick.frag: what a ray hits; [0] front faces only, as drawn (and as
-    // the official pick), [1] both sides (double-sided PBR materials).
-    SDL_GPUGraphicsPipeline* pick[2] = {};
+    // pick.frag: what a ray hits; [skinned * 2 + both sides]: front faces
+    // only, as drawn (and as the official pick), or both sides
+    // (double-sided PBR materials); unskinned or skinned (avatars' bodies,
+    // rigged mesh).
+    SDL_GPUGraphicsPipeline* pick[4] = {};
     // The highlighted prim: its visible pixels, then an outline around them.
     SDL_GPUGraphicsPipeline* outlineMask = nullptr;
     SDL_GPUGraphicsPipeline* outline = nullptr;
@@ -163,6 +165,7 @@ struct Renderer::Pipelines
                                           hudLegacy[1],  hudPbr[0],
                                           hudPbr[1],     hudComposite,
                                           pick[0],       pick[1],
+                                          pick[2],       pick[3],
                                           outlineMask,   outline,
                                           label,         occlusionReduce,
                                           glowMask,      glowMaskSkinned,

@@ -29,10 +29,12 @@ namespace viewer
 
 // Adds a tag per avatar (scene.camera must be set); `self` is our avatar.
 // The display name is green while they speak; `voice` gives their
-// indicator (nothing: not in voice).
+// indicator (nothing: not in voice). `pickId` gives the id a tag is picked
+// as (render::Label::pickId; nothing: not picked).
 void addNameTags(render::Scene& scene, const world::World& world, const AvatarView& avatars,
                  AvatarNames& names, LocalChat& chat, const Uuid& self, uint64_t originHandle,
                  LocalChat::Clock::time_point now,
-                 const std::function<std::optional<render::VoiceMark>(const Uuid&)>& voice);
+                 const std::function<std::optional<render::VoiceMark>(const Uuid&)>& voice,
+                 const std::function<uint64_t(const world::ObjectKey&)>& pickId = {});
 
 } // namespace viewer

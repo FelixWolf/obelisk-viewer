@@ -150,7 +150,8 @@ void addChatLines(render::Label& label, const LocalChat::Bubble& bubble, bool se
 void addNameTags(render::Scene& scene, const world::World& world, const AvatarView& avatars,
                  AvatarNames& names, LocalChat& chat, const Uuid& self, uint64_t originHandle,
                  LocalChat::Clock::time_point now,
-                 const std::function<std::optional<render::VoiceMark>(const Uuid&)>& voice)
+                 const std::function<std::optional<render::VoiceMark>(const Uuid&)>& voice,
+                 const std::function<uint64_t(const world::ObjectKey&)>& pickId)
 {
     const render::Camera& camera = scene.camera;
     const glm::vec3 forward = glm::normalize(camera.target - camera.position);
@@ -285,6 +286,7 @@ void addNameTags(render::Scene& scene, const world::World& world, const AvatarVi
         label.background = kBubble;
         label.background.a *= alpha;
         label.raise = kRaise;
+        label.pickId = pickId ? pickId(key) : 0; // a click on it is on them
         scene.labels.push_back(std::move(label));
     }
 }

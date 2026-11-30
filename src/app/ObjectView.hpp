@@ -101,6 +101,9 @@ public:
         int face = 0;
     };
     std::optional<PickedFace> resolvePick(uint64_t pickId) const;
+    // The pick id that stands for an object (its face 0): for what's drawn
+    // elsewhere and picked as it (avatars' bodies, name tags, impostors).
+    uint64_t pickIdOf(const world::ObjectKey& key);
     // An object's frame (position and rotation) in the scene, or in HUD
     // space for HUD attachments.
     std::optional<glm::mat4> objectFrame(const world::Object& object, const world::World& world,

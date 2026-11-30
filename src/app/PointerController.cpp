@@ -52,15 +52,20 @@ void PointerController::update(render::Renderer& renderer, const world::World& w
         {
             return std::nullopt;
         }
-        const world::Object& root = ObjectView::linkRoot(*object, world);
         Hover hover;
         hover.key = picked->key;
         hover.face = picked->face;
         hover.hud = hit.hud;
+        hover.hit = hit;
+        if(object->type == world::ObjectType::Avatar)
+        {
+            // Someone (their body, name tag or impostor): not their seat's.
+            return hover;
+        }
+        const world::Object& root = ObjectView::linkRoot(*object, world);
         hover.touchable = ObjectView::touchable(*object, root);
         hover.clickAction = ObjectView::clickAction(*object, root);
         hover.attachment = root.parentId != 0; // its root sits on an avatar
-        hover.hit = hit;
         return hover;
     };
     hover_ = hoverOf(*result);

@@ -724,6 +724,7 @@ void ObjectView::addRigged(render::Scene& scene, const world::World& world,
             render::ObjectDraw shadow = scene.objects[i];
             shadow.joints = shadowPalette;
             shadow.shadowOnly = true;
+            shadow.pickId = 0; // (the one in view is picked)
             shadow.castsShadow = true;
             shadow.glow = 0.0f;
             scene.objects.push_back(shadow);
@@ -867,6 +868,10 @@ void ObjectView::addRigged(render::Scene& scene, const world::World& world,
         draw.layer = layer;
         draw.shadowOnly = shadowOnly;
         draw.glow = face.glow;
+        // Picked as posed (as a prim's faces are), unless it ignores clicks.
+        draw.pickId = object.clickAction != world::ClickAction::Ignore
+                          ? pickIdOf({object.region, object.localId}) | f
+                          : 0;
         if(faceReport)
         {
             faceReport->pbr = pbr;
@@ -963,6 +968,11 @@ uint8_t ObjectView::clickAction(const world::Object& object, const world::Object
     }
     const uint8_t rootAction = root.clickAction;
     return rootAction != world::ClickAction::Disabled ? rootAction : world::ClickAction::Touch;
+}
+
+uint64_t ObjectView::pickIdOf(const world::ObjectKey& key)
+{
+    return static_cast<uint64_t>(key.localId) << 32 | pickRegion(key.region) << 8;
 }
 
 uint64_t ObjectView::pickRegion(uint64_t region)
