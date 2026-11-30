@@ -60,6 +60,7 @@
 #include "viewer/core/ProcessLock.hpp"
 #include "viewer/image/J2kDecoder.hpp"
 #include "viewer/net/HttpClient.hpp"
+#include "viewer/net/Osc.hpp"
 #include "viewer/render/Renderer.hpp"
 #include "viewer/session/Session.hpp"
 #include "viewer/ui/ImGuiLayer.hpp"
@@ -472,6 +473,13 @@ private:
     bool pushToTalk_ = false;
     bool voiceFromAvatar_ = false;
     void updateVoice();
+    // OSC (osc.*): its socket, open while it's on; (re)opened when its
+    // settings change, and what's arrived taken once a frame.
+    std::optional<net::osc::Socket> osc_;
+    bool oscHeard_ = false;   // logged the first message since it opened
+    bool oscRefused_ = false; // logged the first datagram that wasn't OSC
+    void openOsc();
+    void updateOsc();
     // V, on the desktop.
     void voiceKeyEvent(const SDL_Event& event, bool consumed);
     void setMicrophone(bool on);

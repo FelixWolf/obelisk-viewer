@@ -768,7 +768,8 @@ std::unique_ptr<App> App::create(const AppOptions& options, std::unique_ptr<Sett
     app->applySettings({std::string(setting::kAvatarMaxComplexity.name),
                         std::string(setting::kAvatarMaxFull.name),
                         std::string(setting::kImpostorVrDistance.name),
-                        std::string(setting::kSelectDistance.name)});
+                        std::string(setting::kSelectDistance.name),
+                        std::string(setting::kOsc.name)});
     {
         // Media on prims: the media host beside us (where it's built). Its
         // engine locks the folder it's given for one process, so each
@@ -1199,6 +1200,10 @@ void App::applySettings(const std::vector<std::string>& names)
         {
             developer_ = s.get(kDeveloper);
         }
+        else if(name == kOsc.name || name == kOscListenPort.name || name == kOscSendPort.name)
+        {
+            openOsc();
+        }
         else if(name == kTheme.name)
         {
             if(gui_)
@@ -1207,6 +1212,65 @@ void App::applySettings(const std::vector<std::string>& names)
             }
         }
         // The rest (restart: true) are read only at the start (create).
+    }
+}
+
+void App::openOsc()
+{
+    using namespace setting;
+    const Settings& s = *settings_;
+    const bool on = s.get(kOsc);
+    const auto listen = static_cast<uint16_t>(s.get(kOscListenPort));
+    const auto send = static_cast<uint16_t>(s.get(kOscSendPort));
+    if(osc_ && on && osc_->listenPort() == listen && osc_->sendPort() == send)
+    {
+        return; // as it is
+    }
+    if(osc_)
+    {
+        osc_.reset();
+        log::info("osc: closed");
+    }
+    if(!on)
+    {
+        return;
+    }
+    auto socket = net::osc::Socket::open(listen, send);
+    if(!socket)
+    {
+        log::warn("osc: couldn't listen on 127.0.0.1:{}: {}", listen, socket.error());
+        return;
+    }
+    osc_ = std::move(*socket);
+    oscHeard_ = false;
+    oscRefused_ = false;
+    log::info("osc: listening on 127.0.0.1:{}, sending to 127.0.0.1:{}", listen, send);
+}
+
+void App::updateOsc()
+{
+    if(!osc_)
+    {
+        return;
+    }
+    net::osc::Socket::Received received = osc_->receive();
+    if(received.refused > 0 && !oscRefused_)
+    {
+        oscRefused_ = true;
+        log::warn("osc: ignoring a datagram that isn't OSC ({}); others are ignored quietly",
+                  received.lastError);
+    }
+    for(const net::osc::Packet& packet : received.packets)
+    {
+        for(const net::osc::Message& message : packet.messages)
+        {
+            if(!oscHeard_)
+            {
+                oscHeard_ = true;
+                log::info("osc: first message: {}", net::osc::describe(message));
+            }
+            // Nothing answers to OSC addresses yet.
+        }
     }
 }
 
@@ -1383,6 +1447,7 @@ int App::run()
         // Keep the session going even while minimized.
         updateSession();
         updateVoice();
+        updateOsc();
         updateMainMenu();
         // Settings changed (the Settings tab, the Media tab's volume): in
         // effect now, and saved a moment later.

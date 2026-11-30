@@ -1,6 +1,7 @@
 add_library(viewer_net STATIC
   HttpClient.cpp
   UdpSocket.cpp
+  Osc.cpp
   CurlHttpClient.cpp # defines createHttpClient(); swap this file to change backend
 )
 add_library(viewer::net ALIAS viewer_net)
