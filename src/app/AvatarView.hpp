@@ -118,6 +118,11 @@ public:
     // the arm straight out from there (the longer arm's); known when its
     // eye height is.
     std::optional<float> reach(const world::Object& avatar) const;
+    // Unanimated, where the index fingertip is from the wrist (0 left, 1
+    // right), in the wrist's axes: a finger an animation curls still gives
+    // the straight one's. Known when its eye height is, and it has the
+    // index finger's bones.
+    std::optional<glm::vec3> indexTip(const world::Object& avatar, size_t hand) const;
     // A joint's position as posed (scene coordinates); nothing for an
     // avatar not posed yet or an unknown joint.
     std::optional<glm::vec3> jointPosition(const world::Object& avatar, const world::World& world,
@@ -327,6 +332,7 @@ private:
         float eyesForward = 0.0f;     // unanimated: how far the eyes are ahead of the pelvis
         float eyeHeight = 0.0f;       // unanimated: how high the eyes are above the feet
         float reach = 0.0f;           // unanimated: eyes to shoulder, and the arm to the wrist
+        std::array<std::optional<glm::vec3>, 2> indexTips; // unanimated: from the wrists
         bool hasEyes = false;
         uint64_t seen = 0; // frame last updated
         world::ObjectKey key;

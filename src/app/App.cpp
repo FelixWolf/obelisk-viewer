@@ -6243,7 +6243,9 @@ void App::updateControls(render::Scene& scene)
             }
             const xr::Pose aim = vrHandToScene(hand.aim);
             p.active = true;
-            p.origin = aim.position;
+            // From our avatar's index fingertip (as it is unanimated), along
+            // the controller's aim.
+            p.origin = vrFingertip(h).value_or(aim.position);
             p.direction = glm::normalize(aim.orientation * glm::vec3(1.0f, 0.0f, 0.0f));
             vrTrigger_[h] = hand.trigger > (vrTrigger_[h] ? 0.4f : 0.7f);
             p.button = vrTrigger_[h];
@@ -6547,6 +6549,51 @@ void App::updateIk(const render::Scene& scene, const std::optional<PointerContro
                   scene.camera.target - scene.camera.position);
 }
 
+xr::Pose App::vrWrist(size_t h) const
+{
+    // The wrist a little behind the grip, the hand turned from the grip's
+    // axes to the wrist's. The grip's +X (OpenXR's -Z) runs through the
+    // closed fist from the little finger to the thumb, its -Y (OpenXR's +X)
+    // is the left palm's normal and its +Y the right's; so the knuckles'
+    // line (the wrist's +X, pinky to index) lies along the grip's +X, the
+    // palm (the wrist's -Z) faces the way the spec says, and the fingers
+    // (the wrist's +Y on the left, -Y on the right) come out along the
+    // grip's -Z, across the handle.
+    constexpr float kWristBehindGrip = 0.08f;
+    static const std::array<glm::quat, 2> kGripToWrist = {
+        glm::quat_cast(glm::mat3(glm::vec3(1, 0, 0), glm::vec3(0, 0, -1), glm::vec3(0, 1, 0))),
+        glm::quat_cast(glm::mat3(glm::vec3(1, 0, 0), glm::vec3(0, 0, 1), glm::vec3(0, -1, 0)))};
+    const xr::HeadsetFrame::Hand& hand = headsetFrame_->hands[h];
+    const xr::Pose grip = vrHandToScene(hand.grip);
+    const glm::quat held = glm::normalize(grip.orientation * kGripToWrist[h]);
+    // Across the handle the fingers point down a little from the laser (as
+    // far as the handle leans): swung onto the aim's +X, they point along it.
+    const glm::vec3 out(0.0f, h == 0 ? 1.0f : -1.0f, 0.0f);
+    const glm::vec3 across = held * out;
+    const glm::vec3 points = vrHandToScene(hand.aim).orientation * glm::vec3(1.0f, 0.0f, 0.0f);
+    // (the shortest turn from one to the other; none if they're opposed)
+    const float along = glm::dot(across, points);
+    const glm::vec3 axis = glm::cross(across, points);
+    const glm::quat swing = along > -0.99f
+                                ? glm::normalize(glm::quat(1.0f + along, axis.x, axis.y, axis.z))
+                                : glm::quat(1.0f, 0.0f, 0.0f, 0.0f);
+    const glm::quat wrist = glm::normalize(swing * held);
+    return {grip.position - wrist * out * (kWristBehindGrip * vr_.handScale), wrist};
+}
+
+std::optional<glm::vec3> App::vrFingertip(size_t h) const
+{
+    const world::Object* me =
+        world_ && agentKey_ ? world_->object(agentKey_->region, agentKey_->localId) : nullptr;
+    const auto tip = me && avatars_ ? avatars_->indexTip(*me, h) : std::nullopt;
+    if(!tip)
+    {
+        return std::nullopt;
+    }
+    const xr::Pose wrist = vrWrist(h);
+    return wrist.position + wrist.orientation * *tip;
+}
+
 void App::updateVrIk(const render::Scene& scene, const Uuid& self)
 {
     const world::Object* me =
@@ -6572,29 +6619,19 @@ void App::updateVrIk(const render::Scene& scene, const Uuid& self)
         goals.head = avatar::IkGoals::Effector{c.position - head * *eyes, head, 1.0f};
     }
 
-    // The hands where the controllers are: the wrist a little behind the
-    // grip, the hand turned from the grip's axes (it holds along +X, palm
-    // inwards) to the wrist's (fingers out along +Y on the left, -Y on the
-    // right, palm down).
-    constexpr float kWristBehindGrip = 0.08f;
-    static const std::array<glm::quat, 2> kGripToWrist = {
-        glm::quat_cast(glm::mat3(glm::vec3(0, 0, 1), glm::vec3(1, 0, 0), glm::vec3(0, 1, 0))),
-        glm::quat_cast(glm::mat3(glm::vec3(0, 0, 1), glm::vec3(-1, 0, 0), glm::vec3(0, -1, 0)))};
+    // The hands where the controllers are.
     const std::array<int, 2> wrists = {skeleton.find("mWristLeft"), skeleton.find("mWristRight")};
     for(size_t h = 0; h < 2; h++)
     {
-        const xr::HeadsetFrame::Hand& hand = headsetFrame_->hands[h];
-        if(!hand.tracked || wrists[h] < 0)
+        if(!headsetFrame_->hands[h].tracked || wrists[h] < 0)
         {
             continue;
         }
-        const xr::Pose grip = vrHandToScene(hand.grip);
-        const glm::quat wrist = glm::normalize(grip.orientation * kGripToWrist[h]);
-        const glm::vec3 fingers = wrist * glm::vec3(0.0f, h == 0 ? 1.0f : -1.0f, 0.0f);
+        const xr::Pose wrist = vrWrist(h);
         avatar::IkGoals::Chain chain;
         chain.joint = wrists[h];
         chain.length = 3;
-        chain.goal = {grip.position - fingers * (kWristBehindGrip * vr_.handScale), wrist, 1.0f};
+        chain.goal = {wrist.position, wrist.orientation, 1.0f};
         chain.limits = false; // the hands go where the wearer's do
         goals.chains.push_back(chain);
     }

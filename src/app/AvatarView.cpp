@@ -172,6 +172,16 @@ std::optional<float> AvatarView::eyeHeight(const world::Object& avatar) const
     return it->second.eyeHeight;
 }
 
+std::optional<glm::vec3> AvatarView::indexTip(const world::Object& avatar, size_t hand) const
+{
+    const auto it = avatars_.find(avatar.id);
+    if(it == avatars_.end() || !it->second.hasEyes || hand > 1)
+    {
+        return std::nullopt;
+    }
+    return it->second.indexTips[hand];
+}
+
 std::optional<float> AvatarView::reach(const world::Object& avatar) const
 {
     const auto it = avatars_.find(avatar.id);
@@ -1007,6 +1017,25 @@ void AvatarView::pose(Avatar& a, const avatar::Shape& shape, const world::World&
                     a.reach = std::max(a.reach, glm::length(at(arm[0]) - between(rest)) +
                                                     glm::length(at(arm[1]) - at(arm[0])) +
                                                     glm::length(at(arm[2]) - at(arm[1])));
+                }
+                // The index fingertips: past the last knuckle by about
+                // three quarters of the bone before it (the last bone's
+                // length; the skeleton keeps no bones' ends).
+                for(size_t h = 0; h < 2; h++)
+                {
+                    const char* side = h == 0 ? "Left" : "Right";
+                    const int wrist = base_.skeleton.find(std::string("mWrist") + side);
+                    const int middle = base_.skeleton.find(std::string("mHandIndex2") + side);
+                    const int last = base_.skeleton.find(std::string("mHandIndex3") + side);
+                    a.indexTips[h].reset();
+                    if(wrist < 0 || middle < 0 || last < 0)
+                    {
+                        continue;
+                    }
+                    auto at = [&](int j) { return rest[static_cast<size_t>(j)].position; };
+                    const glm::vec3 tip = at(last) + (at(last) - at(middle)) * 0.75f;
+                    const avatar::JointFrame& w = rest[static_cast<size_t>(wrist)];
+                    a.indexTips[h] = glm::inverse(w.rotation) * (tip - w.position);
                 }
                 if(ikJoints_.head >= 0)
                 {
