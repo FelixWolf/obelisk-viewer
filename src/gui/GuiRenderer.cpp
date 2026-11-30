@@ -153,6 +153,7 @@ Renderer::~Renderer()
             }
         }
     }
+    releaseRetired();
     for(SDL_GPUTexture* t : layers_)
     {
         SDL_ReleaseGPUTexture(device_, t);
@@ -351,6 +352,7 @@ bool Renderer::create(SDL_GPUTextureFormat windowFormat)
 void Renderer::begin(glm::ivec2 size)
 {
     size_ = size;
+    releaseRetired();
     // Pixels (y down) to clip space (y up).
     projection_ =
         glm::ortho(0.0f, static_cast<float>(size.x), static_cast<float>(size.y), 0.0f, -1.0f, 1.0f);
@@ -373,6 +375,17 @@ void Renderer::begin(glm::ivec2 size)
                         {{w, h}, white, {1.0f, 1.0f}},
                         {{0.0f, h}, white, {0.0f, 1.0f}}};
     screen_.indices = {0, 1, 2, 0, 2, 3};
+}
+
+void Renderer::releaseRetired()
+{
+    // The GPU lets go of them once frames using them are done.
+    for(SDL_GPUTexture* t : released_)
+    {
+        std::erase_if(uploads_, [&](const Upload& u) { return u.texture == t; });
+        SDL_ReleaseGPUTexture(device_, t);
+    }
+    released_.clear();
 }
 
 Rml::CompiledGeometryHandle Renderer::CompileGeometry(Rml::Span<const Rml::Vertex> vertices,
@@ -553,9 +566,10 @@ void Renderer::ReleaseTexture(Rml::TextureHandle texture)
     }
     if(t->texture)
     {
-        std::erase_if(uploads_, [&](const Upload& u) { return u.texture == t->texture; });
-        // The GPU lets go of it once frames using it are done.
-        SDL_ReleaseGPUTexture(device_, t->texture);
+        // Not yet: draws already made this frame may sample it (RmlUi
+        // regrows a font's atlas mid-Render, releasing the old one after
+        // earlier text drew with it). begin() lets go of it.
+        released_.push_back(t->texture);
     }
     delete t; // the app's images are the app's
 }
