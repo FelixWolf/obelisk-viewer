@@ -196,6 +196,7 @@ private:
     };
     struct Pipelines;
 
+    void releaseRetired();
     Texture* makeTexture(glm::ivec2 size, std::vector<uint8_t> pixels);
     void add(Draw::Kind kind, const Geometry& geometry, Rml::Vector2f translation);
     // Draws' clip-mask state as it is now.
@@ -247,6 +248,11 @@ private:
     std::vector<Gradient> gradients_;
     // Textures made since the last record(), to be uploaded by the next.
     std::vector<Upload> uploads_;
+    // Textures RmlUi let go of while this frame's draws may still name them
+    // (a font atlas regrown mid-Render): released at the next begin(), once
+    // record() has put them in a command buffer (SDL then holds them until
+    // it's done).
+    std::vector<SDL_GPUTexture*> released_;
 
     // Kept and grown: the frame's vertices and indices on the GPU.
     SDL_GPUBuffer* vertexBuffer_ = nullptr;
