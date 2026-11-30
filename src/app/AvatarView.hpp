@@ -88,6 +88,9 @@ public:
     // for VR), applied on top of its animation from the next pose; none:
     // just the animation.
     void setIk(const Uuid& avatar, std::optional<avatar::IkGoals> goals);
+    // Morphs set for an avatar (ours: eye tracking's eyelids), by parameter
+    // id, over what its animations' expressions set; empty: none.
+    void setMorphs(const Uuid& avatar, std::map<int, float> weights);
     // First person for an avatar (ours; none: nobody): its head (and every
     // joint below it) scaled to nothing from the next pose, which shrinks
     // the body's head and rigged mesh on it alike, and the attachments on
@@ -307,6 +310,7 @@ private:
         std::unordered_map<Uuid, int32_t> started; // animation -> sequence
         std::vector<avatar::JointPose> pose;
         std::array<ExpressedPart, std::size(avatar::kBodyParts)> expressed;
+        std::map<int, float> morphs;   // setMorphs', copied as it's posed
         std::vector<glm::mat4> joints; // posed this frame, relative to the root
         std::array<std::vector<glm::mat4>, std::size(avatar::kBodyParts)> palettes;
         // First person: as above, the head not shrunk (for the shadow).
@@ -409,6 +413,7 @@ private:
     avatar::PhysicsRig physicsRig_;
     bool physicsOn_ = true;
     std::unordered_map<Uuid, avatar::IkGoals> ikGoals_; // scene coordinates
+    std::unordered_map<Uuid, std::map<int, float>> morphs_;
     std::optional<Uuid> firstPerson_;
     std::vector<int> headJoints_; // mHead and below
     render::Renderer& renderer_;

@@ -370,7 +370,7 @@ void lookAt(const BaseAvatar& base, const Shape& shape, const IkJoints& j, const
     // The eyes the rest of the way, a little, from where the head faces.
     frames = poseFrames(base, shape, pose);
     const glm::quat head = frames[static_cast<size_t>(j.head)].rotation;
-    for(const int eye : {j.eyeLeft, j.eyeRight})
+    for(const int eye : {j.eyeLeft, j.eyeRight, j.eyeAltLeft, j.eyeAltRight})
     {
         if(eye < 0)
         {
@@ -381,6 +381,81 @@ void lookAt(const BaseAvatar& base, const Shape& shape, const IkJoints& j, const
         const glm::quat turn = constrain(arc(forward, target - e.position), kEyeLimit);
         const glm::quat world = nlerp(identity, turn, weight) * head;
         set(eye, glm::normalize(glm::inverse(parentRotation(frames, skeleton, eye)) * world));
+    }
+}
+
+// Eye tracking's gaze: the eyes turned from where the head faces, each
+// towards its direction (or the point they meet at), as far as eyes go.
+void gaze(const BaseAvatar& base, const Shape& shape, const IkJoints& j, const IkGoals::Gaze& g,
+          std::vector<JointPose>& pose)
+{
+    const Skeleton& skeleton = base.skeleton;
+    const float weight = std::clamp(g.weight, 0.0f, 1.0f);
+    if(j.head < 0 || j.eyeLeft < 0 || j.eyeRight < 0 || weight <= 0.0f)
+    {
+        return;
+    }
+    // Further than eyes turn (about 50 degrees) looks wrong on an avatar's.
+    constexpr float kTrackedEyeLimit = glm::radians(45.0f);
+    const std::vector<JointFrame> frames = poseFrames(base, shape, pose);
+    const glm::quat head = frames[static_cast<size_t>(j.head)].rotation;
+    const glm::vec3 forward = head * glm::vec3(1.0f, 0.0f, 0.0f);
+    const glm::vec3 between = (frames[static_cast<size_t>(j.eyeLeft)].position +
+                               frames[static_cast<size_t>(j.eyeRight)].position) *
+                              0.5f;
+    const glm::vec3 average = g.left + g.right;
+    const std::optional<glm::vec3> point =
+        g.distance && glm::length(average) > 1e-4f
+            ? std::optional(between + head * glm::normalize(average) * std::max(*g.distance, 0.05f))
+            : std::nullopt;
+    for(const auto& [eye, direction] :
+        {std::pair{j.eyeLeft, g.left}, std::pair{j.eyeRight, g.right},
+         std::pair{j.eyeAltLeft, g.left}, std::pair{j.eyeAltRight, g.right}})
+    {
+        if(eye < 0)
+        {
+            continue;
+        }
+        const JointFrame& e = frames[static_cast<size_t>(eye)];
+        const glm::vec3 toward = point ? *point - e.position : head * direction;
+        if(glm::length(toward) < 1e-4f)
+        {
+            continue;
+        }
+        const glm::quat world = constrain(arc(forward, toward), kTrackedEyeLimit) * head;
+        const glm::quat local =
+            glm::normalize(glm::inverse(parentRotation(frames, skeleton, eye)) * world);
+        JointPose& p = pose[static_cast<size_t>(eye)];
+        p.rotation = glm::slerp(localOf(pose, skeleton, eye), local, weight);
+    }
+}
+
+// Eye tracking's eyelids: Bento's lid bones turned shut.
+void lids(const BaseAvatar& base, const IkJoints& j, const IkGoals::Lids& l,
+          std::vector<JointPose>& pose)
+{
+    const Skeleton& skeleton = base.skeleton;
+    const float weight = std::clamp(l.weight, 0.0f, 1.0f);
+    const float closed = l.closed; // past 1 (or below 0): further, as asked
+    if(weight <= 0.0f)
+    {
+        return;
+    }
+    // About +Y (left): positive turns forward down (the upper lid shutting),
+    // negative up (the lower).
+    const glm::vec3 left(0.0f, 1.0f, 0.0f);
+    for(const auto& [lid, angle] :
+        {std::pair{j.lidUpperLeft, l.upper}, std::pair{j.lidUpperRight, l.upper},
+         std::pair{j.lidLowerLeft, -l.lower}, std::pair{j.lidLowerRight, -l.lower}})
+    {
+        if(lid < 0)
+        {
+            continue;
+        }
+        const glm::quat local = skeleton.joints[static_cast<size_t>(lid)].rotation *
+                                glm::angleAxis(angle * closed, left);
+        JointPose& p = pose[static_cast<size_t>(lid)];
+        p.rotation = glm::normalize(glm::slerp(localOf(pose, skeleton, lid), local, weight));
     }
 }
 
@@ -487,6 +562,12 @@ IkJoints IkJoints::find(const Skeleton& skeleton)
     j.head = skeleton.find("mHead");
     j.eyeLeft = skeleton.find("mEyeLeft");
     j.eyeRight = skeleton.find("mEyeRight");
+    j.eyeAltLeft = skeleton.find("mFaceEyeAltLeft");
+    j.eyeAltRight = skeleton.find("mFaceEyeAltRight");
+    j.lidUpperLeft = skeleton.find("mFaceEyeLidUpperLeft");
+    j.lidLowerLeft = skeleton.find("mFaceEyeLidLowerLeft");
+    j.lidUpperRight = skeleton.find("mFaceEyeLidUpperRight");
+    j.lidLowerRight = skeleton.find("mFaceEyeLidLowerRight");
     j.leftArm = {skeleton.find("mShoulderLeft"), skeleton.find("mElbowLeft"),
                  skeleton.find("mWristLeft")};
     j.rightArm = {skeleton.find("mShoulderRight"), skeleton.find("mElbowRight"),
@@ -530,6 +611,14 @@ void applyIk(const BaseAvatar& base, const Shape& shape, const IkJoints& joints,
     for(const IkGoals::Chain& c : goals.chains)
     {
         solveChain(base, shape, joints, c, pose);
+    }
+    if(goals.gaze)
+    {
+        gaze(base, shape, joints, *goals.gaze, pose);
+    }
+    if(goals.lids)
+    {
+        lids(base, joints, *goals.lids, pose);
     }
 }
 

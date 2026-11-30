@@ -147,3 +147,47 @@ TEST_CASE("OSC input: posing bones")
     in.clear();
     CHECK(in.bones().empty());
 }
+
+TEST_CASE("OSC input: eye tracking, from VRChat's axes to ours")
+{
+    auto near = [](const glm::vec3& a, const glm::vec3& b) { return glm::length(a - b) < 1e-4f; };
+    OscInput in;
+    CHECK_FALSE(in.gaze());
+
+    // Pitch down and yaw right positive: 90 right is our -Y, 90 down -Z.
+    CHECK(in.handle({"/tracking/eye/CenterPitchYaw", {0.0f, 90.0f}}));
+    CHECK(near(in.gaze()->left, {0.0f, -1.0f, 0.0f}));
+    CHECK(near(in.gaze()->right, {0.0f, -1.0f, 0.0f}));
+    CHECK_FALSE(in.gaze()->distance);
+    CHECK(in.handle({"/tracking/eye/CenterPitchYawDist", {90.0f, 0.0f, 0.5f}}));
+    CHECK(near(in.gaze()->left, {0.0f, 0.0f, -1.0f}));
+    CHECK(in.gaze()->distance == 0.5f);
+
+    // Unity's +X right, +Y up, +Z forward as our +X forward, +Y left, +Z up.
+    CHECK(in.handle(
+        {"/tracking/eye/CenterVec", {osc::ArrayBegin{}, 1.0f, 0.0f, 0.0f, osc::ArrayEnd{}}}));
+    CHECK(near(in.gaze()->left, {0.0f, -1.0f, 0.0f}));
+    CHECK(in.handle({"/tracking/eye/CenterVecFull", {0.0f, 0.0f, 2.0f}}));
+    CHECK(near(in.gaze()->left, {1.0f, 0.0f, 0.0f}));
+    CHECK(in.gaze()->distance == doctest::Approx(2.0f));
+
+    CHECK(in.handle({"/tracking/eye/LeftRightPitchYaw", {0.0f, -10.0f, 0.0f, 10.0f}}));
+    CHECK(in.gaze()->left.y > 0.0f);  // the left eye looks left
+    CHECK(in.gaze()->right.y < 0.0f); // the right one right: cross-eyed
+    CHECK(in.handle({"/tracking/eye/LeftRightVec", {0.0f, 1.0f, 0.0f, 0.0f, -1.0f, 0.0f}}));
+    CHECK(near(in.gaze()->left, {0.0f, 0.0f, 1.0f}));
+    CHECK(near(in.gaze()->right, {0.0f, 0.0f, -1.0f}));
+    CHECK(in.gazeCount() == 6);
+
+    CHECK_FALSE(in.handle({"/tracking/eye/CenterVec", {0.0f, 0.0f, 0.0f}})); // no direction
+    CHECK_FALSE(in.handle({"/tracking/eye/CenterPitchYaw", {1.0f}}));
+    CHECK_FALSE(in.handle({"/tracking/eye/centerpitchyaw", {1.0f, 2.0f}})); // case matters
+    CHECK(in.gazeCount() == 6);
+
+    CHECK(in.handle({"/tracking/eye/EyesClosedAmount", {0.25f}}));
+    CHECK(in.eyesClosed() == 0.25f);
+    // Not limited: past 1 turns mesh heads' lids further.
+    CHECK(in.handle({"/tracking/eye/EyesClosedAmount", {1.5f}}));
+    CHECK(in.eyesClosed() == 1.5f);
+    CHECK(in.eyesClosedCount() == 2);
+}

@@ -20,6 +20,15 @@
 // avatar's root: +X forward, +Y left, +Z up) until nil (N) lets go of it.
 // Vectors may come as arrays ([...]) or not.
 //
+// Eye tracking, in VRChat's addresses: /tracking/eye/CenterPitchYaw
+// (pitch, yaw: degrees, down and right positive), CenterPitchYawDist (and
+// the distance the eyes meet at, meters), CenterVec (x, y, z in the head's
+// Unity axes: +X right, +Y up, +Z forward), CenterVecFull (its length the
+// distance), LeftRightPitchYaw (left pitch, yaw, right pitch, yaw),
+// LeftRightVec (left x, y, z, right x, y, z), and EyesClosedAmount (0 open
+// to 1 closed; beyond, as far as it says, for mesh heads' lids). Each bumps a count, so the app can
+// tell when they stop.
+//
 // A message with no arguments to an address we answer (the bones', a
 // gesture's, /avatar/global, /avatar/position, /avatar/rotation,
 // /avatar/region) asks for its value (takeRequests()).
@@ -112,11 +121,27 @@ public:
     };
     const std::map<std::string, Bone>& bones() const { return bones_; }
 
+    // Eye tracking: each eye's direction in the head's space (as the
+    // avatar's: +X forward, +Y left, +Z up), and where they meet if a
+    // distance came; how closed the eyes are. Counts of the messages that
+    // set them.
+    struct Gaze
+    {
+        glm::vec3 left{1.0f, 0.0f, 0.0f};
+        glm::vec3 right{1.0f, 0.0f, 0.0f};
+        std::optional<float> distance;
+    };
+    const std::optional<Gaze>& gaze() const { return gaze_; }
+    uint64_t gazeCount() const { return gazeCount_; }
+    std::optional<float> eyesClosed() const { return eyesClosed_; }
+    uint64_t eyesClosedCount() const { return eyesClosedCount_; }
+
     // Addresses asked for, in order.
     std::vector<std::string> takeRequests() { return std::exchange(requests_, {}); }
 
 private:
     bool handleAvatar(std::string_view address, std::span<const net::osc::Argument> args);
+    bool handleEyes(std::string_view address, std::span<const net::osc::Argument> args);
 
     float vertical_ = 0.0f;
     float horizontal_ = 0.0f;
@@ -143,6 +168,10 @@ private:
     std::vector<GesturePress> gestures_;
     std::map<std::string, Bone> bones_;
     std::vector<std::string> requests_;
+    std::optional<Gaze> gaze_;
+    uint64_t gazeCount_ = 0;
+    std::optional<float> eyesClosed_;
+    uint64_t eyesClosedCount_ = 0;
 };
 
 } // namespace viewer
