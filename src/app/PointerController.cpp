@@ -36,7 +36,7 @@ void PointerController::aim(render::Scene& scene, const std::optional<Ray>& ray)
 }
 
 void PointerController::update(render::Renderer& renderer, const world::World& world,
-                               const ObjectView& objects)
+                               const ObjectView& objects, std::optional<glm::vec3> from)
 {
     const auto result = renderer.takePick();
     if(!result || !aimed_)
@@ -55,6 +55,23 @@ void PointerController::update(render::Renderer& renderer, const world::World& w
         Hover hover;
         hover.key = picked->key;
         hover.face = picked->face;
+        if(!hit.hud && from && glm::length(hit.position - *from) > selectDistance_)
+        {
+            // Too far: only someone (what they wear is them), as far as
+            // they're seen.
+            for(int depth = 0; object->type != world::ObjectType::Avatar; depth++)
+            {
+                object = object->parentId != 0 && depth < 16
+                             ? world.object(object->region, object->parentId)
+                             : nullptr;
+                if(!object)
+                {
+                    return std::nullopt;
+                }
+            }
+            hover.key = {object->region, object->localId};
+            hover.face = 0;
+        }
         hover.hud = hit.hud;
         hover.hit = hit;
         if(object->type == world::ObjectType::Avatar)

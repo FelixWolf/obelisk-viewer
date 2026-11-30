@@ -338,6 +338,17 @@ std::vector<SettingDefinition> viewerSettings()
                        .label = "Theme",
                        .description = "The colours of the menus and pages.",
                        .choices = {{"default", "Default"}, {"vintage", "Vintage"}}}),
+        defineSetting(kSelectDistance, 8.0,
+                      {.page = "Interface",
+                       .label = "Selection distance",
+                       .description = "How far from your avatar things can be pointed at, "
+                                      "clicked or opened in the pie menu. Further off only "
+                                      "people can be (what they wear counts as them).",
+                       .minimum = 1.0,
+                       .maximum = 256.0,
+                       .step = 1.0,
+                       .unit = "m",
+                       .decimals = 0}),
 
         // --- Developer --------------------------------------------------------------
         defineSetting(kDeveloper, false,

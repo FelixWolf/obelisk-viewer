@@ -750,7 +750,8 @@ std::unique_ptr<App> App::create(const AppOptions& options, std::unique_ptr<Sett
     app->renderInfo_ = std::make_unique<AvatarRenderInfo>(*app->http_);
     app->applySettings({std::string(setting::kAvatarMaxComplexity.name),
                         std::string(setting::kAvatarMaxFull.name),
-                        std::string(setting::kImpostorVrDistance.name)});
+                        std::string(setting::kImpostorVrDistance.name),
+                        std::string(setting::kSelectDistance.name)});
     {
         // Media on prims: the media host beside us (where it's built). Its
         // engine locks the folder it's given for one process, so each
@@ -1061,6 +1062,10 @@ void App::applySettings(const std::vector<std::string>& names)
         else if(name == kAvatarMaxFull.name)
         {
             impostorMaxFull_ = static_cast<uint32_t>(std::max(0, s.get(kAvatarMaxFull)));
+        }
+        else if(name == kSelectDistance.name)
+        {
+            pointer_.setSelectDistance(static_cast<float>(std::max(1.0, s.get(kSelectDistance))));
         }
         else if(name == kImpostorVrDistance.name)
         {
@@ -2971,7 +2976,17 @@ void App::buildSceneOf(render::Scene& scene, bool home)
     if(world_ && objects_)
     {
         const auto before = pointer_.hover();
-        pointer_.update(*renderer_, *world_, *objects_);
+        // The select distance is from our avatar (none without one).
+        std::optional<glm::vec3> from;
+        if(const world::Object* me =
+               agentKey_ && avatars_ && originHandle_
+                   ? world_->object(agentKey_->region, agentKey_->localId)
+                   : nullptr;
+           me && avatars_->placed(*me, *world_, *originHandle_))
+        {
+            from = glm::vec3(avatars_->rootFrame(*me, *world_, *originHandle_)[3]);
+        }
+        pointer_.update(*renderer_, *world_, *objects_, from);
         // Held on what it touched: where on it the pointer is now.
         if(session_ && originHandle_ && session_->agentRegion())
         {
