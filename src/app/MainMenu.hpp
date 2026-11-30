@@ -321,7 +321,7 @@ private:
     void set(const char* variable, std::string& field, std::string value);
     void readLicenses();
     // The license text's document over the page's box for it, shown while
-    // the box is there (About).
+    // the box is (About).
     void placeLicenseText();
     static constexpr const char* kLicenseText = "license_text.rml";
     void updateDestinations(const Status& status);
