@@ -209,6 +209,17 @@ std::optional<glm::vec3> AvatarView::jointPosition(const world::Object& avatar,
                      it->second.joints[static_cast<size_t>(index)][3]);
 }
 
+std::optional<glm::mat4> AvatarView::jointInAvatar(const Uuid& avatar, std::string_view joint) const
+{
+    const int index = base_.skeleton.find(joint);
+    const auto it = avatars_.find(avatar);
+    if(index < 0 || it == avatars_.end() || static_cast<size_t>(index) >= it->second.joints.size())
+    {
+        return std::nullopt;
+    }
+    return it->second.joints[static_cast<size_t>(index)];
+}
+
 std::shared_ptr<const AvatarView::Body>
 AvatarView::build(const avatar::ParamWeights& weights,
                   std::span<const avatar::MorphMask> masks) const
@@ -875,6 +886,10 @@ void AvatarView::pose(Avatar& a, const avatar::Shape& shape, const world::World&
             effector(goals.rightHand);
             for(avatar::IkGoals::Chain& c : goals.chains)
             {
+                if(c.avatarSpace)
+                {
+                    continue;
+                }
                 std::optional<avatar::IkGoals::Effector> e = c.goal;
                 effector(e);
                 c.goal = *e;

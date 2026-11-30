@@ -12,6 +12,7 @@
 #include "CurrentOutfit.hpp"
 #include "EnvironmentManager.hpp"
 #include "FrameProfile.hpp"
+#include "Gestures.hpp"
 #include "ImpostorPlanner.hpp"
 #include "InstantMessages.hpp"
 #include "LegacyMaterialManager.hpp"
@@ -27,8 +28,8 @@
 #include "ObjectMedia.hpp"
 #include "ObjectProperties.hpp"
 #include "ObjectView.hpp"
-#include "OscInput.hpp"
 #include "Offers.hpp"
+#include "OscInput.hpp"
 #include "OutfitAttachments.hpp"
 #include "ParcelSounds.hpp"
 #include "People.hpp"
@@ -498,6 +499,33 @@ private:
     void oscTyping(bool on);
     // Lets go of what the programs held (OSC closed).
     void releaseOsc();
+    // The joints programs pose (/avatar/bone/...), added to our IK goals.
+    void addOscBones(avatar::IkGoals& goals) const;
+    // Sends to the programs (nothing while OSC is closed).
+    void oscSend(std::string address, std::vector<net::osc::Argument> arguments);
+    // A value we answer for (/avatar/position ...), sent; false if it's not
+    // known now.
+    bool oscAnswer(const std::string& address);
+    // Our position, rotation and region, sent as they change (at most 10
+    // times a second), and asked-for values answered.
+    void oscReport(double now);
+    struct OscReported
+    {
+        std::optional<glm::dvec3> global;
+        std::optional<glm::quat> rotation;
+        std::string region;
+        double at = -1e9;
+    };
+    OscReported oscReported_;
+
+    // Our active gestures (the login's), played by OSC's
+    // /avatar/gesture/<name>.
+    std::unique_ptr<Gestures> gestures_;
+    bool gesturesLoaded_ = false;
+    std::unordered_set<std::string> oscGesturesHeld_; // let go when OSC closes
+    std::unordered_set<Uuid> gestureNamesAsked_;
+    void updateGestures();
+    GestureActions gestureActions();
     // V, on the desktop.
     void voiceKeyEvent(const SDL_Event& event, bool consumed);
     void setMicrophone(bool on);

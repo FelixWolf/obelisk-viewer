@@ -54,6 +54,21 @@ TEST_CASE("OSC messages round trip")
     CHECK(osc::decodeMessage(fromHex("2f70696e67000000"))->address == "/ping");
 }
 
+TEST_CASE("OSC arrays keep their brackets")
+{
+    const osc::Message message{
+        "/v", {int32_t{2}, osc::ArrayBegin{}, 1.0f, 2.0f, osc::ArrayEnd{}, std::string("x")}};
+    const std::vector<uint8_t> bytes = osc::encode(message);
+    // ",i[ff]s": the brackets are tags, without data.
+    CHECK(std::string(bytes.begin() + 4, bytes.begin() + 11) == ",i[ff]s");
+    const auto decoded = osc::decodeMessage(bytes);
+    REQUIRE(decoded);
+    CHECK(*decoded == message);
+    CHECK(osc::flattened(decoded->arguments) ==
+          std::vector<osc::Argument>{int32_t{2}, 1.0f, 2.0f, std::string("x")});
+    CHECK(osc::describe(message) == "/v 2, [1, 2], \"x\"");
+}
+
 TEST_CASE("OSC bundles carry their messages, nested ones too")
 {
     const std::vector<osc::Message> messages{{"/a", {int32_t{1}}}, {"/b", {true}}};

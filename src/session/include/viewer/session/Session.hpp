@@ -366,6 +366,10 @@ public:
     // Starts or stops one of ours (AgentAnimation), as
     // LLAgent::sendAnimationRequest: the typing animation, say.
     void animate(const Uuid& animation, bool start);
+    // Plays a sound where we are, for everyone near (SoundTrigger, as the
+    // official send_sound_trigger: gestures' sounds). `position`: ours in
+    // the main region.
+    void triggerSound(const Uuid& sound, protocol::Vector3 position, float gain = 1.0f);
     // Runs instead of walking, or walks again (SetAlwaysRun), as
     // LLAgent::sendWalkRun.
     void setRunning(bool running);

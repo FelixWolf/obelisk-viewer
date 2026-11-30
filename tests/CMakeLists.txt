@@ -35,6 +35,7 @@ add_executable(viewer_tests
   LlsdTests.cpp
   OscTests.cpp
   OscInputTests.cpp
+  GestureTests.cpp
   InstantMessagesTests.cpp
   OffersTests.cpp
   PeopleTests.cpp
@@ -80,6 +81,7 @@ add_executable(viewer_tests
   ${PROJECT_SOURCE_DIR}/src/app/People.cpp
   ${PROJECT_SOURCE_DIR}/src/app/LocalChat.cpp
   ${PROJECT_SOURCE_DIR}/src/app/OscInput.cpp
+  ${PROJECT_SOURCE_DIR}/src/app/Gestures.cpp
   ${PROJECT_SOURCE_DIR}/src/app/FlexibleView.cpp
   ${PROJECT_SOURCE_DIR}/src/app/FaceUpload.cpp
   ${PROJECT_SOURCE_DIR}/src/app/ObjectIndex.cpp

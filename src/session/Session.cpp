@@ -946,6 +946,22 @@ void Session::animate(const Uuid& animation, bool start)
     send(*main, m, true);
 }
 
+void Session::triggerSound(const Uuid& sound, protocol::Vector3 position, float gain)
+{
+    const Region* main = mainRegion();
+    if(!main || !login_ || sound.isNull())
+    {
+        return;
+    }
+    // Owner, object and parent are the simulator's to fill in.
+    msg::SoundTrigger m;
+    m.SoundData.SoundID = sound;
+    m.SoundData.Handle = main->handle;
+    m.SoundData.Position = position;
+    m.SoundData.Gain = gain;
+    send(*main, m, false);
+}
+
 void Session::setRunning(bool running)
 {
     const Region* main = mainRegion();

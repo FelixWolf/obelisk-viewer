@@ -269,6 +269,32 @@ TEST_CASE("IK: bone numbers as the official viewer's, and chain goals by them")
     CHECK(!pose[static_cast<size_t>(collar)].rotation);
 }
 
+TEST_CASE("IK: a lone joint moved to its goal, or only turned")
+{
+    const Rig r = rig();
+    const Skeleton& s = r.base->skeleton;
+    const int head = s.find("mHead");
+    std::vector<JointPose> rest(s.joints.size());
+    const glm::vec3 was = at(r, rest, head);
+
+    IkGoals goals;
+    goals.avatarSpace = true;
+    IkGoals::Chain c{head, 1, {was + glm::vec3(0.05f, 0.0f, 0.02f), std::nullopt, 1.0f}};
+    goals.chains.push_back(c);
+    // Not moved unless asked (only the pelvis is).
+    std::vector<JointPose> turned = rest;
+    applyIk(*r.base, r.shape, r.joints, goals, turned);
+    CHECK(glm::length(at(r, turned, head) - was) < 1e-5f);
+
+    goals.chains[0].move = true;
+    std::vector<JointPose> moved = rest;
+    applyIk(*r.base, r.shape, r.joints, goals, moved);
+    CHECK(glm::length(at(r, moved, head) - goals.chains[0].goal.position) < 1e-4f);
+    // Its parent stays.
+    const int neck = s.joints[static_cast<size_t>(head)].parent;
+    CHECK(glm::length(at(r, moved, neck) - at(r, rest, neck)) < 1e-5f);
+}
+
 namespace
 {
 

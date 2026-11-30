@@ -286,13 +286,28 @@ void solveChain(const BaseAvatar& base, const Shape& shape, const IkJoints& join
                 glm::inverse(parentRotation(frames, skeleton, c.joint)) * *c.goal.rotation));
             p.rotation = glm::slerp(localOf(pose, skeleton, c.joint), local, weight);
         }
-        if(c.joint == joints.pelvis && skeleton.joints[static_cast<size_t>(c.joint)].parent < 0)
+        const int parent = skeleton.joints[static_cast<size_t>(c.joint)].parent;
+        const bool isRoot = c.joint == joints.pelvis && parent < 0;
+        if(!c.move.value_or(isRoot))
+        {
+            return;
+        }
+        if(parent < 0)
         {
             const glm::vec3 now = frames[static_cast<size_t>(c.joint)].position;
             const glm::vec3 animated =
                 p.position.value_or(skeleton.joints[static_cast<size_t>(c.joint)].position);
             p.position = animated + (c.goal.position - now) * weight;
+            return;
         }
+        // The offset from its parent that puts it there.
+        const JointFrame& up = frames[static_cast<size_t>(parent)];
+        const glm::vec3 scale = glm::max(up.scale, glm::vec3(1e-4f));
+        const glm::vec3 offset =
+            (glm::inverse(up.rotation) * (c.goal.position - up.position)) / scale;
+        const glm::vec3 animated =
+            p.position.value_or(shape.jointPositions[static_cast<size_t>(c.joint)]);
+        p.position = glm::mix(animated, offset, weight);
         return;
     }
     const std::vector<JointFrame> frames = poseFrames(base, shape, pose);

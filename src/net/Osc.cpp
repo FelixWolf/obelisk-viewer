@@ -161,6 +161,14 @@ std::vector<uint8_t> encode(const Message& message)
                 {
                     tags += v ? 'T' : 'F';
                 }
+                else if constexpr(std::is_same_v<T, ArrayBegin>)
+                {
+                    tags += '[';
+                }
+                else if constexpr(std::is_same_v<T, ArrayEnd>)
+                {
+                    tags += ']';
+                }
                 else
                 {
                     tags += 'N';
@@ -193,7 +201,7 @@ std::vector<uint8_t> encode(const Message& message)
                     out.insert(out.end(), v.begin(), v.end());
                     pad(out);
                 }
-                // T, F and N are only their tags.
+                // T, F, N, [ and ] are only their tags.
             },
             a);
     }
@@ -314,6 +322,12 @@ std::expected<Message, std::string> decodeMessage(std::span<const uint8_t> data)
         case 'N':
             message.arguments.emplace_back(Nil{});
             break;
+        case '[':
+            message.arguments.emplace_back(ArrayBegin{});
+            break;
+        case ']':
+            message.arguments.emplace_back(ArrayEnd{});
+            break;
         default:
             return std::unexpected(std::format("unknown type tag '{}'", tag));
         }
@@ -335,12 +349,33 @@ std::expected<Packet, std::string> decode(std::span<const uint8_t> data)
     return packet;
 }
 
+std::vector<Argument> flattened(std::span<const Argument> arguments)
+{
+    std::vector<Argument> out;
+    out.reserve(arguments.size());
+    for(const Argument& a : arguments)
+    {
+        if(!std::holds_alternative<ArrayBegin>(a) && !std::holds_alternative<ArrayEnd>(a))
+        {
+            out.push_back(a);
+        }
+    }
+    return out;
+}
+
 std::string describe(const Message& message)
 {
     std::string out = message.address;
-    for(size_t i = 0; i < message.arguments.size(); i++)
+    bool first = true;
+    for(const Argument& argument : message.arguments)
     {
-        out += i == 0 ? " " : ", ";
+        if(std::holds_alternative<ArrayEnd>(argument))
+        {
+            out += "]";
+            continue;
+        }
+        out += first ? " " : (out.back() == '[' ? "" : ", ");
+        first = false;
         std::visit(
             [&]<typename T>(const T& v)
             {
@@ -360,12 +395,20 @@ std::string describe(const Message& message)
                 {
                     out += v ? "true" : "false";
                 }
+                else if constexpr(std::is_same_v<T, ArrayBegin>)
+                {
+                    out += "[";
+                }
+                else if constexpr(std::is_same_v<T, ArrayEnd>)
+                {
+                    // (above)
+                }
                 else
                 {
                     out += "nil";
                 }
             },
-            message.arguments[i]);
+            argument);
     }
     return out;
 }

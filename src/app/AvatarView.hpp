@@ -115,6 +115,9 @@ public:
     // avatar not posed yet or an unknown joint.
     std::optional<glm::vec3> jointPosition(const world::Object& avatar, const world::World& world,
                                            std::string_view joint, uint64_t originHandle) const;
+    // A joint's frame as posed, in avatar space (from the avatar's root:
+    // +X forward, +Y left, +Z up); nothing as above.
+    std::optional<glm::mat4> jointInAvatar(const Uuid& avatar, std::string_view joint) const;
 
     // Avatar physics (bounce and sway), for those whose physics wearable
     // asks for it.
