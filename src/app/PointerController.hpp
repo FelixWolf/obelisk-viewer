@@ -48,8 +48,14 @@ public:
     // This frame's ray (nothing: the pointer is elsewhere, over the UI say):
     // asks the renderer to pick along it.
     void aim(render::Scene& scene, const std::optional<Ray>& ray);
-    // Takes the renderer's answer, if one came back.
-    void update(render::Renderer& renderer, const world::World& world, const ObjectView& objects);
+    // Takes the renderer's answer, if one came back. Further than the
+    // select distance from `from` (our avatar; nothing: no limit), it's
+    // only on people: what they wear is them (so it isn't clicked), other
+    // things aren't on it. The HUD is never too far.
+    void update(render::Renderer& renderer, const world::World& world, const ObjectView& objects,
+                std::optional<glm::vec3> from = std::nullopt);
+    // Meters (as the official MaxSelectDistance, from our avatar).
+    void setSelectDistance(float meters) { selectDistance_ = meters; }
     // What it's on as seen (the hand cursor, the tooltip: the official
     // hover's pick).
     const std::optional<Hover>& hover() const { return hover_; }
@@ -86,6 +92,7 @@ private:
     uint64_t nextRequest_ = 1;
     uint64_t latestRequest_ = 0;
     bool aimed_ = false;
+    float selectDistance_ = 8.0f;
     std::optional<Hover> hover_;
     std::optional<Hover> transparent_; // the transparent pick's
     std::optional<Hover> press_;
