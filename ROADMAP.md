@@ -50,6 +50,11 @@ media, inventory and outfits, and OpenXR.
 - [x] ★ VR keyboard
 - [ ] Voice (WebRTC): nearby done; group, ad-hoc and private calls later
 
+- [ ] RLV (RestrainedLove), off by default (done: the commands, chat, IMs,
+  teleports, sitting, touching, names, what's worn and #RLV, the desktop
+  camera's limits; left: the camera's fog (`camdraw*`), `camtextures`,
+  `camavdist`, `setenv` beyond the time of day)
+
 ## Inventory and appearance
 
 - [x] Inventory browser (AISv3)

@@ -436,6 +436,23 @@ std::vector<SettingDefinition> viewerSettings()
                        .unit = "m",
                        .decimals = 0}),
 
+        // --- RLV -------------------------------------------------------------------
+        defineSetting(kRlv, false,
+                      {.page = "RLV",
+                       .label = "RLV",
+                       .description =
+                           "Let scripts in what you wear restrict and control you "
+                           "(RestrainedLove): chat, instant messages, teleports, sitting, "
+                           "touching, names, what you wear (and your #RLV folder), and on the "
+                           "desktop the camera. Off, their commands show in chat as text. "
+                           "Objects you already wear send theirs when you next log in."}),
+        defineSetting(kRlvBlacklist, std::string(),
+                      {.page = "RLV",
+                       .label = "Commands not obeyed",
+                       .description = "RLV commands to ignore, comma separated (sendim, "
+                                      "recvim, ...). Scripts are told they were obeyed.",
+                       .maxLength = 1000}),
+
         // --- Developer --------------------------------------------------------------
         defineSetting(kDeveloper, false,
                       {.page = "Developer",

@@ -13,12 +13,15 @@
 #include "viewer/world/World.hpp"
 
 #include <cstdint>
+#include <functional>
 
 namespace viewer
 {
 
-// Adds the labels (scene.camera must be set).
+// Adds the labels (scene.camera must be set). `hidden`: text not to show
+// (RLV), by its prim and whether it's on the HUD.
 void addFloatingText(render::Scene& scene, const world::World& world, const ObjectView& objects,
-                     uint64_t originHandle, const AvatarView* avatars);
+                     uint64_t originHandle, const AvatarView* avatars,
+                     const std::function<bool(const world::Object&, bool hud)>& hidden = {});
 
 } // namespace viewer

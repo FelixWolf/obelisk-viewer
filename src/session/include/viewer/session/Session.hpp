@@ -109,6 +109,7 @@ inline constexpr uint32_t kFastUp = 1u << 12;
 inline constexpr uint32_t kFly = 1u << 13;
 inline constexpr uint32_t kStop = 1u << 14;
 inline constexpr uint32_t kStandUp = 1u << 16;
+inline constexpr uint32_t kSitOnGround = 1u << 17;
 inline constexpr uint32_t kMouselook = 1u << 18;     // first person
 inline constexpr uint32_t kMouselookDown = 1u << 30; // the left button, in first person
 inline constexpr uint32_t kMouselookUp = 1u << 31;
@@ -302,6 +303,10 @@ public:
     // (EstateCovenantReply: its name, owner and covenant), with the world's
     // messages. Ignored unless Connected.
     void requestGroupNames(std::span<const Uuid> groups);
+    // Our active group (AgentDataUpdate, with the world's messages: its
+    // name and title), asked for, and changed (ActivateGroup; null: none).
+    void requestAgentData();
+    void activateGroup(const Uuid& group);
     void requestEstateCovenant();
 
     // How the agent wants to move: control::* flags and the direction the
@@ -397,6 +402,10 @@ public:
     void offerTeleport(const Uuid& to, std::string_view message);
     void answerFriendship(const Uuid& transaction, bool accept, const Uuid& callingCards);
     void moveInventoryItem(const Uuid& item, const Uuid& folder);
+    // A folder moved into `parent` and named `name` (UpdateInventoryFolder;
+    // `type` its preferred type, -1 for an ordinary folder).
+    void updateInventoryFolder(const Uuid& folder, const Uuid& parent, int8_t type,
+                               std::string_view name);
     // Friends: ending a friendship (TerminateFriendship), and what we let
     // a friend do (GrantUserRights: FriendRights bits; the region answers
     // with ChangeUserRights).
@@ -413,9 +422,9 @@ public:
                                  int32_t granted);
 
     // Wears objects from inventory (RezMultipleAttachmentsFromInv), as the
-    // official viewer's LLAttachmentsMgr: each at the point it was last
-    // worn on, added to what's there (ATTACHMENT_ADD) rather than replacing
-    // it, so several can share a point. One compound request.
+    // official viewer's LLAttachmentsMgr: each at its point (or the one it
+    // was last worn on), added to what's there (ATTACHMENT_ADD) unless it
+    // replaces it, so several can share a point. One compound request.
     struct InventoryObject
     {
         Uuid itemId;
@@ -426,6 +435,9 @@ public:
         uint32_t nextOwnerMask = 0;
         std::string name;
         std::string description;
+        // Where (0: where it was last), and whether what's there comes off.
+        uint8_t point = 0;
+        bool replace = false;
     };
     static constexpr uint8_t kAttachmentAdd = 0x80;
     void attachFromInventory(std::span<const InventoryObject> items);

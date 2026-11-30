@@ -27,6 +27,7 @@
 #include "viewer/inventory/Model.hpp"
 #include "viewer/net/HttpClient.hpp"
 
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
@@ -82,7 +83,15 @@ public:
     // clothing, attachments and gestures, and a link to it (the outfit
     // worn); then our look's asked for, and the attachments put on and taken
     // off to match (takeAttachmentChanges).
-    void wearOutfit(const Uuid& folder);
+    //
+    // `holds` (RLV): what's worn that may not come off stays (`keep`), and
+    // what may not be put on isn't (`allowed`; null: no rules).
+    struct Holds
+    {
+        std::function<bool(const inventory::Item&)> keep;
+        std::function<bool(const inventory::Item&)> allowed;
+    };
+    void wearOutfit(const Uuid& folder, Holds holds = {});
     // The outfit worn last (the COF's link to it); null: none known.
     Uuid baseOutfit();
     // After an outfit's worn: its attachments not on to put on, and those on
@@ -99,6 +108,8 @@ public:
     bool pending(const Uuid& item) const;
     // A wearable linked in the COF (false until the COF is known; asked for).
     bool wearing(const Uuid& item);
+    // The clothing and body parts linked in the COF (none until it's known).
+    std::vector<const inventory::Item*> wearables();
 
     // What's attached now (attachments' items): links made or removed for
     // those that arrived or went; wearables' changes sent, and our look
@@ -151,6 +162,7 @@ private:
     std::unordered_map<Uuid, double> detaching_;
     std::vector<Change> changes_;            // wearables', to send
     std::optional<Uuid> outfit_;             // to wear (instead of what's worn)
+    Holds holds_;                            // ... and what stays or can't go on
     std::unordered_set<Uuid> outfitObjects_; // the attachments of the outfit sent
     bool syncAttachments_ = false;           // ... to be put on and taken off
     std::unordered_set<Uuid> changing_;      // ... and those sent, until answered

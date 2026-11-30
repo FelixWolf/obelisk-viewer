@@ -1171,6 +1171,13 @@ void App::applySettings(const std::vector<std::string>& names)
                 loginScreen_->setStart(s.get(kStart));
             }
         }
+        else if(name == kRlvBlacklist.name)
+        {
+            if(rlv_)
+            {
+                rlv_->setBlacklist(s.get(kRlvBlacklist));
+            }
+        }
         else if(name == kDayTime.name)
         {
             const double day = s.get(kDayTime);
@@ -1387,13 +1394,18 @@ void App::applyOscInput(double now, float seconds)
         if(session_)
         {
             oscTyping(false);
-            session_->say(chat.text, chat.channel);
+            sayChat(chat.text, chat.channel);
         }
     }
     for(const OscInput::GesturePress& g : in.takeGestures())
     {
         if(!session_)
         {
+            continue;
+        }
+        if(g.down && rlv_ && !rlv_->canSendGesture())
+        {
+            rlvTell("Gestures are restricted at the moment.");
             continue;
         }
         const bool known = g.down ? gestures_->press(g.name) : gestures_->release(g.name);
@@ -1780,13 +1792,7 @@ GestureActions App::gestureActions()
         const glm::vec3 at(*global - corner);
         session_->triggerSound(sound, {at.x, at.y, at.z});
     };
-    a.say = [this](const std::string& text)
-    {
-        if(session_)
-        {
-            session_->say(text);
-        }
-    };
+    a.say = [this](const std::string& text) { sayChat(text); };
     return a;
 }
 
@@ -2021,6 +2027,7 @@ int App::run()
         profile_.beginFrame();
         // Keep the session going even while minimized.
         updateSession();
+        updateRlv();
         logChat();
         updateVoice();
         updateOsc();
@@ -2577,6 +2584,16 @@ void App::updateSession()
                                           p->has(parcel_flags::kSoundLocal));
             }
         }
+        else if(e.name == "AgentGroupDataUpdate")
+        {
+            // Our groups (for RLV's @setgroup).
+            groups_.clear();
+            const llsd::Value& list = e.body["GroupData"];
+            for(size_t i = 0; i < list.size(); i++)
+            {
+                groups_.emplace_back(list[i]["GroupID"].asUuid(), list[i]["GroupName"].asString());
+            }
+        }
         else if(e.name == "ChatterBoxInvitation" && session_->login())
         {
             // A group or ad-hoc chat's first message: joined (accepted).
@@ -2656,14 +2673,25 @@ void App::updateSession()
         }
         else if(m.event.is<protocol::msg::ChatFromSimulator>())
         {
-            localChat_.handle(m.event, *avatarNames_, LocalChat::Clock::now());
+            hearChat(m.event);
+        }
+        else if(m.event.is<protocol::msg::AgentDataUpdate>())
+        {
+            if(const auto data = m.event.decode<protocol::msg::AgentDataUpdate>())
+            {
+                activeGroupName_ = protocol::toString(data->AgentData.GroupName);
+            }
         }
         else if(m.event.is<protocol::msg::ImprovedInstantMessage>())
         {
             const auto im = m.event.decode<protocol::msg::ImprovedInstantMessage>();
             if(const auto* login = session_->login(); im && login)
             {
-                if(offers_->handle(*im, m.regionHandle))
+                if(rlvInstantMessage(*im))
+                {
+                    // RLV's (answered, refused or taken for us)
+                }
+                else if(offers_->handle(*im, m.regionHandle))
                 {
                     // an offer (for the notice page)
                 }
@@ -2742,7 +2770,11 @@ void App::updateSession()
         else if(m.event.is<protocol::msg::ScriptQuestion>())
         {
             const auto question = m.event.decode<protocol::msg::ScriptQuestion>();
-            if(const auto* login = session_->login(); question && login)
+            if(question && rlvPermissions(m.regionHandle, *question))
+            {
+                // granted without asking (RLV)
+            }
+            else if(const auto* login = session_->login(); question && login)
             {
                 const std::string self = login->name.last.empty() || login->name.last == "Resident"
                                              ? login->name.first
@@ -3361,6 +3393,33 @@ void App::requestMissingAppearances()
     }
 }
 
+std::string App::inventoryPath(const Uuid& id) const
+{
+    const inventory::Item* item = inventory_ ? inventory_->item(id) : nullptr;
+    if(!item)
+    {
+        return id.toString() + " (not fetched)";
+    }
+    std::string path = item->name;
+    Uuid at = item->parent;
+    for(int depth = 0; depth < 64; depth++)
+    {
+        const inventory::Folder* folder = inventory_->folder(at);
+        if(!folder)
+        {
+            path = ".../" + path; // not all fetched
+            break;
+        }
+        if(folder->parent.isNull())
+        {
+            break; // the root ("My Inventory")
+        }
+        path = folder->name + "/" + path;
+        at = folder->parent;
+    }
+    return path;
+}
+
 void App::updateOutfit()
 {
     const auto* login = session_ ? session_->login() : nullptr;
@@ -3412,6 +3471,7 @@ void App::updateOutfit()
                     wornObjects_[object.attachItemId].push_back(key.localId);
                 }
                 currentOutfit_->update(worn_, now);
+                rlvLookAtWorn(now);
             }
         }
     }
@@ -3423,9 +3483,16 @@ void App::updateOutfit()
     }
     // An outfit put on: its attachments on (five a frame, as the login's),
     // the others off.
-    const auto changes = currentOutfit_->takeAttachmentChanges(worn_);
+    auto changes = currentOutfit_->takeAttachmentChanges(worn_);
+    // RLV: what's locked stays on, what may not be worn stays off.
+    if(rlv_)
+    {
+        std::erase_if(changes.detach, [&](const Uuid& id) { return rlvLocked_[id]; });
+        std::erase_if(changes.attach, [&](const Uuid& id) { return !rlv_->canWearItem(id); });
+    }
     for(const Uuid& id : changes.attach)
     {
+        log::info("[inv] Attaching: {} (an outfit's)", inventoryPath(id));
         if(const inventory::Item* item = inventory_->item(id))
         {
             outfitAttachQueue_.push_back(OutfitAttachments::toAttach(*item));
@@ -3434,6 +3501,7 @@ void App::updateOutfit()
     std::vector<uint32_t> off;
     for(const Uuid& id : changes.detach)
     {
+        log::info("[inv] Detaching: {} (not in the outfit)", inventoryPath(id));
         if(const auto objects = wornObjects_.find(id); objects != wornObjects_.end())
         {
             off.insert(off.end(), objects->second.begin(), objects->second.end());
@@ -3453,6 +3521,10 @@ void App::updateOutfit()
         return;
     }
     const auto wear = outfit_->update(now, arrived, worn_);
+    for(const auto& w : wear)
+    {
+        log::info("[inv] Attaching: {} (the outfit worn last)", inventoryPath(w.itemId));
+    }
     if(!wear.empty())
     {
         session_->attachFromInventory(wear);
@@ -3461,6 +3533,7 @@ void App::updateOutfit()
 
 void App::endSession()
 {
+    rlvEndSession();
     accountPicture_->clear();
     profilePicture_ = {};
     profiles_->clear();
@@ -3818,7 +3891,9 @@ void App::buildSceneOf(render::Scene& scene, bool home)
                 }
             }
         }
-        addFloatingText(scene, *world_, *objects_, *originHandle_, avatars_.get());
+        addFloatingText(scene, *world_, *objects_, *originHandle_, avatars_.get(),
+                        [this](const world::Object& o, bool hud)
+                        { return rlv_ && rlv_->hoverTextHidden(o.id, hud); });
         updateSounds(scene);
         updateMedia(home);
         if(avatars_)
@@ -3833,7 +3908,8 @@ void App::buildSceneOf(render::Scene& scene, bool home)
                 login ? login->agentId : Uuid{}, *originHandle_, LocalChat::Clock::now(),
                 [&](const Uuid& id)
                 { return marks ? voiceIndicators_.get(id, voice_->status(id)) : std::nullopt; },
-                [this](const world::ObjectKey& key) { return objects_->pickIdOf(key); });
+                [this](const world::ObjectKey& key) { return objects_->pickIdOf(key); },
+                [this](const Uuid& id) { return rlv_ && rlv_->nameTagsHidden(id); });
         }
         trees_->addTo(scene, *world_, *originHandle_, *textures_, 128.0f);
         // Automatic reflection probes where objects are dense, at least 2 m
@@ -4254,6 +4330,16 @@ void App::setFirstPerson(bool on)
     {
         return;
     }
+    // RLV (the desktop's camera): kept out of first person, or in it.
+    if(rlv_ && !(headset_ && headset_->running()))
+    {
+        const rlv::CameraLimits limits = rlv_->camera();
+        if((on && limits.minDistance && *limits.minDistance > 0.0f) ||
+           (!on && limits.maxDistance && *limits.maxDistance <= 0.0f))
+        {
+            return;
+        }
+    }
     if(on)
     {
         // Facing the way the avatar does.
@@ -4296,6 +4382,11 @@ void App::pressPointer()
         }
     }
     media_->unfocus();
+    if(const auto& pressed = pointer_.pressed();
+       pressed && pressed->touchable && !rlvTouch(*pressed))
+    {
+        return;
+    }
     if(session_ && world_ && objects_ && originHandle_ && session_->agentRegion())
     {
         pointer_.press(*session_, *world_, *objects_, avatars_.get(), *originHandle_,
@@ -4330,16 +4421,17 @@ MenuItem App::radialMenu()
         std::optional<MenuItem> sit;
         if(target.touchable)
         {
-            touch = MenuItem::run(
-                menuTarget_->touchName.empty() ? "Touch" : menuTarget_->touchName,
-                [this, target]
-                {
-                    if(session_ && world_ && objects_ && originHandle_ && session_->agentRegion())
-                    {
-                        pointer_.touch(*session_, *world_, *objects_, avatars_.get(),
-                                       *originHandle_, *session_->agentRegion(), target);
-                    }
-                });
+            touch = MenuItem::run(menuTarget_->touchName.empty() ? "Touch" : menuTarget_->touchName,
+                                  [this, target]
+                                  {
+                                      if(session_ && world_ && objects_ && originHandle_ &&
+                                         session_->agentRegion() && rlvTouch(target))
+                                      {
+                                          pointer_.touch(*session_, *world_, *objects_,
+                                                         avatars_.get(), *originHandle_,
+                                                         *session_->agentRegion(), target);
+                                      }
+                                  });
         }
         if(prim && !target.attachment && !sitting())
         {
@@ -4371,10 +4463,27 @@ MenuItem App::radialMenu()
         }
     }
     std::vector<MenuItem> rest = {
-        MenuItem::run("Fly", [this] { agent_.setFlying(!agent_.flying()); })
+        MenuItem::run("Fly",
+                      [this]
+                      {
+                          if(rlv_ && !rlv_->canFly() && !agent_.flying())
+                          {
+                              rlvTell("Flying is restricted at the moment.");
+                              return;
+                          }
+                          agent_.setFlying(!agent_.flying());
+                      })
             .named([this] { return std::string(agent_.flying() ? "Land" : "Fly"); })
             .when([this] { return !sitting(); }),
-        MenuItem::run("Stand up", [this] { agent_.standUp(); }).when([this] { return sitting(); }),
+        MenuItem::run("Stand up",
+                      [this]
+                      {
+                          if(rlvStand())
+                          {
+                              agent_.standUp();
+                          }
+                      })
+            .when([this] { return sitting(); }),
         MenuItem::run("Chat",
                       [this]
                       {
@@ -4929,7 +5038,7 @@ void App::openProfile(const Uuid& who)
 
 void App::teleportToPick(const glm::dvec3& global)
 {
-    if(!session_ || global == glm::dvec3(0.0))
+    if(!session_ || global == glm::dvec3(0.0) || !rlvTeleport(rlv::Teleport::Landmark))
     {
         return;
     }
@@ -5033,8 +5142,25 @@ void App::sayIn(const std::string& conversation, std::string_view typed)
     }
     const std::string name =
         login->name.last.empty() ? login->name.first : login->name.first + " " + login->name.last;
+    // RLV: a conversation not yet begun may not be; what's sent may be
+    // replaced (the other end sees it was blocked).
+    std::string text(typed);
+    if(const ImConversation* c = rlv_ ? ims_->find(*session) : nullptr)
+    {
+        const bool direct = c->kind == ImConversation::Kind::Direct;
+        if(direct && c->lines.empty() && !rlv_->canStartIm(c->other))
+        {
+            rlvTell("Starting a conversation with them is restricted at the moment.");
+            return;
+        }
+        if(direct ? !rlv_->canSendIm(c->other)
+                  : !rlv_->canSendIm(c->session, c->name.empty() ? "(group)" : c->name))
+        {
+            text = rlv::Engine::kImBlocked;
+        }
+    }
     if(const auto out =
-           ims_->send(*session, typed, login->agentId, name, std::chrono::system_clock::now()))
+           ims_->send(*session, text, login->agentId, name, std::chrono::system_clock::now()))
     {
         session_->sendInstantMessage(out->to, out->session, out->dialog, out->text);
     }
@@ -5079,7 +5205,7 @@ void App::say(std::string_view typed)
     // "/5 text": on channel 5 (as the official chat bar).
     if(const auto input = parseChatInput(typed); input && session_)
     {
-        session_->say(input->text, input->channel);
+        sayChat(input->text, input->channel);
     }
 }
 
@@ -5115,8 +5241,15 @@ void App::updateScriptDialogs()
         const Offer* offer = offers_->front();
         if(!scriptDialogs_.front() && offer && offer->serial == action->serial)
         {
-            action->kind == ScriptDialogPage::Action::Kind::Accept ? offers_->accept()
-                                                                   : offers_->decline();
+            bool accept = action->kind == ScriptDialogPage::Action::Kind::Accept;
+            if(accept && rlv_ && offer->kind == Offer::Kind::Teleport &&
+               rlv_->refusesLure(offer->from))
+            {
+                rlvTell("Teleports offered by others are restricted at the moment.");
+                accept = false;
+            }
+            rlvOfferAnswered(*offer, accept);
+            accept ? offers_->accept() : offers_->decline();
             updateOfferAnswers();
         }
         return;
@@ -5752,6 +5885,12 @@ void App::peopleAction(const PeopleView::Action& action)
     {
     case Kind::Message:
     {
+        if(rlv_ && !ims_->find(directSession(login->agentId, action.who)) &&
+           !rlv_->canStartIm(action.who))
+        {
+            rlvTell("Starting a conversation with them is restricted at the moment.");
+            break;
+        }
         const Uuid session =
             ims_->start(login->agentId, action.who, action.name, std::chrono::system_clock::now());
         mainMenu_->chat().open(session.toString());
@@ -6029,6 +6168,27 @@ void App::updateMainMenu()
         regionMap_->update(centre);
         status.regionMap = regionMap_.get();
     }
+    // RLV: where we are, the map and who's near, hidden.
+    if(rlv_)
+    {
+        if(rlv_->locationHidden())
+        {
+            status.region = "(hidden)";
+            status.position.clear();
+            status.parcel = nullptr;
+            status.estate = nullptr;
+            status.here.reset();
+        }
+        if(rlv_->mapHidden())
+        {
+            status.regionMap = nullptr;
+        }
+        if(rlv_->nearbyHidden())
+        {
+            static const Nearby kNobody;
+            status.nearby = &kNobody;
+        }
+    }
     // Media: the music, and (while the tab shows them) the prims around
     // with media, nearest first.
     status.music = music_.get();
@@ -6156,14 +6316,15 @@ void App::updateMainMenu()
     }
     // Attaching from inventory, or taking off: the COF follows once the
     // simulator has done it (CurrentOutfit).
-    if(const auto action = mainMenu_->takeInventoryAction(); action && session_)
+    if(const auto action = mainMenu_->takeInventoryAction();
+       action && session_ && rlvInventoryAction(*action))
     {
         const double now = static_cast<double>(SDL_GetTicksNS()) * 1e-9;
         const inventory::Item* item = inventory_->item(action->item);
         if(action->kind == MainMenu::InventoryAction::Kind::Attach && item &&
            item->type == inventory::kObject)
         {
-            log::info("attaching '{}' from inventory", item->name);
+            log::info("[inv] Attaching: {}", inventoryPath(item->id));
             const OutfitAttachments::Item attach = OutfitAttachments::toAttach(*item);
             session_->attachFromInventory(std::span(&attach, 1));
             currentOutfit_->attaching(item->id, now);
@@ -6172,7 +6333,7 @@ void App::updateMainMenu()
                  action->kind == MainMenu::InventoryAction::Kind::Add) &&
                 item && CurrentOutfit::isWearable(*item))
         {
-            log::info("wearing '{}'", item->name);
+            log::info("[inv] Wearing: {}", inventoryPath(item->id));
             currentOutfit_->wear(item->id, action->kind == MainMenu::InventoryAction::Kind::Add
                                                ? CurrentOutfit::How::Add
                                                : CurrentOutfit::How::Replace);
@@ -6185,19 +6346,19 @@ void App::updateMainMenu()
                inventoryBrowser_->openLinks(folder->id) == InventoryBrowser::State::Loaded)
             {
                 log::info("wearing the outfit '{}'", folder->name);
-                currentOutfit_->wearOutfit(folder->id);
+                currentOutfit_->wearOutfit(folder->id, rlvOutfitHolds());
             }
         }
         else if(action->kind == MainMenu::InventoryAction::Kind::TakeOff && item)
         {
-            log::info("taking off '{}'", item->name);
+            log::info("[inv] Taking off: {}", inventoryPath(item->id));
             currentOutfit_->takeOff(item->id);
         }
         else if(action->kind == MainMenu::InventoryAction::Kind::Detach)
         {
             if(const auto objects = wornObjects_.find(action->item); objects != wornObjects_.end())
             {
-                log::info("taking off '{}'", item ? item->name : action->item.toString());
+                log::info("[inv] Detaching: {}", inventoryPath(action->item));
                 session_->detach(objects->second);
                 currentOutfit_->detaching(action->item, now);
                 outfit_->forget(action->item); // not put back by a later outfit pass
@@ -6233,7 +6394,8 @@ void App::updateMainMenu()
     }
     if(const auto where = mainMenu_->takeTeleport(); where && session_)
     {
-        if(const auto location = session::parseLocation(*where))
+        if(const auto location = session::parseLocation(*where);
+           location && rlvTeleport(rlv::Teleport::Landmark))
         {
             log::info("teleporting to {} (from Destinations)", location->region);
             session_->teleportTo(*location);
@@ -6439,7 +6601,7 @@ void App::updateControls(render::Scene& scene)
 bool App::clickSits(const PointerController::Hover& hover) const
 {
     return !hover.hud && !hover.attachment && hover.clickAction == world::ClickAction::Sit &&
-           !sitting();
+           !sitting() && (!rlv_ || rlv_->canSit());
 }
 
 void App::primaryPress()
@@ -6492,7 +6654,7 @@ void App::sitOn(const PointerController::Hover& hover)
         return;
     }
     const world::Object* object = world_->object(hover.key.region, hover.key.localId);
-    if(!object || object->type != world::ObjectType::Prim)
+    if(!object || object->type != world::ObjectType::Prim || !rlvSit(*object))
     {
         return;
     }
@@ -7418,12 +7580,13 @@ void App::drawTeleportWindow()
         ImGui::SameLine();
         if(ImGui::Button("Teleport") || entered)
         {
-            if(const auto location = session::parseLocation(teleportInput_.data()))
+            if(const auto location = session::parseLocation(teleportInput_.data());
+               location && rlvTeleport(rlv::Teleport::Location))
             {
                 session_->teleportTo(*location);
             }
         }
-        if(ImGui::Button("Home"))
+        if(ImGui::Button("Home") && rlvTeleport(rlv::Teleport::Location))
         {
             session_->teleportHome();
         }

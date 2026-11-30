@@ -58,6 +58,8 @@ public:
     void setFlying(bool on) { flying_ = on; }
     // Stands up from what we sit on (the stand up flag, sent for a moment).
     void standUp() { standUpFor_ = 0.3f; }
+    // Sits where it stands (the sit on ground flag, for a moment).
+    void sitOnGround() { sitGroundFor_ = 0.3f; }
 
     uint32_t controlFlags() const { return flags_; }
     protocol::Quaternion bodyRotation() const;
@@ -68,6 +70,7 @@ private:
     float yaw_ = 0.0f;
     bool flying_ = false;
     float standUpFor_ = 0.0f; // seconds the stand up flag is still sent
+    float sitGroundFor_ = 0.0f;
     bool autoWalk_ = false;
     bool firstPerson_ = false;
     bool mouselookDown_ = false;

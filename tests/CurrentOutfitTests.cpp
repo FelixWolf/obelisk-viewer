@@ -352,3 +352,73 @@ TEST_CASE("Current outfit: wearing an outfit instead of what's worn")
     REQUIRE(http.sent.size() == 4);
     CHECK(http.sent[3].request.url == "https://sim.example/appearance");
 }
+
+TEST_CASE("Current outfit: an outfit worn around what's locked (RLV)")
+{
+    FakeHttp http;
+    inventory::Model model;
+    inventory::Ais ais(http, model);
+    ais.setCapability("https://ais.example/agent");
+    CurrentOutfit outfit(http, ais, model);
+
+    const Uuid cof = id(1);
+    const Uuid party = id(3);
+    const auto put = [&](int n, int type, int wearable)
+    {
+        inventory::Item item;
+        item.id = id(n);
+        item.parent = id(2);
+        item.name = "item";
+        item.type = type;
+        item.flags = static_cast<uint32_t>(wearable);
+        model.put(item);
+    };
+    put(10, CurrentOutfit::kBodyPart, 0); // the shape worn
+    put(11, CurrentOutfit::kBodyPart, 1);
+    put(12, CurrentOutfit::kClothing, 4); // a shirt worn
+    put(13, inventory::kObject, 0);       // a hat worn
+    put(14, CurrentOutfit::kBodyPart, 0); // the outfit's shape, pants, hat
+    put(15, CurrentOutfit::kClothing, 5);
+    put(16, inventory::kObject, 0);
+    model.put(inventory::Folder{party, id(4), "Party", inventory::kOutfit, 1, {}});
+    for(const auto& [n, target] : {std::pair{30, 14}, {31, 15}, {32, 16}})
+    {
+        inventory::Item l;
+        l.id = id(n);
+        l.parent = party;
+        l.name = "link";
+        l.type = inventory::kLink;
+        l.linkedId = id(target);
+        model.put(l);
+    }
+
+    // The shape, shirt and hat may not come off; pants may not go on.
+    CurrentOutfit::Holds holds;
+    holds.keep = [](const inventory::Item& item)
+    { return item.id == id(10) || item.id == id(12) || item.id == id(13); };
+    holds.allowed = [](const inventory::Item& item) { return item.id != id(15); };
+    outfit.wearOutfit(party, holds);
+    outfit.update({id(13)}, 0.0);
+    REQUIRE(http.sent.size() == 1);
+    http.answer(0,
+                folderReply(cof, linkXml(id(20), cof, id(10)) + linkXml(id(21), cof, id(11)) +
+                                     linkXml(id(22), cof, id(12)) + linkXml(id(23), cof, id(13))));
+    ais.update();
+    outfit.update({id(13)}, 0.1);
+    REQUIRE(http.sent.size() == 2);
+    const auto& slam = http.sent[1].request;
+    const auto body = llsd::parse(
+        std::string_view(reinterpret_cast<const char*>(slam.body.data()), slam.body.size()));
+    REQUIRE(body);
+    std::vector<Uuid> targets;
+    for(size_t i = 0; i < body->size(); i++)
+    {
+        targets.push_back(body->at(i)["linked_id"].asUuid());
+    }
+    CHECK(targets == std::vector<Uuid>{id(10), id(11), id(12), id(16), id(13), party});
+    http.answer(1, "<llsd><map/></llsd>");
+    ais.update();
+    const auto changes = outfit.takeAttachmentChanges({id(13)});
+    CHECK(changes.attach == std::vector<Uuid>{id(16)});
+    CHECK(changes.detach.empty());
+}

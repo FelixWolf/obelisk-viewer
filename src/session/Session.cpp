@@ -1161,6 +1161,21 @@ void Session::moveInventoryItem(const Uuid& item, const Uuid& folder)
     send(*main, m, true);
 }
 
+void Session::updateInventoryFolder(const Uuid& folder, const Uuid& parent, int8_t type,
+                                    std::string_view name)
+{
+    const Region* main = mainRegion();
+    if(!main || !login_)
+    {
+        return;
+    }
+    msg::UpdateInventoryFolder m;
+    m.AgentData.AgentID = login_->agentId;
+    m.AgentData.SessionID = login_->sessionId;
+    m.FolderData.push_back({folder, parent, type, protocol::fromString(name)});
+    send(*main, m, true);
+}
+
 void Session::replyToScriptDialog(uint64_t regionHandle, const Uuid& object, int32_t channel,
                                   int32_t button, std::string_view label)
 {
@@ -1196,6 +1211,33 @@ void Session::answerScriptPermissions(uint64_t regionHandle, const Uuid& task, c
     answer.Data.ItemID = item;
     answer.Data.Questions = granted;
     send(*region, answer, true);
+}
+
+void Session::requestAgentData()
+{
+    const Region* main = mainRegion();
+    if(!main || !login_)
+    {
+        return;
+    }
+    msg::AgentDataUpdateRequest request;
+    request.AgentData.AgentID = login_->agentId;
+    request.AgentData.SessionID = login_->sessionId;
+    send(*main, request, true);
+}
+
+void Session::activateGroup(const Uuid& group)
+{
+    const Region* main = mainRegion();
+    if(!main || !login_)
+    {
+        return;
+    }
+    msg::ActivateGroup activate;
+    activate.AgentData.AgentID = login_->agentId;
+    activate.AgentData.SessionID = login_->sessionId;
+    activate.AgentData.GroupID = group;
+    send(*main, activate, true);
 }
 
 void Session::detach(std::span<const uint32_t> localIds)
@@ -1239,7 +1281,8 @@ void Session::attachFromInventory(std::span<const InventoryObject> items)
             msg::RezMultipleAttachmentsFromInv::ObjectDataBlock b;
             b.ItemID = item.itemId;
             b.OwnerID = item.ownerId;
-            b.AttachmentPt = kAttachmentAdd; // point 0: where it was last
+            // Point 0: where it was last.
+            b.AttachmentPt = static_cast<uint8_t>(item.point | (item.replace ? 0 : kAttachmentAdd));
             b.ItemFlags = item.flags;
             b.GroupMask = item.groupMask;
             b.EveryoneMask = item.everyoneMask;
