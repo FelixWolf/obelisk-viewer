@@ -419,11 +419,12 @@ std::vector<SettingDefinition> viewerSettings()
                        .decimals = 2}),
 
         // --- Interface --------------------------------------------------------------
-        defineSetting(kTheme, std::string("default"),
-                      {.page = "Interface",
-                       .label = "Theme",
-                       .description = "The colours of the menus and pages.",
-                       .choices = {{"default", "Default"}, {"vintage", "Vintage"}}}),
+        defineSetting(
+            kTheme, std::string("default"),
+            {.page = "Interface",
+             .label = "Theme",
+             .description = "The colours of the menus and pages.",
+             .choices = {{"default", "Default"}, {"vintage", "Vintage"}, {"retro", "Retro"}}}),
         defineSetting(kSelectDistance, 8.0,
                       {.page = "Interface",
                        .label = "Selection distance",
