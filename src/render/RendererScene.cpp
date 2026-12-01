@@ -1743,7 +1743,8 @@ void Renderer::drawViews(SDL_GPUCommandBuffer* commands, const Scene& scene,
             }
         }
         drawGlow(commands, scene, light, width, height, frameVs, drawsReady);
-        drawTonemap(commands, target, light, scene.sight, glm::inverse(projection * view), true);
+        drawTonemap(commands, target, light, scene.sight, glm::inverse(projection * view),
+                    scene.resolutionDivisor, true);
         drawOutline(commands, scene, target, width, height, frameVs);
         drawLabels(commands, target, false);
         if(hud && scene.hud.placement == Hud::Placement::Screen)
@@ -1782,7 +1783,7 @@ void Renderer::drawViews(SDL_GPUCommandBuffer* commands, const Scene& scene,
             if(screenshotTexture_ && screenshotTransfer_)
             {
                 drawTonemap(commands, screenshotTexture_, light, scene.sight,
-                            glm::inverse(projection * view), true);
+                            glm::inverse(projection * view), scene.resolutionDivisor, true);
                 drawOutline(commands, scene, screenshotTexture_, width, height, frameVs);
                 drawLabels(commands, screenshotTexture_, false);
                 if(hud && scene.hud.placement == Hud::Placement::Screen)
@@ -2162,7 +2163,7 @@ void Renderer::updateExposure(SDL_GPUCommandBuffer* commands, const Lighting& li
 
 void Renderer::drawTonemap(SDL_GPUCommandBuffer* commands, SDL_GPUTexture* target,
                            const Lighting& light, const SightLimit& sight,
-                           const glm::mat4& inverseViewProjection, bool clear)
+                           const glm::mat4& inverseViewProjection, uint32_t divisor, bool clear)
 {
     // With FXAA or SMAA it's tonemapped into aaSource_ first, then smoothed
     // into the target (before the outline, labels and HUD, which are sharp).
@@ -2190,7 +2191,9 @@ void Renderer::drawTonemap(SDL_GPUCommandBuffer* commands, SDL_GPUTexture* targe
     SDL_BindGPUFragmentSamplers(pass, 0, inputs, 4);
     pushFragmentUniforms(
         commands, 0,
-        TonemapFS{glm::vec4(light.exposure, light.tonemapMix, 0.0f, 0.0f), inverseViewProjection,
+        TonemapFS{glm::vec4(light.exposure, light.tonemapMix,
+                            static_cast<float>(std::clamp(divisor, 1u, 64u)), 0.0f),
+                  inverseViewProjection,
                   glm::vec4(sight.center, sight.enabled ? 1.0f : 0.0f),
                   glm::vec4(sight.minDistance, std::max(sight.maxDistance, sight.minDistance),
                             sight.minAlpha, sight.maxAlpha),

@@ -1179,15 +1179,25 @@ How far can be seen (`camdrawmin`/`max`, `camdrawalphamin`/`max`,
 `camdrawcolor`; `rlv::Sight`) is fog in spheres around our head (the eyes
 in first person and a headset, else the point the camera looks at, the
 camera kept inside the first sphere): clear nearer than the first,
-`alphamin` there rising to `alphamax` at the last and beyond (the sky
-too); with one alpha, or both the same, one sphere. Several objects'
+`alphamin` there (0 unless said) rising to `alphamax` (1 unless said) at
+the last and beyond (the sky too); with one distance, one sphere. It's
+computed per pixel from its distance, not drawn as spheres, so nothing
+stacks. Several objects'
 colors are mixed. It's `render::SightLimit`, drawn by the tonemap pass
 from the view's depth (in display colors, over the glow, under labels,
 panels and the HUD), so it's the same in a headset. Name tags and
 floating text beyond the first sphere aren't shown.
 
+Debug settings scripts may set (`@setdebug_*`, `@getdebug_*`): AvatarSex
+(kept and answered; it changes nothing), RestrainedLoveForbidGiveToRLV
+(folders given as "#RLV/~name" stay where they land), and
+RenderResolutionDivisor: the view drawn as if at 1/N of its resolution,
+stretched back with linear filtering (a blur), by the tonemap pass
+(`render::Scene::resolutionDivisor`; labels, panels and the HUD stay
+sharp). Others are refused.
+
 Not yet: `camavdist`, `camtextures`, `@setenv` beyond the time of day, `@adjustheight`,
-`@setdebug` beyond remembering AvatarSex, editing and rezzing rules (there's
+editing and rezzing rules (there's
 no building), notecard and texture viewing rules, and local teleports by
 double click (`tplocal`; there are none).
 

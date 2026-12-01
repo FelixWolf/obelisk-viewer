@@ -809,3 +809,47 @@ TEST_CASE("RLV: how far can be seen (@camdraw*)")
     CHECK(s->minDistance == doctest::Approx(0.4f));
     CHECK(s->maxAlpha == doctest::Approx(0.5f));
 }
+
+TEST_CASE("RLV: a fog with two distances and no alphas fades from clear to solid")
+{
+    FakeHost host;
+    Engine rlv(host, "Test");
+    rlv.handleOwnerSay(kCollar, "Blindfold", "@camdrawmin:1=n,camdrawmax:4=n");
+    auto s = rlv.sight();
+    REQUIRE(s);
+    CHECK(s->minAlpha == doctest::Approx(0.0f));
+    CHECK(s->maxAlpha == doctest::Approx(1.0f));
+    CHECK(s->maxDistance == doctest::Approx(4.0f));
+    // Only the far alpha said: from clear to it.
+    rlv.handleOwnerSay(kCollar, "Blindfold", "@camdrawalphamax:0.8=n");
+    s = rlv.sight();
+    REQUIRE(s);
+    CHECK(s->minAlpha == doctest::Approx(0.0f));
+    CHECK(s->maxAlpha == doctest::Approx(0.8f));
+}
+
+TEST_CASE("RLV: debug settings scripts may set")
+{
+    FakeHost host;
+    Engine rlv(host, "Test");
+    rlv.handleOwnerSay(
+        kCollar, "Blindfold",
+        "@getdebug_AvatarSex=1,setdebug_AvatarSex:1=force,getdebug_avatarsex=2,"
+        "setdebug_RenderResolutionDivisor:16=force,getdebug_renderresolutiondivisor=3");
+    REQUIRE(host.replies.size() == 3);
+    CHECK(host.replies[0].second == "0");
+    CHECK(host.replies[1].second == "1");
+    CHECK(host.replies[2].second == "16");
+    CHECK(rlv.resolutionDivisor() == 16);
+    // Another object's @setdebug stops changes, the holder's own don't.
+    rlv.handleOwnerSay(kGag, "Gag", "@setdebug=n");
+    rlv.handleOwnerSay(kCollar, "Blindfold", "@setdebug_renderresolutiondivisor:1=force");
+    CHECK(rlv.resolutionDivisor() == 16);
+    rlv.handleOwnerSay(kGag, "Gag", "@setdebug_renderresolutiondivisor:1=force");
+    CHECK(rlv.resolutionDivisor() == 1);
+    CHECK_FALSE(rlv.forbidsGiveToShared());
+    rlv.handleOwnerSay(kGag, "Gag", "@setdebug_RestrainedLoveForbidGiveToRLV:1=force");
+    CHECK(rlv.forbidsGiveToShared());
+    rlv.clear();
+    CHECK(rlv.resolutionDivisor() == 1);
+}
