@@ -534,6 +534,21 @@ struct PointerLine
     float dot = 0.0f; // the end's dot across (pixels; 0: none)
 };
 
+// How far can be seen (RLV's @camdraw*): spheres of fog around a point,
+// none nearer than `minDistance`, `minAlpha` at it rising to `maxAlpha` at
+// `maxDistance` and beyond (the sky too). Drawn over the view after it's
+// tonemapped, under labels and the HUD.
+struct SightLimit
+{
+    bool enabled = false;
+    glm::vec3 center{0.0f}; // scene coordinates
+    float minDistance = 0.0f;
+    float maxDistance = 0.0f;
+    float minAlpha = 0.0f;
+    float maxAlpha = 1.0f;
+    glm::vec3 color{0.0f}; // as displayed (sRGB)
+};
+
 struct Scene
 {
     // Global position (meters) of the scene's origin. Terrain textures are
@@ -545,6 +560,7 @@ struct Scene
     // entirely outside it.
     Frustum frustum;
     Lighting lighting;
+    SightLimit sight;
     Shadows shadows;
     Reflections reflections;
     Hud hud;

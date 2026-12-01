@@ -1498,8 +1498,11 @@ CameraLimits Engine::camera() const
     };
     c.maxDistance =
         lower(least("camdistmax", std::nullopt), least("setcam_avdistmax", std::nullopt));
-    // Nor further than the fog starts.
-    c.maxDistance = lower(c.maxDistance, greatest("camdrawmin", std::nullopt));
+    // Nor out of the fog's first sphere (a little inside it).
+    if(const auto fog = sight())
+    {
+        c.maxDistance = lower(c.maxDistance, std::max(fog->minDistance - 0.1f, 0.3f));
+    }
     c.minDistance =
         higher(greatest("camdistmin", std::nullopt), greatest("setcam_avdistmin", std::nullopt));
     c.locked = holds("camunlock") || holds("setcam_unlock");
@@ -1514,6 +1517,64 @@ CameraLimits Engine::camera() const
         c.maxFov = lower(c.maxFov, kDefaultFov / *zoomOut);
     }
     return c;
+}
+
+std::optional<Sight> Engine::sight() const
+{
+    // The nearest limits win: the greatest minimums, the least maximums.
+    const std::optional<float> near = greatest("camdrawmin", std::nullopt);
+    const std::optional<float> far = least("camdrawmax", std::nullopt);
+    if(!near && !far)
+    {
+        return std::nullopt;
+    }
+    constexpr float kNearest = 0.4f; // the spec's: not a way to force first person
+    Sight s;
+    s.minDistance = std::max(near ? *near : *far, kNearest);
+    s.maxDistance = std::max(far ? *far : s.minDistance, s.minDistance);
+    const std::optional<float> alphaMin = greatest("camdrawalphamin", std::nullopt);
+    const std::optional<float> alphaMax = least("camdrawalphamax", std::nullopt);
+    if(alphaMin && alphaMax && *alphaMin != *alphaMax)
+    {
+        s.minAlpha = std::clamp(*alphaMin, 0.0f, 1.0f);
+        s.maxAlpha = std::clamp(*alphaMax, 0.0f, 1.0f);
+    }
+    else
+    {
+        // One sphere.
+        const float alpha = alphaMax ? *alphaMax : alphaMin.value_or(1.0f);
+        s.minAlpha = s.maxAlpha = std::clamp(alpha, 0.0f, 1.0f);
+        s.maxDistance = s.minDistance;
+    }
+    // Several objects' colors: mixed.
+    glm::vec3 sum(0.0f);
+    int colors = 0;
+    for(const std::string_view o : options("camdrawcolor"))
+    {
+        const auto parts = split(o, ";");
+        if(parts.size() != 3)
+        {
+            continue;
+        }
+        glm::vec3 c(0.0f);
+        bool ok = true;
+        for(int i = 0; i < 3; i++)
+        {
+            const auto v = parseFloat(parts[static_cast<size_t>(i)]);
+            ok = ok && v.has_value();
+            c[i] = v ? std::clamp(*v, 0.0f, 1.0f) : 0.0f;
+        }
+        if(ok)
+        {
+            sum += c;
+            colors++;
+        }
+    }
+    if(colors > 0)
+    {
+        s.color = sum / static_cast<float>(colors);
+    }
+    return s;
 }
 
 // --- Wearing ---

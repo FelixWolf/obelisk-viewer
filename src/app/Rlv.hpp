@@ -135,6 +135,20 @@ struct CameraLimits
     std::optional<float> maxFov;
 };
 
+// How far can be seen (@camdrawmin/max, @camdrawalphamin/max,
+// @camdrawcolor): fog in spheres around the avatar, clear nearer than
+// `minDistance`, `minAlpha` there rising to `maxAlpha` at `maxDistance`
+// and beyond. With only one alpha (or both the same), one sphere at
+// `minDistance`.
+struct Sight
+{
+    float minDistance = 0.4f;
+    float maxDistance = 0.4f;
+    float minAlpha = 1.0f;
+    float maxAlpha = 1.0f;
+    glm::vec3 color{0.0f}; // 0..1, black unless said
+};
+
 // What's around the engine: what it asks about and has done.
 class Host
 {
@@ -305,6 +319,7 @@ public:
     bool locationHidden() const;
 
     CameraLimits camera() const;
+    std::optional<Sight> sight() const;
 
     // Wearing and taking off (by the user, or a script's force).
     bool canDetach(const WornAttachment& attachment) const;

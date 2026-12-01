@@ -1175,8 +1175,18 @@ excepted folder above. A folder given as "#RLV/~name" and kept is moved
 into #RLV as "~name" (UpdateInventoryFolder; an object's, found by name in
 the root once it arrives).
 
-Not yet: the camera's fog and blindness (`camdraw*`, `camavdist`,
-`camtextures`), `@setenv` beyond the time of day, `@adjustheight`,
+How far can be seen (`camdrawmin`/`max`, `camdrawalphamin`/`max`,
+`camdrawcolor`; `rlv::Sight`) is fog in spheres around our head (the eyes
+in first person and a headset, else the point the camera looks at, the
+camera kept inside the first sphere): clear nearer than the first,
+`alphamin` there rising to `alphamax` at the last and beyond (the sky
+too); with one alpha, or both the same, one sphere. Several objects'
+colors are mixed. It's `render::SightLimit`, drawn by the tonemap pass
+from the view's depth (in display colors, over the glow, under labels,
+panels and the HUD), so it's the same in a headset. Name tags and
+floating text beyond the first sphere aren't shown.
+
+Not yet: `camavdist`, `camtextures`, `@setenv` beyond the time of day, `@adjustheight`,
 `@setdebug` beyond remembering AvatarSex, editing and rezzing rules (there's
 no building), notecard and texture viewing rules, and local teleports by
 double click (`tplocal`; there are none).

@@ -52,7 +52,7 @@ media, inventory and outfits, and OpenXR.
 
 - [ ] RLV (RestrainedLove), off by default (done: the commands, chat, IMs,
   teleports, sitting, touching, names, what's worn and #RLV, the desktop
-  camera's limits; left: the camera's fog (`camdraw*`), `camtextures`,
+  camera's limits, the fog of `camdraw*`; left: `camtextures`,
   `camavdist`, `setenv` beyond the time of day)
 
 ## Inventory and appearance

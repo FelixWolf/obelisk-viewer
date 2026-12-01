@@ -3656,6 +3656,7 @@ void App::buildSceneOf(render::Scene& scene, bool home)
     {
         placeEyes(scene.camera, *headsetFrame_);
     }
+    rlvSight(scene);
     const auto wallClock = std::chrono::system_clock::now().time_since_epoch();
     // Which sky track: by our avatar's height (the camera's until it's here).
     float altitude = scene.camera.position.z;
@@ -3911,6 +3912,7 @@ void App::buildSceneOf(render::Scene& scene, bool home)
                 [this](const world::ObjectKey& key) { return objects_->pickIdOf(key); },
                 [this](const Uuid& id) { return rlv_ && rlv_->nameTagsHidden(id); });
         }
+        rlvHideFarLabels(scene);
         trees_->addTo(scene, *world_, *originHandle_, *textures_, 128.0f);
         // Automatic reflection probes where objects are dense, at least 2 m
         // over the ground (scene positions are from the origin region's corner).

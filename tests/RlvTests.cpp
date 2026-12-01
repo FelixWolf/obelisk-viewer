@@ -769,3 +769,43 @@ TEST_CASE("RLV: links in shared folders (outfits made of links)")
     CHECK_FALSE(rlv.canRemoveItem(id(999)));
     CHECK(rlv.canRemoveItem(id(320))); // shared, through its link
 }
+
+TEST_CASE("RLV: how far can be seen (@camdraw*)")
+{
+    FakeHost host;
+    Engine rlv(host, "Test");
+    CHECK_FALSE(rlv.sight());
+
+    // One sphere: everything past it covered.
+    rlv.handleOwnerSay(kCollar, "Blindfold", "@camdrawmax:3=n");
+    auto s = rlv.sight();
+    REQUIRE(s);
+    CHECK(s->minDistance == doctest::Approx(3.0f));
+    CHECK(s->maxDistance == doctest::Approx(3.0f));
+    CHECK(s->maxAlpha == doctest::Approx(1.0f));
+    // The camera kept inside it.
+    CHECK(*rlv.camera().maxDistance < 3.0f);
+
+    // A gradient: both alphas, different; the nearest limits win.
+    rlv.handleOwnerSay(kCollar, "Blindfold",
+                       "@camdrawmin:1=n,camdrawalphamin:0.2=n,camdrawalphamax:0.9=n,"
+                       "camdrawcolor:1;0;0=n");
+    rlv.handleOwnerSay(kGag, "Hood", "@camdrawmin:0.1=n,camdrawmax:5=n,camdrawcolor:0;0;1=n");
+    s = rlv.sight();
+    REQUIRE(s);
+    CHECK(s->minDistance == doctest::Approx(1.0f));
+    CHECK(s->maxDistance == doctest::Approx(3.0f));
+    CHECK(s->minAlpha == doctest::Approx(0.2f));
+    CHECK(s->maxAlpha == doctest::Approx(0.9f));
+    CHECK(s->color.r == doctest::Approx(0.5f)); // the colors mixed
+    CHECK(s->color.b == doctest::Approx(0.5f));
+
+    // Not nearer than 0.4 m.
+    rlv.handleOwnerSay(kCollar, "Blindfold", "@clear");
+    rlv.handleOwnerSay(kGag, "Hood", "@clear");
+    rlv.handleOwnerSay(kGag, "Hood", "@camdrawmin:0.1=n,camdrawalphamax:0.5=n");
+    s = rlv.sight();
+    REQUIRE(s);
+    CHECK(s->minDistance == doctest::Approx(0.4f));
+    CHECK(s->maxAlpha == doctest::Approx(0.5f));
+}
