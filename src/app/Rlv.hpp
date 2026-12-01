@@ -220,6 +220,21 @@ public:
     // The sky's time of day (0..1; negative: the region's).
     virtual void setDayTime(float dayTime) = 0;
     virtual std::optional<float> dayTime() const = 0;
+    // The sky: an inventory sky setting by name instead of the region's
+    // (empty: the region's again), and a setting of it now
+    // (RlvEnvironment's names; empty: none such). Engine::environment()
+    // has what's set over it.
+    virtual void setSkyPreset(std::string_view name) { (void)name; }
+    virtual std::string environmentValue(std::string_view name) const
+    {
+        (void)name;
+        return {};
+    }
+    // Our avatar: how high above the ground it floats (m, as the official
+    // hover height), and its shape's pelvis-to-foot distance (nothing: not
+    // known yet).
+    virtual void setHoverHeight(float meters) { (void)meters; }
+    virtual std::optional<float> pelvisToFoot() const { return std::nullopt; }
 
     // The rules changed (to put restrictions into effect: stop flying,
     // close what may not be open).
@@ -320,6 +335,20 @@ public:
 
     CameraLimits camera() const;
     std::optional<Sight> sight() const;
+    // The sky's settings scripts set (@setenv_*; RlvEnvironment's names),
+    // in order, and the preset (empty: none). Bumped when they change.
+    const std::vector<std::pair<std::string, std::string>>& environment() const
+    {
+        return environment_;
+    }
+    const std::string& skyPreset() const { return skyPreset_; }
+    uint64_t environmentRevision() const { return environmentRevision_; }
+    // @camtextures: world textures replaced (by this texture; null: plain
+    // gray). @camavdist: avatars further than this are black silhouettes.
+    std::optional<Uuid> worldTexture() const;
+    std::optional<float> silhouetteDistance() const;
+    // @denypermission: attaching and taking controls refused unasked.
+    bool deniesPermissions() const { return holds("denypermission"); }
     // The debug settings scripts set (@setdebug_*): the view's resolution
     // divisor (1: sharp), and whether folders given to #RLV stay out of it.
     uint32_t resolutionDivisor() const { return resolutionDivisor_; }
@@ -409,6 +438,9 @@ private:
     std::string debugAvatarSex_ = "0";
     std::string debugForbidGive_ = "0";
     uint32_t resolutionDivisor_ = 1;
+    std::vector<std::pair<std::string, std::string>> environment_;
+    std::string skyPreset_;
+    uint64_t environmentRevision_ = 0;
 };
 
 } // namespace viewer::rlv

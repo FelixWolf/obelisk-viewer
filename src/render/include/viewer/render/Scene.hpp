@@ -152,6 +152,8 @@ struct ObjectDraw
     bool castsShadow = true;
     // A HUD attachment: in HUD space (render::Hud), drawn only into the HUD.
     bool hud = false;
+    // Worn by an avatar (a HUD attachment too).
+    bool worn = false;
     // Picking (Scene::pick): what the pick reports for this draw; 0: rays
     // go through it. Pick-only draws are drawn nowhere else: faces that are
     // invisible but can still be clicked.

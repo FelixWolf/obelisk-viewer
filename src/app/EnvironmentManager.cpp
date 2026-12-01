@@ -51,6 +51,20 @@ EnvironmentManager::EnvironmentManager(net::HttpClient& http)
     status_.name = "default sky";
 }
 
+void EnvironmentManager::setSkyAsset(std::optional<Uuid> asset)
+{
+    if(asset == skyAsset_)
+    {
+        return;
+    }
+    // The last one's fetch (and any answer on its way) forgotten.
+    skyAsset_ = asset;
+    skyRequested_ = false;
+    fixedSky_.reset();
+    skyRequests_.reset();
+    skyReplies_ = std::make_shared<MessageQueue<net::HttpResponse>>();
+}
+
 void EnvironmentManager::update(std::optional<uint64_t> region, std::string_view capability,
                                 std::optional<ParcelKey> parcel)
 {
@@ -236,6 +250,11 @@ void EnvironmentManager::apply(render::Lighting& lighting, double unixSeconds, f
                 glm::angleAxis(angle + glm::pi<float>(), glm::vec3(0.0f, -1.0f, 0.0f));
         }
     }
+    if(skyEdit_)
+    {
+        skyEdit_(sky);
+    }
+    sky_ = sky;
     const double elapsed = lastApply_ > 0.0 ? std::clamp(unixSeconds - lastApply_, 0.0, 1.0) : 0.0;
     lastApply_ = unixSeconds;
     if(sky.cloudScrollRate == glm::vec2(0.0f))

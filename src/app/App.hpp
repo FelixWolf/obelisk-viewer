@@ -748,8 +748,28 @@ private:
     // (after they're added).
     void rlvSight(render::Scene& scene) const;
     void rlvHideFarLabels(render::Scene& scene) const;
-    // Names in a line of chat, made up (@shownames).
+    // @camtextures: the world's textures (not what avatars wear, nor their
+    // bodies: those draws are marked worn) plain gray or a script's texture.
+    void rlvBlankTextures(render::Scene& scene);
+    // @setenv: what scripts set over the sky, their preset (an inventory
+    // sky by name) and the Settings tab held off; @camavdist's silhouettes.
+    // Each frame. And all of it undone (RLV off, logged out).
+    void rlvEnvironment(double now);
+    std::optional<Uuid> rlvFindSky(const std::string& name);
+    void rlvRestoreSky();
+    void rlvUndoEnvironment();
+    void rlvSilhouettes();
+    bool rlvSkyEdited_ = false;
+    std::string rlvPresetShown_;
+    double rlvPresetAskedAt_ = -1.0;
+    bool rlvEnvironmentBlocked_ = false;
+    bool rlvHadSilhouettes_ = false;
+    bool rlvOnGround_ = false;
+    size_t avatarDrawsFrom_ = 0; // where the avatars' bodies start in the scene's draws
+    // Names in a line of chat, made up (@shownames); the names of the
+    // regions we know of and of our parcel left out (@showloc).
     std::string rlvCensorNames(std::string text) const;
+    std::string rlvCensorLocation(std::string text) const;
     // What we wear, for RLV (refreshed with worn_): each attachment's item,
     // root prim and point, and its prims; whether each could be taken off.
     std::vector<rlv::WornAttachment> rlvWorn_;

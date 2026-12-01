@@ -1556,6 +1556,20 @@ void ObjectView::addTo(render::Scene& scene, const world::World& world, uint64_t
             {
                 const size_t first = scene.objects.size();
                 addPrim(m, *o, moving);
+                // Worn by someone (a HUD too): marked so.
+                if(scene.objects.size() > first)
+                {
+                    const world::Object& root = linkRoot(*o, world);
+                    const world::Object* wearer =
+                        root.parentId != 0 ? world.object(root.region, root.parentId) : nullptr;
+                    if(wearer && wearer->type == world::ObjectType::Avatar)
+                    {
+                        for(size_t i = first; i < scene.objects.size(); i++)
+                        {
+                            scene.objects[i].worn = true;
+                        }
+                    }
+                }
                 if(onlyShadow)
                 {
                     // Not seen, glowing or clicked (it's at our eyes).

@@ -1178,6 +1178,14 @@ void App::applySettings(const std::vector<std::string>& names)
                 rlv_->setBlacklist(s.get(kRlvBlacklist));
             }
         }
+        else if((name == kDayTime.name || name == kSkyAsset.name) && rlv_ &&
+                (!rlv_->canChangeEnvironment() || (name == kDayTime.name && rlvDayTime_) ||
+                 (name == kSkyAsset.name && !rlvPresetShown_.empty())))
+        {
+            // Held by a script (@setenv): in effect once it lets go.
+            rlvTell("The environment can't be changed at the moment; your setting will apply "
+                    "when it can.");
+        }
         else if(name == kDayTime.name)
         {
             const double day = s.get(kDayTime);
@@ -2684,7 +2692,13 @@ void App::updateSession()
         }
         else if(m.event.is<protocol::msg::ImprovedInstantMessage>())
         {
-            const auto im = m.event.decode<protocol::msg::ImprovedInstantMessage>();
+            auto im = m.event.decode<protocol::msg::ImprovedInstantMessage>();
+            if(im && rlv_ && rlv_->locationHidden())
+            {
+                // @showloc: where we are left out of what's said to us.
+                im->MessageBlock.Message = protocol::fromString(
+                    rlvCensorLocation(protocol::toString(im->MessageBlock.Message)));
+            }
             if(const auto* login = session_->login(); im && login)
             {
                 if(rlvInstantMessage(*im))
@@ -3852,6 +3866,7 @@ void App::buildSceneOf(render::Scene& scene, bool home)
             const double now = static_cast<double>(SDL_GetTicksNS() - startTicks_) * 1e-9;
             avatars_->setSelfFacing(agent_.yaw(),
                                     camera_.firstPerson() || (headset_ && headset_->running()));
+            avatarDrawsFrom_ = scene.objects.size();
             avatars_->addTo(scene, *world_, *originHandle_, *textures_, *animations_, *meshes_, now,
                             128.0f,
                             [this, vr = headset_ && headset_->running()](
@@ -3860,6 +3875,10 @@ void App::buildSceneOf(render::Scene& scene, bool home)
                                 // (in VR, not our own: see below)
                                 return vr && key == agentKey_ ? 0 : objects_->pickIdOf(key);
                             });
+            for(size_t i = avatarDrawsFrom_; i < scene.objects.size(); i++)
+            {
+                scene.objects[i].worn = true; // their bodies (RLV's @camtextures)
+            }
             if(session_ && session_->login())
             {
                 session_->stopAnimations(avatars_->takeEndedAnimations(session_->login()->agentId));
@@ -3914,6 +3933,7 @@ void App::buildSceneOf(render::Scene& scene, bool home)
         }
         rlvHideFarLabels(scene);
         trees_->addTo(scene, *world_, *originHandle_, *textures_, 128.0f);
+        rlvBlankTextures(scene);
         // Automatic reflection probes where objects are dense, at least 2 m
         // over the ground (scene positions are from the origin region's corner).
         const uint64_t origin = *originHandle_;
@@ -4458,7 +4478,7 @@ MenuItem App::radialMenu()
             someone = someone->parentId != 0 ? world_->object(someone->region, someone->parentId)
                                              : nullptr;
         }
-        if(someone)
+        if(someone && !(rlv_ && rlv_->namesHidden(someone->id)))
         {
             items.push_back(
                 MenuItem::run("Profile", [this, who = someone->id] { openProfile(who); }));
@@ -5013,6 +5033,11 @@ void App::openProfile(const Uuid& who)
     const auto* login = session_ ? session_->login() : nullptr;
     if(who.isNull() || !login)
     {
+        return;
+    }
+    if(rlv_ && who != login->agentId && rlv_->namesHidden(who))
+    {
+        rlvTell("Who people are is hidden at the moment.");
         return;
     }
     // Ours is the main menu's; anyone else's has a page of its own.
@@ -7644,7 +7669,14 @@ void App::addHoverLabel(render::Scene& scene) const
     label.lines.push_back({std::move(action), glm::vec4(1.0f), 10.0f});
     if(hoverInfo_ && !hoverInfo_->name.empty())
     {
-        label.lines.push_back({hoverInfo_->name, glm::vec4(0.75f, 0.78f, 0.84f, 1.0f), 9.0f});
+        // (People's names in it made up, and where we are left out: RLV.)
+        std::string name = rlv_ && rlv_->namesHidden() ? rlvCensorNames(hoverInfo_->name)
+                                                       : hoverInfo_->name;
+        if(rlv_ && rlv_->locationHidden())
+        {
+            name = rlvCensorLocation(std::move(name));
+        }
+        label.lines.push_back({std::move(name), glm::vec4(0.75f, 0.78f, 0.84f, 1.0f), 9.0f});
     }
     // The interface's panels' color: seen against a night sky too.
     label.background = glm::vec4(0.086f, 0.11f, 0.165f, 0.9f);

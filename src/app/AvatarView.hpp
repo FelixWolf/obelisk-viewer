@@ -168,7 +168,17 @@ public:
         jelly_ = avatars;
         jellyColor_ = color;
     }
-    bool jelly(const Uuid& avatar) const { return jelly_.contains(avatar); }
+    // Silhouettes (RLV's @camavdist): drawn as jelly dolls are, in black.
+    void setSilhouettes(std::unordered_set<Uuid> avatars) { silhouettes_ = std::move(avatars); }
+    bool jelly(const Uuid& avatar) const
+    {
+        return jelly_.contains(avatar) || silhouettes_.contains(avatar);
+    }
+    // An avatar's distance from its pelvis to its feet, by its shape.
+    float pelvisToFoot(const world::Object& avatar) const
+    {
+        return bodyOf(avatar).shape.pelvisToFoot;
+    }
     // Whether an object is worn by a jelly doll (or linked to something that
     // is).
     bool wornByJelly(const world::World& world, const world::Object& object) const;
@@ -470,6 +480,7 @@ private:
     std::unordered_set<Uuid> jelly_;
     std::unordered_map<Uuid, ImpostorUse> impostors_;
     glm::vec3 jellyColor_{0.3f};
+    std::unordered_set<Uuid> silhouettes_;
     // Avatars out of sight are posed once in this many frames.
     static constexpr uint64_t kUnseenPosePeriod = 8;
     // This frame's avatar root and attachment point frames (once posed),

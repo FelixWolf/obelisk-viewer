@@ -121,6 +121,7 @@ add_executable(viewer_tests
   ${PROJECT_SOURCE_DIR}/src/app/VoiceIndicators.cpp
   ${PROJECT_SOURCE_DIR}/src/app/Rlv.cpp
   ${PROJECT_SOURCE_DIR}/src/app/RlvFolders.cpp
+  ${PROJECT_SOURCE_DIR}/src/app/RlvEnvironment.cpp
 )
 target_include_directories(viewer_tests PRIVATE ${PROJECT_SOURCE_DIR}/src/app)
 target_link_libraries(viewer_tests PRIVATE

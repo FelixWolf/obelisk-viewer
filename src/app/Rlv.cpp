@@ -1,5 +1,6 @@
 #include "Rlv.hpp"
 
+#include "RlvEnvironment.hpp"
 #include "RlvFolders.hpp"
 
 #include "viewer/core/Log.hpp"
@@ -549,6 +550,12 @@ void Engine::clear()
     missing_.clear();
     waiting_.clear();
     resolutionDivisor_ = 1;
+    if(!environment_.empty() || !skyPreset_.empty())
+    {
+        environment_.clear();
+        skyPreset_.clear();
+        environmentRevision_++;
+    }
 }
 
 bool Engine::handleOwnerSay(const Uuid& object, std::string_view name, std::string_view text)
@@ -1520,6 +1527,31 @@ CameraLimits Engine::camera() const
     return c;
 }
 
+std::optional<Uuid> Engine::worldTexture() const
+{
+    if(!holds("camtextures") && !holds("setcam_textures") && options("camtextures").empty() &&
+       options("setcam_textures").empty())
+    {
+        return std::nullopt;
+    }
+    for(const std::string_view behaviour : {"camtextures", "setcam_textures"})
+    {
+        for(const std::string_view o : options(behaviour))
+        {
+            if(const auto id = Uuid::parse(o))
+            {
+                return *id;
+            }
+        }
+    }
+    return Uuid();
+}
+
+std::optional<float> Engine::silhouetteDistance() const
+{
+    return least("camavdist", std::nullopt);
+}
+
 std::optional<Sight> Engine::sight() const
 {
     // The nearest limits win: the greatest minimums, the least maximums.
@@ -2221,7 +2253,42 @@ Engine::Result Engine::force(const Uuid& object, const Command& c)
     }
     if(b == "adjustheight")
     {
-        return Result::Ok; // the avatar's height offset isn't ours to change yet
+        // "<cm>", or "<pelvis to foot>;<factor>[;<delta>]": floating by how
+        // much shorter our legs are than that (scaled), plus the delta.
+        const auto parts = split(c.option, ";");
+        float height = 0.0f;
+        if(parts.size() == 1)
+        {
+            const auto cm = parseFloat(parts[0]);
+            if(!cm)
+            {
+                return Result::Failed;
+            }
+            height = *cm / 100.0f;
+        }
+        else if(parts.size() <= 3)
+        {
+            const auto reference = parseFloat(parts[0]);
+            const auto factor = parseFloat(parts[1]);
+            const auto delta = parts.size() == 3 ? parseFloat(parts[2]) : std::optional(0.0f);
+            const auto ours = host_.pelvisToFoot();
+            if(!reference || !factor || !delta)
+            {
+                return Result::Failed;
+            }
+            if(!ours)
+            {
+                log::info("[rlv] @adjustheight: our shape isn't known yet");
+                return Result::Ok;
+            }
+            height = (*reference - *ours) * *factor + *delta;
+        }
+        else
+        {
+            return Result::Failed;
+        }
+        host_.setHoverHeight(std::clamp(height, -3.0f, 3.0f));
+        return Result::Ok;
     }
     if(b == "setcam_fov")
     {
@@ -2401,6 +2468,13 @@ Engine::Result Engine::force(const Uuid& object, const Command& c)
             return Result::Ok;
         }
         const std::string_view name = b.substr(7);
+        // The time of day, a preset and resetting start over: what was set
+        // before goes.
+        const auto startOver = [&]
+        {
+            environment_.clear();
+            environmentRevision_++;
+        };
         if(name == "daytime")
         {
             const auto t = parseFloat(c.option);
@@ -2408,15 +2482,45 @@ Engine::Result Engine::force(const Uuid& object, const Command& c)
             {
                 return Result::Failed;
             }
+            startOver();
+            if(*t < 0.0f && !skyPreset_.empty())
+            {
+                skyPreset_.clear();
+                host_.setSkyPreset({});
+            }
             host_.setDayTime(*t < 0.0f ? -1.0f : std::min(*t, 1.0f));
         }
         else if(name == "reset")
         {
+            startOver();
+            if(!skyPreset_.empty())
+            {
+                skyPreset_.clear();
+                host_.setSkyPreset({});
+            }
             host_.setDayTime(-1.0f);
+        }
+        else if(name == "preset" || name == "asset")
+        {
+            startOver();
+            skyPreset_ = c.option;
+            host_.setSkyPreset(c.option);
+        }
+        else if(isSkySetting(name))
+        {
+            // Checked on a sky of its own (the value must read).
+            environment::SkySettings test;
+            if(!applySkySetting(test, name, c.option))
+            {
+                return Result::Failed;
+            }
+            std::erase_if(environment_, [&](const auto& e) { return e.first == name; });
+            environment_.emplace_back(std::string(name), c.option);
+            environmentRevision_++;
         }
         else
         {
-            log::info("[rlv] @setenv_{} isn't supported (only daytime and reset)", name);
+            return Result::Failed;
         }
         return Result::Ok;
     }
@@ -2681,12 +2785,26 @@ Engine::Result Engine::query(const Uuid& object, const Command& c, int32_t chann
     }
     if(b.starts_with("getenv_"))
     {
-        if(b.substr(7) == "daytime")
+        const std::string_view name = b.substr(7);
+        if(name == "daytime")
         {
             const auto t = host_.dayTime();
             return answer(formatFloat(t.value_or(-1.0f)));
         }
-        return answer("");
+        if(name == "preset" || name == "asset")
+        {
+            return answer(skyPreset_);
+        }
+        // What a script set (the rainbow's too, which the sky doesn't
+        // keep), else the sky as it is.
+        for(auto it = environment_.rbegin(); it != environment_.rend(); ++it)
+        {
+            if(it->first == name)
+            {
+                return answer(it->second);
+            }
+        }
+        return answer(host_.environmentValue(name));
     }
     return Result::Failed;
 }

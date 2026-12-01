@@ -1,4 +1,5 @@
 #include "Rlv.hpp"
+#include "RlvEnvironment.hpp"
 #include "RlvFolders.hpp"
 
 #include <doctest/doctest.h>
@@ -114,6 +115,16 @@ struct FakeHost : Host
     void setDayTime(float t) override { day = t; }
     std::optional<float> dayTime() const override { return day; }
     void restrictionsChanged() override { changes++; }
+    std::string preset;
+    std::optional<float> hover;
+    std::optional<float> legs = 0.9f;
+    void setSkyPreset(std::string_view name) override { preset = name; }
+    std::string environmentValue(std::string_view name) const override
+    {
+        return rlv::readSkySetting(environment::SkySettings{}, name).value_or("");
+    }
+    void setHoverHeight(float meters) override { hover = meters; }
+    std::optional<float> pelvisToFoot() const override { return legs; }
 };
 
 inventory::Item item(int n, const Uuid& parent, std::string name, int type, uint32_t flags = 0)
@@ -852,4 +863,117 @@ TEST_CASE("RLV: debug settings scripts may set")
     CHECK(rlv.forbidsGiveToShared());
     rlv.clear();
     CHECK(rlv.resolutionDivisor() == 1);
+}
+
+TEST_CASE("RLV: the sky's settings by the editor's names")
+{
+    environment::SkySettings sky;
+    CHECK(isSkySetting("ambient"));
+    CHECK(isSkySetting("bluehorizoni"));
+    CHECK(isSkySetting("SunAzimuth")); // a synonym
+    CHECK_FALSE(isSkySetting("nosuchthing"));
+
+    CHECK(applySkySetting(sky, "ambient", "0.1;0.2;0.4"));
+    CHECK(sky.ambient.b == doctest::Approx(0.4f));
+    CHECK(applySkySetting(sky, "ambienti", "0.8")); // scaled so its largest is 0.8
+    CHECK(sky.ambient.r == doctest::Approx(0.2f));
+    CHECK(sky.ambient.b == doctest::Approx(0.8f));
+    CHECK(*readSkySetting(sky, "ambientg") == "0.4");
+    CHECK(applySkySetting(sky, "cloudd", "0.7"));
+    CHECK(sky.cloudPosDensity1.z == doctest::Approx(0.7f));
+    CHECK(applySkySetting(sky, "densitymultiplier", "0.5")); // a thousandth of it
+    CHECK(sky.densityMultiplier == doctest::Approx(0.0005f));
+    CHECK(*readSkySetting(sky, "densitymultiplier") == "0.5");
+    CHECK(applySkySetting(sky, "starbrightness", "2"));
+    CHECK(sky.starBrightness == doctest::Approx(500.0f));
+    CHECK(applySkySetting(sky, "sunglowsize", "1.5"));
+    CHECK(*readSkySetting(sky, "sunglowsize") == "1.5");
+    const Uuid cloud = id(77);
+    CHECK(applySkySetting(sky, "cloudimage", cloud.toString()));
+    CHECK(sky.cloudTexture == cloud);
+    CHECK_FALSE(applySkySetting(sky, "ambient", "red"));
+
+    // The sun by azimuth and elevation (0 east, counter-clockwise).
+    CHECK(applySkySetting(sky, "sunazim", "1.5707963"));
+    CHECK(applySkySetting(sky, "sunelev", "0.5"));
+    const glm::vec3 sun = sky.sunRotation * glm::vec3(1.0f, 0.0f, 0.0f);
+    CHECK(sun.x == doctest::Approx(0.0f).epsilon(0.001));
+    CHECK(sun.y > 0.8f); // north
+    CHECK(sun.z == doctest::Approx(std::sin(0.5f)));
+
+    // The sun's position round its circle, turned by the east angle.
+    std::vector<std::pair<std::string, std::string>> settings{{"sunmoonposition", "0.25"},
+                                                              {"eastangle", "0.25"}};
+    applySkySettings(sky, settings);
+    const glm::vec3 noon = sky.sunRotation * glm::vec3(1.0f, 0.0f, 0.0f);
+    CHECK(noon.z == doctest::Approx(1.0f));
+    settings = {{"eastangle", "0.25"}, {"sunmoonposition", "0"}};
+    applySkySettings(sky, settings);
+    const glm::vec3 rising = sky.sunRotation * glm::vec3(1.0f, 0.0f, 0.0f);
+    CHECK(rising.y == doctest::Approx(1.0f)); // turned a quarter: rising in the north
+    const glm::vec3 moon = sky.moonRotation * glm::vec3(1.0f, 0.0f, 0.0f);
+    CHECK(moon.y == doctest::Approx(-1.0f)); // opposite
+}
+
+TEST_CASE("RLV: @setenv and @getenv")
+{
+    FakeHost host;
+    Engine rlv(host, "Test");
+    rlv.handleOwnerSay(kCollar, "Hood",
+                       "@setenv_ambient:0.1;0.1;0.1=force,setenv_hazedensity:2=force");
+    REQUIRE(rlv.environment().size() == 2);
+    rlv.handleOwnerSay(kCollar, "Hood", "@setenv_hazedensity:3=force,setenv_nosuch:1=force");
+    REQUIRE(rlv.environment().size() == 2); // replaced, and the unknown one refused
+    CHECK(rlv.environment().back().second == "3");
+    rlv.handleOwnerSay(kCollar, "Hood",
+                       "@getenv_hazedensity=1,getenv_cloudscale=2,getenv_icelevel=3");
+    REQUIRE(host.replies.size() == 3);
+    CHECK(host.replies[0].second == "3");      // as set
+    CHECK(host.replies[1].second == "0.4199"); // the sky's own
+    CHECK(host.replies[2].second.empty());     // not one the sky keeps
+
+    // A preset, then the time of day: each starts over.
+    rlv.handleOwnerSay(kCollar, "Hood", "@setenv_preset:Midnight=force");
+    CHECK(host.preset == "Midnight");
+    CHECK(rlv.environment().empty());
+    rlv.handleOwnerSay(kCollar, "Hood", "@setenv_ambient:0;0;0=force,setenv_daytime:0.5=force");
+    CHECK(rlv.environment().empty());
+    CHECK(host.day == doctest::Approx(0.5f));
+    rlv.handleOwnerSay(kCollar, "Hood", "@setenv_reset=force");
+    CHECK(host.preset.empty());
+    CHECK(host.day == doctest::Approx(-1.0f));
+
+    // Another object's @setenv holds them off.
+    rlv.handleOwnerSay(kGag, "Gag", "@setenv=n");
+    rlv.handleOwnerSay(kCollar, "Hood", "@setenv_ambient:0;0;0=force");
+    CHECK(rlv.environment().empty());
+    CHECK_FALSE(rlv.canChangeEnvironment());
+}
+
+TEST_CASE("RLV: @adjustheight, @camtextures, @camavdist, @denypermission")
+{
+    FakeHost host;
+    Engine rlv(host, "Test");
+    rlv.handleOwnerSay(kCollar, "Anim", "@adjustheight:25=force");
+    CHECK(host.hover == doctest::Approx(0.25f)); // centimeters
+    rlv.handleOwnerSay(kCollar, "Anim", "@adjustheight:1.0;0.5;0.1=force");
+    CHECK(host.hover == doctest::Approx((1.0f - 0.9f) * 0.5f + 0.1f));
+    rlv.handleOwnerSay(kCollar, "Anim", "@adjustheight:900=force");
+    CHECK(host.hover == doctest::Approx(3.0f)); // as far as it goes
+
+    CHECK_FALSE(rlv.worldTexture());
+    rlv.handleOwnerSay(kCollar, "Blindfold", "@camtextures=n");
+    REQUIRE(rlv.worldTexture());
+    CHECK(rlv.worldTexture()->isNull());
+    rlv.handleOwnerSay(kGag, "Hood", "@setcam_textures:" + id(88).toString() + "=n");
+    CHECK(rlv.worldTexture() == id(88));
+
+    CHECK_FALSE(rlv.silhouetteDistance());
+    rlv.handleOwnerSay(kCollar, "Blindfold", "@camavdist:5=n");
+    rlv.handleOwnerSay(kGag, "Hood", "@camavdist:3=n");
+    CHECK(rlv.silhouetteDistance() == doctest::Approx(3.0f));
+
+    CHECK_FALSE(rlv.deniesPermissions());
+    rlv.handleOwnerSay(kGag, "Hood", "@denypermission=n");
+    CHECK(rlv.deniesPermissions());
 }
