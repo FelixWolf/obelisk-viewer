@@ -625,7 +625,9 @@ void App::rlvOfferAnswered(const Offer& offer, bool accepted)
         rlv_->notify("declined inv_offer " + name);
         return;
     }
-    if(!toShared || rlvShared_.isNull())
+    // RestrainedLoveForbidGiveToRLV: left where it lands ("#RLV/~name" in
+    // the root).
+    if(!toShared || rlvShared_.isNull() || rlv_->forbidsGiveToShared())
     {
         rlv_->notify("accepted_in_inv inv_offer " + name);
         return;
@@ -1114,6 +1116,7 @@ CurrentOutfit::Holds App::rlvOutfitHolds()
 void App::rlvSight(render::Scene& scene) const
 {
     scene.sight = {};
+    scene.resolutionDivisor = rlv_ && session_ ? rlv_->resolutionDivisor() : 1;
     const auto sight = rlv_ && session_ ? rlv_->sight() : std::nullopt;
     if(!sight)
     {

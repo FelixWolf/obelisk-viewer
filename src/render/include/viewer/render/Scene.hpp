@@ -561,6 +561,9 @@ struct Scene
     Frustum frustum;
     Lighting lighting;
     SightLimit sight;
+    // The view drawn as if at 1/N of its resolution (blurry: RLV's
+    // RenderResolutionDivisor); labels, panels and the HUD stay sharp.
+    uint32_t resolutionDivisor = 1;
     Shadows shadows;
     Reflections reflections;
     Hud hud;

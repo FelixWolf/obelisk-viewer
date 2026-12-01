@@ -6184,6 +6184,7 @@ void App::updateMainMenu()
         if(rlv_->mapHidden())
         {
             status.regionMap = nullptr;
+            status.mapHidden = true;
         }
         if(rlv_->nearbyHidden())
         {

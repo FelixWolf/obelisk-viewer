@@ -127,8 +127,10 @@ public:
         std::optional<glm::dvec3> here;
         // Profiles (ours on the Profile tab).
         const AvatarProfiles* profiles = nullptr;
-        // Home's map of the regions around ours (null: not shown).
+        // Home's map of the regions around ours (null: not shown), and
+        // whether it's hidden (RLV) rather than not there yet.
         const RegionMap* regionMap = nullptr;
+        bool mapHidden = false;
         // Media: the parcel's music stream, whether it starts by itself,
         // how a script last said the parcel's video should play, and the
         // prims around with media (nearest first; their names empty until
@@ -378,6 +380,7 @@ private:
     std::vector<MapTile> mapTiles_;
     std::vector<MapDot> mapDots_;
     bool mapShown_ = false;
+    Rml::String mapEmpty_ = "Log in to see the map"; // why it isn't
     uint64_t mapVersion_ = ~uint64_t{0};
     double mapDotsAt_ = -1.0; // when the people were last placed (seconds)
     // Destinations: the categories; one's places (category_ isn't empty);

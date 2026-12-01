@@ -137,9 +137,9 @@ struct CameraLimits
 
 // How far can be seen (@camdrawmin/max, @camdrawalphamin/max,
 // @camdrawcolor): fog in spheres around the avatar, clear nearer than
-// `minDistance`, `minAlpha` there rising to `maxAlpha` at `maxDistance`
-// and beyond. With only one alpha (or both the same), one sphere at
-// `minDistance`.
+// `minDistance`, `minAlpha` there (0 unless said) rising to `maxAlpha`
+// (1 unless said) at `maxDistance` and beyond. With one distance, one
+// sphere there.
 struct Sight
 {
     float minDistance = 0.4f;
@@ -320,6 +320,10 @@ public:
 
     CameraLimits camera() const;
     std::optional<Sight> sight() const;
+    // The debug settings scripts set (@setdebug_*): the view's resolution
+    // divisor (1: sharp), and whether folders given to #RLV stay out of it.
+    uint32_t resolutionDivisor() const { return resolutionDivisor_; }
+    bool forbidsGiveToShared() const { return debugForbidGive_ == "1"; }
 
     // Wearing and taking off (by the user, or a script's force).
     bool canDetach(const WornAttachment& attachment) const;
@@ -404,6 +408,7 @@ private:
     std::vector<Waiting> waiting_;
     std::string debugAvatarSex_ = "0";
     std::string debugForbidGive_ = "0";
+    uint32_t resolutionDivisor_ = 1;
 };
 
 } // namespace viewer::rlv

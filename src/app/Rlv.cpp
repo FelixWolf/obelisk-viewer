@@ -548,6 +548,7 @@ void Engine::clear()
     rules_.clear();
     missing_.clear();
     waiting_.clear();
+    resolutionDivisor_ = 1;
 }
 
 bool Engine::handleOwnerSay(const Uuid& object, std::string_view name, std::string_view text)
@@ -1532,20 +1533,14 @@ std::optional<Sight> Engine::sight() const
     Sight s;
     s.minDistance = std::max(near ? *near : *far, kNearest);
     s.maxDistance = std::max(far ? *far : s.minDistance, s.minDistance);
+    // Two distances: a fog fading in between them, from clear (or
+    // alphamin) to solid (or alphamax). One: a sphere there, solid (or
+    // alphamax).
     const std::optional<float> alphaMin = greatest("camdrawalphamin", std::nullopt);
     const std::optional<float> alphaMax = least("camdrawalphamax", std::nullopt);
-    if(alphaMin && alphaMax && *alphaMin != *alphaMax)
-    {
-        s.minAlpha = std::clamp(*alphaMin, 0.0f, 1.0f);
-        s.maxAlpha = std::clamp(*alphaMax, 0.0f, 1.0f);
-    }
-    else
-    {
-        // One sphere.
-        const float alpha = alphaMax ? *alphaMax : alphaMin.value_or(1.0f);
-        s.minAlpha = s.maxAlpha = std::clamp(alpha, 0.0f, 1.0f);
-        s.maxDistance = s.minDistance;
-    }
+    s.maxAlpha = std::clamp(alphaMax.value_or(1.0f), 0.0f, 1.0f);
+    s.minAlpha = s.maxDistance > s.minDistance ? std::clamp(alphaMin.value_or(0.0f), 0.0f, 1.0f)
+                                               : s.maxAlpha;
     // Several objects' colors: mixed.
     glm::vec3 sum(0.0f);
     int colors = 0;
@@ -2381,7 +2376,21 @@ Engine::Result Engine::force(const Uuid& object, const Command& c)
         }
         else if(name == "restrainedloveforbidgivetorlv")
         {
-            debugForbidGive_ = c.option;
+            debugForbidGive_ = c.option == "1" || equalsIgnoringCase(c.option, "true") ? "1" : "0";
+        }
+        else if(name == "renderresolutiondivisor")
+        {
+            const auto n = parseInt(c.option);
+            if(!n)
+            {
+                return Result::Failed;
+            }
+            resolutionDivisor_ = static_cast<uint32_t>(std::clamp(*n, 1, 64));
+            revision_++; // seen as a change
+        }
+        else
+        {
+            log::info("[rlv] @setdebug_{} isn't a setting scripts may change", name);
         }
         return Result::Ok;
     }
@@ -2660,7 +2669,11 @@ Engine::Result Engine::query(const Uuid& object, const Command& c, int32_t chann
         {
             return answer("0");
         }
-        if(name == "renderresolutiondivisor" || name == "windlightuseatmosshaders")
+        if(name == "renderresolutiondivisor")
+        {
+            return answer(std::to_string(resolutionDivisor_));
+        }
+        if(name == "windlightuseatmosshaders")
         {
             return answer("1");
         }

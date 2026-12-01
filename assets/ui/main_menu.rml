@@ -104,7 +104,7 @@
                     <div data-for="d : mapDots" data-attr-class="'map-dot ' + d.kind"
                          data-style-left="d.left" data-style-top="d.top"></div>
                 </div>
-                <div class="minimap empty" data-if="!mapShown">Log in to see the map</div>
+                <div class="minimap empty" data-if="!mapShown">{{mapEmpty}}</div>
             </div>
         </div>
 

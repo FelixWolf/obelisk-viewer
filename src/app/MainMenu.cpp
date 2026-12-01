@@ -159,6 +159,7 @@ std::unique_ptr<MainMenu> MainMenu::create(gui::Gui& gui, Destinations& destinat
     model.Bind("mapTiles", &m->mapTiles_);
     model.Bind("mapDots", &m->mapDots_);
     model.Bind("mapShown", &m->mapShown_);
+    model.Bind("mapEmpty", &m->mapEmpty_);
     model.Bind("greeting", &m->greeting_);
     model.Bind("displayName", &m->displayName_);
     model.Bind("picture", &m->picture_);
@@ -1008,6 +1009,13 @@ void MainMenu::updateMap(const Status& status)
     {
         mapShown_ = shown;
         model_.DirtyVariable("mapShown");
+    }
+    const Rml::String empty =
+        status.mapHidden ? "The map is hidden at the moment" : "Log in to see the map";
+    if(empty != mapEmpty_)
+    {
+        mapEmpty_ = empty;
+        model_.DirtyVariable("mapEmpty");
     }
     if(!shown)
     {

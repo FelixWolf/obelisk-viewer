@@ -223,9 +223,11 @@ private:
     Mesh createMesh(const void* vertices, size_t vertexBytes, std::span<const uint32_t> indices,
                     VertexLayout layout);
     // The view tonemapped into `target`, with the glow, and the fog of a
-    // sight limit (its depth back into the scene by the inverse matrix).
+    // sight limit (its depth back into the scene by the inverse matrix);
+    // as if at 1/`divisor` of its resolution.
     void drawTonemap(SDL_GPUCommandBuffer* commands, SDL_GPUTexture* target, const Lighting& light,
-                     const SightLimit& sight, const glm::mat4& inverseViewProjection, bool clear);
+                     const SightLimit& sight, const glm::mat4& inverseViewProjection,
+                     uint32_t divisor, bool clear);
     // Measures the frame's luminance and moves the dynamic exposure towards
     // what it calls for (into exposureMaps_[exposureIndex_]).
     void updateExposure(SDL_GPUCommandBuffer* commands, const Lighting& light);
