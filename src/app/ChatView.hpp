@@ -11,6 +11,7 @@
 #include "ChatLogs.hpp"
 #include "InstantMessages.hpp"
 #include "LocalChat.hpp"
+#include "TextLinks.hpp"
 
 #include <RmlUi/Core/DataModelHandle.h>
 
@@ -39,6 +40,8 @@ public:
     // document is loaded); then the model's handle.
     void bind(Rml::DataModelConstructor& model);
     void setHandle(Rml::DataModelHandle handle) { model_ = handle; }
+    // Residents' names for links to them in what's said.
+    void setAgentLabels(AgentLabels labels) { agentLabels_ = std::move(labels); }
     // Shows this conversation (kNearby, or a session's id).
     void open(const std::string& id)
     {
@@ -85,6 +88,7 @@ public:
     {
         Rml::String name; // empty for emotes (the name is in the text)
         Rml::String text;
+        TextSpans spans; // the text, with its links
         // avatar, self (ours), object, owner (said to us alone), system
         // (automatic answers and the like), history (from the log: before
         // this login)
@@ -96,8 +100,13 @@ private:
     void fillHistory(const ChatLogs* logs, std::string_view key);
     void fillNearby(const LocalChat& chat, const Uuid& self);
     void fillConversation(const ImConversation& c);
+    // The lines' links (again, while names in them are coming); true if
+    // any changed.
+    bool linkLines();
 
     Rml::DataModelHandle model_;
+    AgentLabels agentLabels_;
+    bool namesPending_ = false; // a link to someone shows no name yet
     std::vector<Conversation> conversations_{{kNearby, "Nearby", 0}};
     Rml::String open_ = kNearby;
     Rml::String title_ = "Nearby";

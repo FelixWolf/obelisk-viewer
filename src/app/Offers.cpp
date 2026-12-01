@@ -139,7 +139,8 @@ void Offers::add(Offer offer)
         {
             return;
         }
-        if(offer.kind == Offer::Kind::Teleport || offer.kind == Offer::Kind::TeleportRequest)
+        if(offer.kind == Offer::Kind::Teleport || offer.kind == Offer::Kind::TeleportRequest ||
+           offer.kind == Offer::Kind::Place)
         {
             waiting_.erase(it);
             break;
@@ -435,10 +436,26 @@ void Offers::answer(const Offer& o, bool accepted)
         }
         a.url = o.url;
         break;
+    case Offer::Kind::Place:
+        if(!accepted)
+        {
+            return;
+        }
+        a.teleportLink = o.url;
+        break;
     case Offer::Kind::Message:
         return;
     }
     answers_.push_back(std::move(a));
+}
+
+void Offers::confirmTeleport(std::string link, std::string where)
+{
+    Offer o;
+    o.kind = Offer::Kind::Place;
+    o.url = std::move(link);
+    o.message = std::move(where);
+    add(std::move(o));
 }
 
 void Offers::accept()

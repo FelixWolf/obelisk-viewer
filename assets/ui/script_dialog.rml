@@ -19,7 +19,7 @@
     <div class="body inset">
     <div class="scroll">
         <!-- A dialog's or text box's message. -->
-        <div class="message" data-if="(kind == 'dialog' || kind == 'textbox') &amp;&amp; message != ''">{{ message }}</div>
+        <div class="message" data-if="(kind == 'dialog' || kind == 'textbox') &amp;&amp; message != ''"><span data-for="s : messageText" data-class-textlink="s.link != ''" data-event-click="openLink(s.link)">{{ s.text }}</span></div>
 
         <!-- Permissions. -->
         <div data-if="kind == 'permissions'">
@@ -31,13 +31,13 @@
 
         <!-- An offer (a teleport, friendship, inventory, a group's notice, ...). -->
         <div data-if="kind == 'offer'">
-            <div class="message" data-if="message != ''">{{ message }}</div>
+            <div class="message" data-if="message != ''"><span data-for="s : messageText" data-class-textlink="s.link != ''" data-event-click="openLink(s.link)">{{ s.text }}</span></div>
             <div data-for="d : details" class="detail">{{ d }}</div>
         </div>
 
         <!-- A web page. -->
         <div data-if="kind == 'url'">
-            <div class="message" data-if="message != ''">{{ message }}</div>
+            <div class="message" data-if="message != ''"><span data-for="s : messageText" data-class-textlink="s.link != ''" data-event-click="openLink(s.link)">{{ s.text }}</span></div>
             <div class="url">{{ url }}</div>
             <div class="hint" data-if="headset">It opens on your desktop.</div>
         </div>

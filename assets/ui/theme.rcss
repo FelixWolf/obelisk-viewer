@@ -439,3 +439,8 @@ scrollbarcorner { background-color: transparent; }
     width: 100%;
     height: 100%;
 }
+
+/* A link in what people write (TextLinks: data-for over a text's spans,
+   "openLink(s.link)" on a click). */
+.textlink { color: var(--highlight); cursor: pointer; }
+.textlink:hover { color: var(--text-warm); text-decoration: underline; }

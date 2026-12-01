@@ -238,3 +238,24 @@ TEST_CASE("Offers: not offers, and what came while away")
     REQUIRE(offers.front());
     CHECK(offers.front()->offline);
 }
+
+TEST_CASE("Offers: a teleport link waits to be confirmed")
+{
+    Offers offers;
+    offers.confirmTeleport("secondlife://Ahern/1/2/3", "Ahern (1, 2, 3)");
+    // A newer one replaces it.
+    offers.confirmTeleport("secondlife://Bay/4/5/6", "Bay (4, 5, 6)");
+    REQUIRE(offers.waiting() == 1);
+    CHECK(offers.front()->kind == Offer::Kind::Place);
+    CHECK(offers.front()->message == "Bay (4, 5, 6)");
+    // Cancelled: nothing happens.
+    offers.decline();
+    CHECK(offers.takeAnswers().empty());
+    CHECK(offers.waiting() == 0);
+    // Confirmed: teleport by the link.
+    offers.confirmTeleport("secondlife://Bay/4/5/6", "Bay (4, 5, 6)");
+    offers.accept();
+    const auto answers = offers.takeAnswers();
+    REQUIRE(answers.size() == 1);
+    CHECK(answers[0].teleportLink == "secondlife://Bay/4/5/6");
+}

@@ -43,6 +43,7 @@ add_executable(viewer
   LoginScreen.cpp
   LoginFlow.cpp
   TermsPage.cpp
+  TextLinks.cpp
   SavedLogins.cpp
   LegacyMaterialManager.cpp
   MaterialManager.cpp

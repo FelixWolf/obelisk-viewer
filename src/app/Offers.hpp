@@ -22,6 +22,9 @@
 //   declined (11). (The official viewer takes a declined one into the
 //   Trash; declining leaves it with the object.)
 // - A group notice (32) with an attachment: kept (33) or not (34).
+// - A teleport link clicked in what someone wrote (Place, ours, not the
+//   grid's) waits here to be confirmed: a link's label can say anything,
+//   so the notice says where it really goes.
 // No muting or do-not-disturb yet.
 
 #include "viewer/core/MessageQueue.hpp"
@@ -60,6 +63,7 @@ struct Offer
         GroupNotice,
         Url,     // a web page from the grid
         Message, // from the grid, or an object's alert
+        Place,   // a teleport link we clicked, to confirm
     };
     Kind kind = Kind::Message;
     uint64_t serial = 0;  // unique while the viewer runs
@@ -82,7 +86,7 @@ struct Offer
     Uuid item;
     // GroupNotice: the subject (the message is the rest).
     std::string subject;
-    // Url: where.
+    // Url: where. Place: the link.
     std::string url;
 };
 
@@ -114,6 +118,8 @@ struct OfferAnswer
     std::optional<Uuid> trash;
     // Open this web page.
     std::optional<std::string> url;
+    // Teleport by this link (TextLinks), confirmed.
+    std::optional<std::string> teleportLink;
 };
 
 // Asset type n's folder type (the same number; llfoldertype.cpp).
@@ -143,6 +149,10 @@ public:
     size_t waiting() const { return waiting_.size(); }
     // Changes whenever what's waiting does.
     uint64_t version() const { return version_; }
+
+    // A teleport link clicked (`where`: where it really goes, as the notice
+    // says it), to confirm; it replaces one waiting.
+    void confirmTeleport(std::string link, std::string where);
 
     // Answers to the one shown, which goes: its first button (Teleport,
     // Accept, Join, Keep, Open, OK) or the other (Decline, Discard, Close).

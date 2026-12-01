@@ -58,6 +58,7 @@ void ChatView::bind(Rml::DataModelConstructor& model)
     {
         l.RegisterMember("name", &Line::name);
         l.RegisterMember("text", &Line::text);
+        l.RegisterMember("spans", &Line::spans);
         l.RegisterMember("kind", &Line::kind);
         l.RegisterMember("when", &Line::when);
     }
@@ -101,6 +102,24 @@ void ChatView::bind(Rml::DataModelConstructor& model)
                             });
     model.BindEventCallback("chatType", [this](Rml::DataModelHandle, Rml::Event&,
                                                const Rml::VariantList&) { keyboard_ = open_; });
+}
+
+bool ChatView::linkLines()
+{
+    bool changed = false;
+    namesPending_ = false;
+    for(Line& line : lines_)
+    {
+        bool pending = false;
+        TextSpans spans = splitLinks(line.text, agentLabels_, &pending);
+        namesPending_ = namesPending_ || pending;
+        if(spans != line.spans)
+        {
+            line.spans = std::move(spans);
+            changed = true;
+        }
+    }
+    return changed;
 }
 
 void ChatView::fillHistory(const ChatLogs* logs, std::string_view key)
@@ -267,6 +286,11 @@ void ChatView::update(const LocalChat& chat, const InstantMessages& ims, const C
         {
             fillNearby(chat, self);
         }
+        linkLines();
+        model_.DirtyVariable("chatLines");
+    }
+    else if(namesPending_ && linkLines())
+    {
         model_.DirtyVariable("chatLines");
     }
 }

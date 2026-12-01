@@ -29,6 +29,7 @@ bool ProfilePage::setUp()
     {
         return false;
     }
+    bindTextLinks(model, [this](std::string url) { link_ = std::move(url); });
     view_.bind(model);
     model.Bind("isFriend", &isFriend_);
     model.Bind("online", &online_);

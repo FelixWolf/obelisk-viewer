@@ -11,6 +11,7 @@
 
 #include "Offers.hpp"
 #include "ScriptDialogs.hpp"
+#include "TextLinks.hpp"
 
 #include "viewer/gui/Gui.hpp"
 
@@ -39,6 +40,10 @@ public:
 
     // Names of avatars by id (empty until known), for web pages' owners.
     void setNames(std::function<std::string(const Uuid&)> names) { names_ = std::move(names); }
+    // Residents' names for links to them in messages.
+    void setAgentLabels(AgentLabels labels) { agentLabels_ = std::move(labels); }
+    // A link clicked in a message (TextLinks), once.
+    std::optional<std::string> takeLink() { return std::exchange(link_, std::nullopt); }
 
     // Shows what's waiting (filled again when it changes); once a frame,
     // before render(). `headset`: links open on the desktop (the page says
@@ -91,6 +96,9 @@ private:
     // The name to show for an avatar, if known.
     std::string nameOf(const Uuid& id) const { return names_ ? names_(id) : std::string(); }
     void act(Action::Kind kind, size_t button = 0);
+    // The message's links (again, while a name in one is coming); true if
+    // they changed.
+    bool linkMessage();
 
     gui::Gui& gui_;
     std::unique_ptr<gui::Surface> surface_;
@@ -106,6 +114,10 @@ private:
     Rml::String objectName_;
     Rml::String owner_;
     Rml::String message_;
+    TextSpans messageText_; // the message, with its links
+    bool messagePending_ = false;
+    AgentLabels agentLabels_;
+    std::optional<std::string> link_;
     std::vector<Row> rows_; // a dialog's buttons as laid out: rows from the top
     std::vector<Rml::String> permissions_;
     bool caution_ = false;
