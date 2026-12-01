@@ -82,7 +82,9 @@ void ChatView::bind(Rml::DataModelConstructor& model)
     };
     model.BindEventCallback(
         "chatSend", [send](Rml::DataModelHandle, Rml::Event&, const Rml::VariantList&) { send(); });
-    // Enter in the field sends too.
+    // Enter in the field sends too. The field is emptied here as well: after
+    // this, the input's own Enter handling fires "change", and data-value
+    // would copy the field's old text back into the draft.
     model.BindEventCallback("chatKey",
                             [send](Rml::DataModelHandle, Rml::Event& event, const Rml::VariantList&)
                             {
@@ -91,6 +93,10 @@ void ChatView::bind(Rml::DataModelConstructor& model)
                                    key == Rml::Input::KI_NUMPADENTER)
                                 {
                                     send();
+                                    if(Rml::Element* field = event.GetCurrentElement())
+                                    {
+                                        field->SetAttribute("value", Rml::String());
+                                    }
                                 }
                             });
     model.BindEventCallback("chatType", [this](Rml::DataModelHandle, Rml::Event&,
