@@ -1,7 +1,10 @@
 #include "viewer/media/ChildProcess.hpp"
 
+#include "viewer/core/Log.hpp"
+
 #include <chrono>
 #include <thread>
+#include <utility>
 
 #if defined(_WIN32)
 #define WIN32_LEAN_AND_MEAN
@@ -50,6 +53,27 @@ std::wstring wide(const std::string& s)
     std::wstring w(static_cast<size_t>(n), L'\0');
     MultiByteToWideChar(CP_UTF8, 0, s.data(), static_cast<int>(s.size()), w.data(), n);
     return w;
+}
+
+// Cancels the pipe read or write the thread `id` is waiting in (0: none),
+// until it's out of it: up to two seconds.
+void cancelUntilOut(const std::atomic<unsigned long>& id)
+{
+    for(int i = 0; i < 2000; i++)
+    {
+        const DWORD thread = id.load();
+        if(thread == 0)
+        {
+            return;
+        }
+        if(HANDLE h = OpenThread(THREAD_TERMINATE, FALSE, thread))
+        {
+            CancelSynchronousIo(h);
+            CloseHandle(h);
+        }
+        Sleep(1);
+    }
+    log::warn("media host: a pipe call wouldn't end");
 }
 
 } // namespace
@@ -142,14 +166,42 @@ std::unique_ptr<ChildProcess> ChildProcess::start(const std::filesystem::path& p
     return p;
 }
 
-void ChildProcess::finish()
+void ChildProcess::finish(std::span<const uint8_t> goodbye)
 {
-    closeInput();
+    if(std::exchange(finished_, true))
+    {
+        return;
+    }
+    // The goodbye and the end of its input from another thread: a child
+    // that stopped reading leaves a write waiting on its full pipe (a few
+    // KB on Windows), and this one has to get on to killing it.
+    std::thread saying(
+        [this, goodbye]
+        {
+            if(!goodbye.empty())
+            {
+                write(goodbye);
+            }
+            closeInput();
+        });
     if(process_ && WaitForSingleObject(process_, 3000) != WAIT_OBJECT_0)
     {
+        log::warn("media host: it didn't exit when asked; ending it");
         TerminateProcess(process_, 1);
         WaitForSingleObject(process_, 3000);
     }
+    // What it started (Chromium's processes) too, so nothing of it holds
+    // either pipe open.
+    if(job_)
+    {
+        TerminateJobObject(job_, 1);
+    }
+    // A write or read still waiting (on a pipe something else of it kept)
+    // is let go, and none starts after.
+    stopped_ = true;
+    cancelUntilOut(writerThread_);
+    saying.join();
+    cancelUntilOut(readerThread_);
 }
 
 ChildProcess::~ChildProcess()
@@ -174,8 +226,14 @@ bool ChildProcess::write(std::span<const uint8_t> bytes)
     std::lock_guard lock(writing_);
     while(!bytes.empty() && input_)
     {
+        // Ours, before stopped_ is looked at: finish() sets stopped_ before
+        // looking at it.
+        writerThread_ = GetCurrentThreadId();
         DWORD wrote = 0;
-        if(!WriteFile(input_, bytes.data(), static_cast<DWORD>(bytes.size()), &wrote, nullptr))
+        const bool ok = !stopped_ && WriteFile(input_, bytes.data(),
+                                               static_cast<DWORD>(bytes.size()), &wrote, nullptr);
+        writerThread_ = 0;
+        if(!ok)
         {
             return false;
         }
@@ -186,12 +244,12 @@ bool ChildProcess::write(std::span<const uint8_t> bytes)
 
 size_t ChildProcess::read(std::span<uint8_t> into)
 {
+    readerThread_ = GetCurrentThreadId(); // (as write()'s)
     DWORD got = 0;
-    if(!ReadFile(output_, into.data(), static_cast<DWORD>(into.size()), &got, nullptr))
-    {
-        return 0;
-    }
-    return got;
+    const bool ok =
+        !stopped_ && ReadFile(output_, into.data(), static_cast<DWORD>(into.size()), &got, nullptr);
+    readerThread_ = 0;
+    return ok ? got : 0;
 }
 
 void ChildProcess::closeInput()
@@ -261,8 +319,16 @@ std::unique_ptr<ChildProcess> ChildProcess::start(const std::filesystem::path& p
     return p;
 }
 
-void ChildProcess::finish()
+void ChildProcess::finish(std::span<const uint8_t> goodbye)
 {
+    if(std::exchange(finished_, true))
+    {
+        return;
+    }
+    if(!goodbye.empty())
+    {
+        write(goodbye);
+    }
     closeInput();
     using namespace std::chrono_literals;
     for(int i = 0; i < 60 && !exited(); i++)

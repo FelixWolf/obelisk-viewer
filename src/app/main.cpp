@@ -2,6 +2,7 @@
 #include "Programs.hpp"
 
 #include "viewer/core/Branding.hpp"
+#include "viewer/core/Log.hpp"
 
 #include <SDL3/SDL_main.h>
 
@@ -32,13 +33,17 @@ int main(int argc, char** argv)
         return 1;
     }
     const int status = app->run();
-    if(!app->updateAsked())
+    const bool update = app->updateAsked();
+    app.reset();
+    // Anything after this (exit's static destructors, libraries unloading)
+    // isn't ours.
+    viewer::log::info("shutdown: done");
+    if(!update)
     {
         return status;
     }
     // Update was clicked: the launcher, in our place, once we're gone. It's
     // given our command line but for the mode, which it asks for again.
-    app.reset();
     std::vector<std::string> arguments;
     for(const std::string& a : options->arguments)
     {
