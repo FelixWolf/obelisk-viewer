@@ -33,6 +33,7 @@
 #include "ProfileView.hpp"
 #include "RegionMap.hpp"
 #include "SettingsView.hpp"
+#include "TextLinks.hpp"
 
 #include "viewer/core/Branding.hpp"
 #include "viewer/gui/Gui.hpp"
@@ -65,6 +66,14 @@ public:
     void setAvatarNames(std::function<std::string(const Uuid&)> names)
     {
         avatarNames_ = std::move(names);
+    }
+
+    // Residents' names for links to them (chat, our profile).
+    void setAgentLabels(const AgentLabels& labels)
+    {
+        chat_.setAgentLabels(labels);
+        profile_.setAgentLabels(labels);
+        agentLabels_ = labels;
     }
 
     bool isOpen() const { return open_; }
@@ -165,6 +174,8 @@ public:
     // A destination the page asked to teleport to ("Region/x/y/z",
     // URL-encoded), once.
     std::optional<std::string> takeTeleport() { return std::exchange(teleport_, std::nullopt); }
+    // A link clicked in what someone wrote (TextLinks), once.
+    std::optional<std::string> takeLink() { return std::exchange(link_, std::nullopt); }
     // Log out was pressed, once.
     bool takeLogOut() { return std::exchange(logOut_, false); }
     // An item the page asked to attach or take off, once.
@@ -344,6 +355,8 @@ private:
     double populationAt_ = -1.0; // when the numbers were last looked at (seconds)
     std::unique_ptr<gui::Surface> surface_;
     bool logOut_ = false;
+    std::optional<std::string> link_;
+    AgentLabels agentLabels_;
     Rml::DataModelHandle model_;
     ChatView chat_;
     PeopleView people_;
@@ -437,7 +450,7 @@ private:
     bool parcelKnown_ = false;
     Rml::String parcelName_;
     Rml::String parcelWhere_; // its region (and category)
-    Rml::String parcelText_;  // its description
+    TextSpans parcelText_;    // its description
     Rml::String parcelImage_; // asset://..., empty: none
     Rml::String parcelOwner_;
     Rml::String parcelGroup_;

@@ -127,6 +127,8 @@ std::unique_ptr<MainMenu> MainMenu::create(gui::Gui& gui, Destinations& destinat
     }
     model.RegisterArray<std::vector<Tab>>();
     MainMenu* m = menu.get();
+    // Before anything with links in its text.
+    bindTextLinks(model, [m](std::string url) { m->link_ = std::move(url); });
     model.Bind("tabs", &m->tabs_);
     model.Bind("tab", &m->tab_);
     model.Bind("tabName", &m->tabName_);
@@ -773,7 +775,9 @@ void MainMenu::updateParcel(const Status& status)
     put("parcelWhere", parcelWhere_,
         category.empty() ? status.region : std::format("{} · {}", status.region, category));
     put("parcelText", parcelText_,
-        Rml::String(p.description.empty() ? "No description." : p.description));
+        splitLinks(p.description.empty() ? std::string_view("No description.")
+                                         : std::string_view(p.description),
+                   agentLabels_));
     put("parcelImage", parcelImage_,
         p.snapshot.isNull() ? Rml::String()
                             : std::format("asset://{}?size=512", p.snapshot.toString()));

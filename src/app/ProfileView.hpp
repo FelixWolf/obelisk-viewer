@@ -10,6 +10,7 @@
 
 #include "AvatarNames.hpp"
 #include "AvatarProfiles.hpp"
+#include "TextLinks.hpp"
 
 #include <RmlUi/Core/DataModelHandle.h>
 
@@ -25,10 +26,12 @@ namespace viewer
 class ProfileView
 {
 public:
-    // Registers "profile" in a model (before its document is loaded); then
-    // the model's handle.
+    // Registers "profile" in a model (before its document is loaded; after
+    // bindTextLinks); then the model's handle.
     void bind(Rml::DataModelConstructor& model);
     void setHandle(Rml::DataModelHandle handle) { model_ = handle; }
+    // Residents' names for links to them in what's written.
+    void setAgentLabels(AgentLabels labels) { agentLabels_ = std::move(labels); }
 
     // Names (null until known; asking queues them).
     using Names = std::function<const AvatarName*(const Uuid&)>;
@@ -50,7 +53,7 @@ public:
         Rml::String name;
         Rml::String image; // asset://..., empty: none (or not here yet)
         Rml::String location;
-        Rml::String description;
+        TextSpans description;
         bool loaded = false; // its details came
         bool operator==(const Pick&) const = default;
     };
@@ -65,9 +68,9 @@ public:
         Rml::String born;    // "June 23, 2003"
         Rml::String age;     // "12 years 3 months"; empty: hidden
         Rml::String partner; // a name, empty: none
-        Rml::String about;
+        TextSpans about;
         Rml::String firstLifePicture;
-        Rml::String firstLifeAbout;
+        TextSpans firstLifeAbout;
         std::vector<Group> groups;
         std::vector<Pick> picks;
         bool operator==(const Card&) const = default;
@@ -80,6 +83,7 @@ private:
     void setTab(const Rml::String& tab);
 
     Rml::DataModelHandle model_;
+    AgentLabels agentLabels_;
     Uuid who_;
     Card card_;
     Rml::String tab_ = "about";          // about, groups, picks, firstlife

@@ -52,6 +52,7 @@ bool ScriptDialogPage::setUp()
     {
         return false;
     }
+    bindTextLinks(model, [this](std::string url) { link_ = std::move(url); });
     if(auto button = model.RegisterStruct<Button>())
     {
         button.RegisterMember("label", &Button::label);
@@ -68,6 +69,7 @@ bool ScriptDialogPage::setUp()
     model.Bind("objectName", &objectName_);
     model.Bind("owner", &owner_);
     model.Bind("message", &message_);
+    model.Bind("messageText", &messageText_);
     model.Bind("rows", &rows_);
     model.Bind("permissions", &permissions_);
     model.Bind("caution", &caution_);
@@ -167,6 +169,7 @@ void ScriptDialogPage::fill(const ScriptNotice* n, size_t waiting)
         experience_ = !n->experience.isNull();
         url_ = n->url;
     }
+    linkMessage();
     model_.DirtyAllVariables();
 }
 
@@ -266,6 +269,13 @@ void ScriptDialogPage::fill(const Offer& o, size_t waiting)
         acceptLabel_ = "Open in browser";
         declineLabel_ = "Not now";
         break;
+    case Kind::Place:
+        objectName_ = "Teleport";
+        subtitle_ = "from a link you clicked";
+        message_ = "Teleport to " + o.message + "?";
+        acceptLabel_ = "Teleport";
+        declineLabel_ = "Cancel";
+        break;
     case Kind::Message:
         if(o.fromName.empty() && !o.fromObject)
         {
@@ -276,7 +286,19 @@ void ScriptDialogPage::fill(const Offer& o, size_t waiting)
     shownOwner_ = o.kind == Kind::ObjectInventory ? nameOf(o.from) : std::string();
     caution_ = false;
     experience_ = false;
+    linkMessage();
     model_.DirtyAllVariables();
+}
+
+bool ScriptDialogPage::linkMessage()
+{
+    TextSpans text = splitLinks(message_, agentLabels_, &messagePending_);
+    if(text == messageText_)
+    {
+        return false;
+    }
+    messageText_ = std::move(text);
+    return true;
 }
 
 void ScriptDialogPage::update(const ScriptDialogs& dialogs, const Offers& offers, bool headset,
@@ -313,6 +335,10 @@ void ScriptDialogPage::update(const ScriptDialogs& dialogs, const Offers& offers
             fill(n, waiting);
         }
         shownVersions_ = versions;
+    }
+    else if(messagePending_ && linkMessage())
+    {
+        model_.DirtyVariable("messageText");
     }
     surface_->update();
 }

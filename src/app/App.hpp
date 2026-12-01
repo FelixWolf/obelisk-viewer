@@ -47,6 +47,7 @@
 #include "SoundManager.hpp"
 #include "TerrainTextures.hpp"
 #include "TerrainView.hpp"
+#include "TextLinks.hpp"
 #include "TextureBrowser.hpp"
 #include "TextureManager.hpp"
 #include "TreeView.hpp"
@@ -389,6 +390,12 @@ private:
     bool profilePressed_ = false; // the mouse's button went down on it
     // Shows `who`'s profile: ours on the main menu, anyone else's on its page.
     void openProfile(const Uuid& who);
+    // A link clicked in what someone wrote (TextLinks): the web browser, a
+    // teleport, a profile, a conversation or chat on a channel.
+    void openLink(const std::string& url);
+    // A resident's name for a link to them (TextLinks), as RLV allows; empty
+    // until it's known.
+    std::string agentLinkLabel(const Uuid& who, std::string_view verb);
     // A pick's Teleport (where: meters on the grid).
     void teleportToPick(const glm::dvec3& global);
     void updateProfilePage();

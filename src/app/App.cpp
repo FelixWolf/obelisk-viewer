@@ -679,6 +679,8 @@ std::unique_ptr<App> App::create(const AppOptions& options, std::unique_ptr<Sett
                            : app->avatarNames_->missing(id) ? std::string("Unknown")
                                                             : std::string();
                 });
+            app->mainMenu_->setAgentLabels([app = app.get()](const Uuid& id, std::string_view verb)
+                                           { return app->agentLinkLabel(id, verb); });
         }
 #if defined(VIEWER_TEST_OPTIONS)
         if(app->mainMenu_ && test.mainMenu)
@@ -715,6 +717,8 @@ std::unique_ptr<App> App::create(const AppOptions& options, std::unique_ptr<Sett
                     id.isNull() || !app->avatarNames_ ? nullptr : app->avatarNames_->get(id);
                 return name ? name->userName() : std::string();
             });
+        app->dialogPage_->setAgentLabels([app = app.get()](const Uuid& id, std::string_view verb)
+                                         { return app->agentLinkLabel(id, verb); });
         app->controls_.setNoticePage(app->pageOf(app->dialogPage_->surface(),
                                                  ScriptDialogPage::kSize,
                                                  ScriptDialogPage::kMetersPerPixel));
@@ -729,6 +733,8 @@ std::unique_ptr<App> App::create(const AppOptions& options, std::unique_ptr<Sett
     }
     if(app->profilePage_)
     {
+        app->profilePage_->setAgentLabels([app = app.get()](const Uuid& id, std::string_view verb)
+                                          { return app->agentLinkLabel(id, verb); });
         app->controls_.setProfilePage(app->pageOf(app->profilePage_->surface(), ProfilePage::kSize,
                                                   ProfilePage::kMetersPerPixel));
     }
@@ -5116,6 +5122,10 @@ void App::updateProfilePage()
         teleportToPick(*where);
         profilePage_->close();
     }
+    if(const auto link = profilePage_->takeLink())
+    {
+        openLink(*link);
+    }
     if(const auto action = profilePage_->takeAction(); action && session_)
     {
         peopleAction(*action);
@@ -5156,6 +5166,77 @@ bool App::profilePageEvent(const SDL_Event& event)
     }
     return pageEvent(profilePage_->surface(), profileRect(), ProfilePage::kSize, profilePressed_,
                      event);
+}
+
+std::string App::agentLinkLabel(const Uuid& who, std::string_view verb)
+{
+    const auto* login = session_ ? session_->login() : nullptr;
+    if(rlv_ && !(login && who == login->agentId) && rlv_->namesHidden(who))
+    {
+        return rlv::Engine::dummyName(who);
+    }
+    if(!avatarNames_)
+    {
+        return {};
+    }
+    if(const AvatarName* name = avatarNames_->get(who))
+    {
+        return agentLabel(*name, verb);
+    }
+    return avatarNames_->missing(who) ? std::string("Unknown") : std::string();
+}
+
+void App::openLink(const std::string& url)
+{
+    const auto action = linkAction(url);
+    if(!action)
+    {
+        log::info("not following {}: not a link the viewer follows", url);
+        return;
+    }
+    const bool inWorld = session_ && session_->state() == session::SessionState::Connected;
+    using Kind = LinkAction::Kind;
+    switch(action->kind)
+    {
+    case Kind::Web:
+        log::info("opening {} in the web browser (a link)", url);
+        if(!SDL_OpenURL(url.c_str()))
+        {
+            log::warn("the web browser couldn't be opened: {}", SDL_GetError());
+        }
+        break;
+    case Kind::Teleport:
+        // Asked first (the notice page): a link's label can say anything,
+        // the notice says where it goes.
+        if(inWorld && offers_ && rlvTeleport(rlv::Teleport::Location))
+        {
+            const session::Location& l = action->location;
+            offers_->confirmTeleport(url, std::format("{} ({:.0f}, {:.0f}, {:.0f})", l.region,
+                                                      l.x, l.y, l.z));
+        }
+        break;
+    case Kind::Profile:
+        openProfile(action->who);
+        break;
+    case Kind::Message:
+        if(inWorld && mainMenu_)
+        {
+            PeopleView::Action a;
+            a.kind = PeopleView::Action::Kind::Message;
+            a.who = action->who;
+            a.name = agentLinkLabel(action->who, "completename");
+            peopleAction(a);
+            mainMenu_->setOpen(true); // the conversation, on the Chat tab
+        }
+        break;
+    case Kind::Chat:
+        if(inWorld)
+        {
+            log::info("saying on channel {} (a link)", action->channel);
+            sayChat(action->text, action->channel);
+        }
+        break;
+    }
 }
 
 void App::sayIn(const std::string& conversation, std::string_view typed)
@@ -5259,6 +5340,10 @@ void App::updateScriptDialogs()
     if(onPanel != controls_.noticeOpen())
     {
         onPanel ? controls_.openNotice() : controls_.closeNotice();
+    }
+    if(const auto link = dialogPage_->takeLink())
+    {
+        openLink(*link);
     }
 
     const auto action = dialogPage_->takeAction();
@@ -5451,6 +5536,26 @@ bool App::carryOut(const OfferAnswer& a, double waited)
             inventory::Item moved = *item;
             moved.parent = *trash;
             inventory_->put(std::move(moved));
+        }
+    }
+    if(a.teleportLink)
+    {
+        const auto link = linkAction(*a.teleportLink);
+        // RLV asked again: it may have changed while the notice waited.
+        if(link && link->kind == LinkAction::Kind::Teleport &&
+           session_->state() == session::SessionState::Connected &&
+           rlvTeleport(rlv::Teleport::Location))
+        {
+            log::info("teleporting to {} (a link, confirmed)", link->location.region);
+            session_->teleportTo(link->location);
+            if(mainMenu_)
+            {
+                mainMenu_->setOpen(false);
+            }
+            if(profilePage_)
+            {
+                profilePage_->close();
+            }
         }
     }
     if(a.url)
@@ -6308,6 +6413,10 @@ void App::updateMainMenu()
     {
         teleportToPick(*where);
         mainMenu_->setOpen(false);
+    }
+    if(const auto link = mainMenu_->takeLink())
+    {
+        openLink(*link);
     }
     if(const auto action = mainMenu_->takeMediaAction())
     {

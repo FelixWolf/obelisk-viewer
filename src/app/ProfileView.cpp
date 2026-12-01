@@ -120,9 +120,9 @@ void ProfileView::update(const AvatarProfiles& profiles, const Names& names, boo
             const AvatarName* partner = names(p.partner);
             c.partner = partner ? partner->completeName() : "...";
         }
-        c.about = p.about;
+        c.about = splitLinks(p.about, agentLabels_);
         c.firstLifePicture = picture(p.firstLifeImage, 256);
-        c.firstLifeAbout = p.firstLifeAbout;
+        c.firstLifeAbout = splitLinks(p.firstLifeAbout, agentLabels_);
         for(const AvatarProfile::Group& g : p.groups)
         {
             c.groups.push_back({g.name, picture(g.insignia, 64)});
@@ -138,7 +138,7 @@ void ProfileView::update(const AvatarProfiles& profiles, const Names& names, boo
                 shown.name = info->name.empty() ? pick.name : info->name;
                 shown.image = picture(info->snapshot, 256);
                 shown.location = pickLocation(*info);
-                shown.description = info->description;
+                shown.description = splitLinks(info->description, agentLabels_);
                 shown.loaded = true;
                 place = info->global;
             }

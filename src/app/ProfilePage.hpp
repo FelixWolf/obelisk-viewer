@@ -61,6 +61,10 @@ public:
     std::optional<PeopleView::Action> takeAction() { return std::exchange(action_, std::nullopt); }
     // A pick's Teleport: where to (meters on the grid), once.
     std::optional<glm::dvec3> takeTeleport() { return view_.takeTeleport(); }
+    // A link clicked in what they wrote (TextLinks), once.
+    std::optional<std::string> takeLink() { return std::exchange(link_, std::nullopt); }
+    // Residents' names for links to them.
+    void setAgentLabels(AgentLabels labels) { view_.setAgentLabels(std::move(labels)); }
 
 private:
     explicit ProfilePage(gui::Gui& gui) : gui_(gui) {}
@@ -82,6 +86,7 @@ private:
     ProfileView view_;
     bool open_ = false;
     std::optional<PeopleView::Action> action_;
+    std::optional<std::string> link_;
     bool isFriend_ = false;
     bool online_ = false; // a friend we see online
     bool inWorld_ = false;

@@ -35,14 +35,14 @@
             <div class="well"><div class="key profile-tab" data-class-active="profileTab == 'about'" data-event-click="profileTab = 'about'">About</div></div>
             <div class="well"><div class="key profile-tab" data-class-active="profileTab == 'groups'" data-event-click="profileTab = 'groups'">Groups <span class="count">{{ profile.groups.size }}</span></div></div>
             <div class="well"><div class="key profile-tab" data-class-active="profileTab == 'picks'" data-event-click="profileTab = 'picks'">Picks <span class="count">{{ profile.picks.size }}</span></div></div>
-            <div class="well" data-if="profile.firstLifeAbout != '' || profile.firstLifePicture != ''"><div class="key profile-tab" data-class-active="profileTab == 'firstlife'" data-event-click="profileTab = 'firstlife'">First Life</div></div>
+            <div class="well" data-if="profile.firstLifeAbout.size > 0 || profile.firstLifePicture != ''"><div class="key profile-tab" data-class-active="profileTab == 'firstlife'" data-event-click="profileTab = 'firstlife'">First Life</div></div>
         </div>
         <div class="scroll">
             <div class="profile-note" data-if="profile.state == 'loading'">Loading their profile...</div>
             <div class="profile-note" data-if="profile.state == 'failed'">Their profile couldn't be loaded.</div>
             <div data-if="profile.state == 'ready' &amp;&amp; profileTab == 'about'" class="card profile-section">
-                <div class="profile-text" data-if="profile.about != ''">{{ profile.about }}</div>
-                <div class="profile-empty" data-if="profile.about == ''">Nothing written yet.</div>
+                <div class="profile-text" data-if="profile.about.size > 0"><span data-for="s : profile.about" data-class-textlink="s.link != ''" data-event-click="openLink(s.link)">{{ s.text }}</span></div>
+                <div class="profile-empty" data-if="profile.about.size == 0">Nothing written yet.</div>
             </div>
             <div data-if="profile.state == 'ready' &amp;&amp; profileTab == 'groups'" class="card profile-section">
                 <div class="profile-group" data-for="g : profile.groups">
@@ -61,7 +61,7 @@
                         <div class="pick-name">{{ p.name }}</div>
                         <div class="profile-line" data-if="p.location != ''">{{ p.location }}</div>
                         <div class="profile-empty" data-if="!p.loaded">Loading...</div>
-                        <div class="profile-text pick-text" data-if="p.description != ''">{{ p.description }}</div>
+                        <div class="profile-text pick-text" data-if="p.description.size > 0"><span data-for="s : p.description" data-class-textlink="s.link != ''" data-event-click="openLink(s.link)">{{ s.text }}</span></div>
                         <div class="pick-go" data-if="p.loaded &amp;&amp; inWorld"><div class="well"><div class="key orange" data-event-click="profileTeleport(n)">Teleport</div></div></div>
                     </div>
                 </div>
@@ -70,7 +70,7 @@
                 <div class="profile-firstlife">
                     <div class="photo" data-if="profile.firstLifePicture != ''"
                          data-style-decorator="'image(' + profile.firstLifePicture + ' cover)'"></div>
-                    <div class="profile-text">{{ profile.firstLifeAbout }}</div>
+                    <div class="profile-text"><span data-for="s : profile.firstLifeAbout" data-class-textlink="s.link != ''" data-event-click="openLink(s.link)">{{ s.text }}</span></div>
                 </div>
             </div>
         </div>
