@@ -126,3 +126,127 @@
         --pinned-edges: #edca9290 #2e2e2e80 #2a2a2a90 #edca9270;
     }
 }
+
+/* Retro: flat grey-green outlined in pale sage; its keys green slabs edged
+   in near-black, the foot charcoal, and logging out a plain red key. */
+@media (theme: retro)
+{
+    body
+    {
+        --text: #f0f2f0;
+        --text-muted: #c8d4cc;
+        --text-label: #d4e0d8;
+        --text-title: #ffffff;
+
+        --frame-bg: #496856;
+        --frame-face: #496856 0%, #496856 100%;
+        --frame-edges: #9baca2 #9baca2 #9baca2 #9baca2;
+        --frame-emboss: #2e4436;
+
+        --inset-bg: #496856;
+        --inset-face: #496856 0%, #496856 100%;
+        --inset-edges: #9baca2 #9baca2 #9baca2 #9baca2;
+        --inset-shadow: none;
+
+        --card-bg: #42604e;
+        --card-edges: #5e786a #5e786a #5e786a #5e786a;
+        --card-shadow: none;
+
+        --well-bg: #496856;
+        --well-face: #496856, #496856;
+        --well-edges: #496856 #496856 #496856 #496856;
+        --well-shadow: none;
+
+        --sunk-bg: #3a5345c0;
+        --sunk-edges: #2a3c32 #7f9488 #8b9f93 #2a3c32;
+        --sunk-shadow: #00000060 0 2dp 4dp 0 inset;
+
+        --key-text: #ffffff;
+        --key-text-on: #d4e8b0;
+        --key-emboss: #1e2e22;
+        --key-bg: #5d7769;
+        --key-face: #6a8476 0%, #5d7769 50%, #546d60 100%;
+        --key-face-hover: #7a9486 0%, #6d8779 50%, #647d70 100%;
+        --key-face-pressed: #46594e 0%, #4e6357 55%, #546b5e 100%;
+        --key-edges: #2c3d33 #22302a #26362d #2a3a31;
+        --key-edges-pressed: #d4e8b0 #d4e8b0 #d4e8b0 #d4e8b0;
+        --key-shadow: none;
+
+        --key-off-text: #a8b6ae;
+        --key-off-bg: #55695e;
+        --key-off-edge: #62766b;
+
+        --accent-emboss: #1e2e22;
+        --accent-bg: #4a714c;
+        --accent-face: #476d49 0%, #4a714c 40%, #517c53 100%;
+        --accent-face-hover: #537b55 0%, #568058 40%, #5e8c60 100%;
+        --accent-face-pressed: #34523a 0%, #3a5a3e 55%, #406244 100%;
+        --accent-edges: #243725 #182519 #283d29 #19261a;
+        --accent-edges-pressed: #d4e8b0 #d4e8b0 #d4e8b0 #d4e8b0;
+        --accent-text-pressed: #ffffff;
+
+        --danger-text: #ffffff;
+        --danger-emboss: #5a0000;
+        --danger-bg: #e51c1c;
+        --danger-face: #e70202 0%, #e51c1c 50%, #e33b3b 100%;
+        --danger-edges: #6b2d2d #5a2a2a #483d3d #603636;
+        --danger-text-hover: #ffffff;
+        --danger-emboss-hover: #5a0000;
+        --danger-face-hover: #ff2020 0%, #f53030 50%, #f04a4a 100%;
+        --danger-edges-hover: #8a3a3a #6a3030 #584848 #7a4040;
+        --danger-face-pressed: #b00000 0%, #c41414 55%, #d02a2a 100%;
+        --danger-edges-pressed: #4a1a1a #6b2d2d #8a4040 #4a1a1a;
+
+        --field-text: #ffffff;
+        --field-bg: #3a5345;
+        --field-shadow: #00000060 0 2dp 4dp 0 inset;
+        --highlight: #d4e8b0;
+        --selection-text: #ffffff;
+        --selection-bg: #6b9a6e;
+
+        --badge-face: #72a874, #4e8050;
+
+        --scroll-track: #3f5c4b;
+        --scroll-bar: #9baca2;
+        --scroll-bar-hover: #b4c2ba;
+        --scroll-bar-pressed: #d4e8b0;
+
+        --rim: #969696;
+        --rim-bg: #f2f2f2;
+        --rim-shadow: none;
+
+        --text-bright: #ffffff;
+        --text-reading: #f2f4f2;
+        --text-readout: #edeeed;
+        --text-entry: #e2e8e4;
+        --text-soft: #e2e8e4;
+        --text-profile-line: #dbe3de;
+        --text-dialog-detail: #d6ded9;
+        --text-count: #cfe0d4;
+        --text-detail: #d4dcd7;
+        --text-subtitle: #c0d0c6;
+        --text-dim: #aebdb4;
+        --text-faint: #9aaaa0;
+        --text-warm: #f0e6b0;
+
+        --accent-fill: #6b9a6e;
+        --live: #00ff00;
+
+        --tile-bg: #42604ed0;
+        --row-hover-bg: #557563d8;
+
+        --picture-bg: #3a5345;
+        --empty-face: #557563, #3a5345;
+        --placeholder-image: #9baca2;
+
+        --caution-bg: #3a534580;
+
+        --foot-bg: #3d3d3d;
+        --foot-edge: #9baca2;
+        --banner-face: #527d54, #3a5a3c;
+        --banner-edges: #9baca2 #243725 #182519 #8b9f93;
+
+        --chat-bg: #3a5345a0;
+        --pinned-edges: #d4e8b090 #2a3c3280 #26362d90 #d4e8b070;
+    }
+}
