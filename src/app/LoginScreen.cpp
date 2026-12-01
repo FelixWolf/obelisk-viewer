@@ -127,6 +127,8 @@ std::unique_ptr<LoginScreen> LoginScreen::create(gui::Gui& gui, net::HttpClient&
     model.Bind("updateText", &s->updateText_);
     model.BindEventCallback("update", [s](Rml::DataModelHandle, Rml::Event&,
                                           const Rml::VariantList&) { s->update_ = true; });
+    model.BindEventCallback("quit", [s](Rml::DataModelHandle, Rml::Event&,
+                                        const Rml::VariantList&) { s->quit_ = true; });
 
     // A remembered account: logged in with its saved secrets.
     model.BindEventCallback("logInAccount",
