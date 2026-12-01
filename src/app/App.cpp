@@ -333,8 +333,15 @@ App::SdlRuntime::~SdlRuntime()
 {
     if(initialized)
     {
+        log::info("shutdown: SDL_Quit");
         SDL_Quit();
+        log::info("shutdown: SDL is gone");
     }
+}
+
+App::ShutdownMark::~ShutdownMark()
+{
+    log::info("shutdown: {}", gone);
 }
 
 std::unique_ptr<App> App::create(const AppOptions& options, std::unique_ptr<Settings> settings)
@@ -2523,6 +2530,7 @@ int App::run()
             running_ = false;
         }
     }
+    log::info("shutdown: the main loop ended");
     logOutBeforeExit();
     return 0;
 }
@@ -7268,6 +7276,7 @@ void App::logOutBeforeExit()
     }
     // Tell the region we're leaving, so the avatar doesn't linger until the
     // circuit times out. update() gives up on its own after a few seconds.
+    log::info("shutdown: logging out");
     voice_->stop();
     session_->requestLogout();
     while(session_ && session_->state() == session::SessionState::LoggingOut)
@@ -7276,6 +7285,7 @@ void App::logOutBeforeExit()
         updateSession();
     }
     endSession();
+    log::info("shutdown: logged out");
 }
 
 // Top-right corner: frames per second and frame times over the last second

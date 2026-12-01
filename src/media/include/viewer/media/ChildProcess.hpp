@@ -4,6 +4,7 @@
 // (blocking pipes: SDL's are non-blocking). Its standard error is ours (its
 // log goes with ours). Nothing else of ours is handed to it.
 
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
@@ -35,14 +36,23 @@ public:
     void closeInput();
     // Whether it has exited (without waiting).
     bool exited();
-    // Ends its input (it should exit), waits up to three seconds, then
-    // kills it. Its output ends then, so a read() waiting returns.
-    void finish();
+    // Says `goodbye` (if any) and ends its input (it should exit), waits up
+    // to three seconds, then kills it (on Windows, with what it started).
+    // Its output ends then, so a read() waiting returns. Neither the
+    // goodbye nor a write() or read() waiting on a stuck child can keep it
+    // waiting past that. Once only (later calls do nothing).
+    void finish(std::span<const uint8_t> goodbye = {});
 
 private:
     ChildProcess() = default;
     std::mutex writing_;
+    bool finished_ = false;
 #if defined(_WIN32)
+    // The threads (ids) in a write or read now, for finish() to cancel
+    // once stopped_; 0: none.
+    std::atomic<unsigned long> writerThread_{0};
+    std::atomic<unsigned long> readerThread_{0};
+    std::atomic<bool> stopped_{false};
     void* job_ = nullptr; // kills it (and its own) when we close it, or die
     void* process_ = nullptr;
     void* input_ = nullptr;

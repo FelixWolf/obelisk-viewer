@@ -97,10 +97,11 @@ public:
     }
     ~ProcessHost() override
     {
-        process_->write(encode(Quit{}));
         // Its output ends once it's gone (killed if it takes too long),
         // which ends the reader; only then is it let go.
-        process_->finish();
+        log::info("media host: stopping it");
+        process_->finish(encode(Quit{}));
+        log::info("media host: stopped");
         if(reader_.joinable())
         {
             reader_.join();

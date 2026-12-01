@@ -239,6 +239,14 @@ private:
         bool initialized = false;
         ~SdlRuntime();
     };
+    // Logs when it's destroyed: at its place in the shutdown order (after
+    // the members declared below it), so a log that stops shows where
+    // closing got stuck.
+    struct ShutdownMark
+    {
+        const char* gone;
+        ~ShutdownMark();
+    };
     struct WindowDeleter
     {
         void operator()(SDL_Window* window) const { SDL_DestroyWindow(window); }
@@ -250,6 +258,7 @@ private:
     // decoder -> job threads -> UI -> headset -> renderer -> window ->
     // SDL_Quit.
     SdlRuntime sdl_;
+    ShutdownMark windowGone_{"the window is gone"};
     std::unique_ptr<SDL_Window, WindowDeleter> window_;
     // The mouse cursors made so far (the system's own), and the one shown
     // (updateCursor).
@@ -259,6 +268,7 @@ private:
     };
     std::array<std::unique_ptr<SDL_Cursor, CursorDeleter>, SDL_SYSTEM_CURSOR_COUNT> cursors_;
     std::optional<SDL_SystemCursor> cursorShown_;
+    ShutdownMark rendererGone_{"the renderer and the headset are gone"};
     std::unique_ptr<render::Renderer> renderer_;
     // The headset, if any (its session goes before the GPU device). Its frame
     // under way, and each eye's camera this frame (buildScene).
@@ -329,6 +339,7 @@ private:
     void updateVrIk(const render::Scene& scene, const Uuid& self);
     // The settings (settings.llsd): before the main menu, whose Settings
     // tab shows them, so they outlive it.
+    ShutdownMark interfaceGone_{"the interface is gone"};
     std::unique_ptr<Settings> settings_;
     std::unique_ptr<ui::ImGuiLayer> ui_;
     // The viewer's own interface (RmlUi), and its main menu (before it goes).
@@ -461,12 +472,14 @@ private:
     void updateCursor();
     bool boardsPlaced_ = false;
     bool boardsMoved_ = false;
+    ShutdownMark jobsGone_{"the job threads are gone"};
     std::unique_ptr<JobSystem> jobs_;
     std::unique_ptr<image::J2kDecoder> j2kDecoder_;
     std::unique_ptr<DiskCache> diskCache_;                    // before everything using it
     std::unique_ptr<assets::TextureCache> textureCache_;      // texture browser panel
     std::unique_ptr<assets::TextureCache> worldTextureCache_; // textures of the world
     std::unique_ptr<TextureBrowser> textureBrowser_;
+    ShutdownMark httpGone_{"HTTP is gone"};
     std::unique_ptr<net::HttpClient> http_;
     std::unique_ptr<Destinations> destinations_; // the main menu's (it goes after this)
     std::unique_ptr<RegionMap> regionMap_;       // the main menu's map (likewise)
@@ -509,6 +522,7 @@ private:
     ObjectMotion motion_;                          // before the views that read it
     std::unique_ptr<AnimationManager> animations_; // with avatars_
     // Sounds: their assets, and what plays (nothing without audio output).
+    ShutdownMark soundGone_{"sound and voice are gone"};
     std::unique_ptr<SoundAssets> soundAssets_;
     std::unique_ptr<SoundManager> sounds_;
     void updateSounds(const render::Scene& scene);
@@ -593,6 +607,7 @@ private:
     // Media: the parcel's music stream (and whether it starts by itself on
     // coming onto a parcel: off once stopped, on again once played, as the
     // official viewer's), and prims' media (MOAP: listed, not shown yet).
+    ShutdownMark musicGone_{"the music stream is gone"};
     std::unique_ptr<MusicStream> music_;
     bool musicAutoPlay_ = true;
     std::string musicWanted_;                             // the parcel's URL we last decided on
@@ -600,6 +615,7 @@ private:
     std::unique_ptr<ObjectMedia> objectMedia_;
     // Prims' media played (a media host started when needed), and the lock
     // on the folder that host uses (one per running viewer).
+    ShutdownMark mediaGone_{"the media host is gone"};
     std::unique_ptr<MediaManager> media_;
     std::unique_ptr<ProcessLock> mediaLock_;
     int mediaSlot_ = 0;
@@ -927,6 +943,7 @@ private:
     std::unique_ptr<LoginFlow> loginFlow_;
     std::unique_ptr<LoginPanel> loginPanel_;
     std::unique_ptr<SceneAssets> sceneAssets_;
+    ShutdownMark sessionGone_{"the session and the world thread are gone"};
     std::unique_ptr<session::Session> session_;
     // Session-lifetime, created and destroyed together with session_. The
     // world thread owns the world; world_ is the snapshot this frame reads.
@@ -983,6 +1000,7 @@ private:
     // The HUD panel's frame for the placements in the scene.
     void placeHud(render::Scene& scene);
     float bandwidth_ = session::kDefaultBandwidthKbps; // kbps, for each new session
+    ShutdownMark destroying_{"destroying the app"}; // last: the first to go
 };
 
 } // namespace viewer
