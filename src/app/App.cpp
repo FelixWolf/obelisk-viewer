@@ -8036,6 +8036,11 @@ void App::drawUi()
             updateAsked_ = true;
             running_ = false;
         }
+        if(loginScreen_->takeQuit())
+        {
+            log::info("quitting, from the login screen");
+            running_ = false;
+        }
     }
     // Our profile picture, for the account on the login screen.
     if(const auto* login = session_ ? session_->login() : nullptr)

@@ -68,6 +68,8 @@ public:
     void setUpdate(const Updater::Status& status);
     // Update was clicked (once): the viewer closes, for the launcher.
     bool takeUpdate() { return std::exchange(update_, false); }
+    // Quit was clicked (once): the viewer closes.
+    bool takeQuit() { return std::exchange(quit_, false); }
     // A link clicked (in the terms), to open in the web browser (once).
     std::optional<std::string> takeLink() { return std::exchange(link_, std::nullopt); }
     // In a headset: links are said to open on the desktop.
@@ -131,6 +133,7 @@ private:
     std::vector<Rml::String> gridNames_;
     Rml::String updateText_; // empty: no update
     bool update_ = false;
+    bool quit_ = false;
 
     std::shared_ptr<MessageQueue<net::HttpResponse>> termsReplies_ =
         std::make_shared<MessageQueue<net::HttpResponse>>();

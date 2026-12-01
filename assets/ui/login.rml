@@ -129,6 +129,10 @@
             </div>
         </div>
     </div>
+    <!-- Closing the viewer, under the page. -->
+    <div class="foot">
+        <div class="well"><div class="key red quit" data-event-click="quit">Quit</div></div>
+    </div>
 </div>
 </body>
 </rml>
