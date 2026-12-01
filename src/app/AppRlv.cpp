@@ -1111,6 +1111,38 @@ CurrentOutfit::Holds App::rlvOutfitHolds()
     return holds;
 }
 
+void App::rlvSight(render::Scene& scene) const
+{
+    scene.sight = {};
+    const auto sight = rlv_ && session_ ? rlv_->sight() : std::nullopt;
+    if(!sight)
+    {
+        return;
+    }
+    // Around our head: the eyes in first person and in a headset, else the
+    // point the camera looks at (behind which it's kept, inside the fog).
+    const bool eyes = camera_.firstPerson() || (headset_ && headset_->running());
+    scene.sight.enabled = true;
+    scene.sight.center = eyes ? scene.camera.position : scene.camera.target;
+    scene.sight.minDistance = sight->minDistance;
+    scene.sight.maxDistance = sight->maxDistance;
+    scene.sight.minAlpha = sight->minAlpha;
+    scene.sight.maxAlpha = sight->maxAlpha;
+    scene.sight.color = sight->color;
+}
+
+void App::rlvHideFarLabels(render::Scene& scene) const
+{
+    if(!scene.sight.enabled)
+    {
+        return;
+    }
+    const float limit = scene.sight.minDistance;
+    std::erase_if(
+        scene.labels, [&](const render::Label& label)
+        { return !label.hud && glm::distance(label.position, scene.sight.center) > limit; });
+}
+
 bool App::rlvTeleport(rlv::Teleport kind)
 {
     if(!rlv_ || rlv_->canTeleport(kind))

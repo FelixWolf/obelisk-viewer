@@ -743,6 +743,11 @@ private:
     };
     std::vector<RlvGift> rlvGifts_;
     void updateRlvGifts(double now);
+    // The fog of @camdraw* around us, into the scene (after its camera's
+    // set); name tags and floating text beyond its first sphere taken out
+    // (after they're added).
+    void rlvSight(render::Scene& scene) const;
+    void rlvHideFarLabels(render::Scene& scene) const;
     // Names in a line of chat, made up (@shownames).
     std::string rlvCensorNames(std::string text) const;
     // What we wear, for RLV (refreshed with worn_): each attachment's item,

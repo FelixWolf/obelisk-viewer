@@ -70,6 +70,12 @@ struct LightData
 struct TonemapFS
 {
     glm::vec4 settings;
+    // How far can be seen (SightLimit): from the view's depth back to the
+    // scene, the fog's center (w: on), its distances and alphas, its color.
+    glm::mat4 inverseViewProjection;
+    glm::vec4 sightCenter;
+    glm::vec4 sightRange; // min distance, max distance, min alpha, max alpha
+    glm::vec4 sightColor;
 };
 struct FxaaFS
 {
@@ -237,7 +243,7 @@ bool Renderer::createPipelines()
     SDL_GPUShader* fullscreenVert = createShader(
         device_, {kFullscreenVert, SDL_GPU_SHADERSTAGE_VERTEX, 0, 0}, "fullscreen.vert");
     SDL_GPUShader* tonemapFrag =
-        createShader(device_, {kTonemapFrag, SDL_GPU_SHADERSTAGE_FRAGMENT, 3, 1}, "tonemap.frag");
+        createShader(device_, {kTonemapFrag, SDL_GPU_SHADERSTAGE_FRAGMENT, 4, 1}, "tonemap.frag");
     SDL_GPUShader* fxaaFrag =
         createShader(device_, {kFxaaFrag, SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 1}, "fxaa.frag");
     SDL_GPUShader* glowMaskFrag = createShader(
@@ -1737,7 +1743,7 @@ void Renderer::drawViews(SDL_GPUCommandBuffer* commands, const Scene& scene,
             }
         }
         drawGlow(commands, scene, light, width, height, frameVs, drawsReady);
-        drawTonemap(commands, target, light, true);
+        drawTonemap(commands, target, light, scene.sight, glm::inverse(projection * view), true);
         drawOutline(commands, scene, target, width, height, frameVs);
         drawLabels(commands, target, false);
         if(hud && scene.hud.placement == Hud::Placement::Screen)
@@ -1775,7 +1781,8 @@ void Renderer::drawViews(SDL_GPUCommandBuffer* commands, const Scene& scene,
             }
             if(screenshotTexture_ && screenshotTransfer_)
             {
-                drawTonemap(commands, screenshotTexture_, light, true);
+                drawTonemap(commands, screenshotTexture_, light, scene.sight,
+                            glm::inverse(projection * view), true);
                 drawOutline(commands, scene, screenshotTexture_, width, height, frameVs);
                 drawLabels(commands, screenshotTexture_, false);
                 if(hud && scene.hud.placement == Hud::Placement::Screen)
@@ -2154,7 +2161,8 @@ void Renderer::updateExposure(SDL_GPUCommandBuffer* commands, const Lighting& li
 }
 
 void Renderer::drawTonemap(SDL_GPUCommandBuffer* commands, SDL_GPUTexture* target,
-                           const Lighting& light, bool clear)
+                           const Lighting& light, const SightLimit& sight,
+                           const glm::mat4& inverseViewProjection, bool clear)
 {
     // With FXAA or SMAA it's tonemapped into aaSource_ first, then smoothed
     // into the target (before the outline, labels and HUD, which are sharp).
@@ -2177,10 +2185,16 @@ void Renderer::drawTonemap(SDL_GPUCommandBuffer* commands, SDL_GPUTexture* targe
     const SDL_GPUTextureSamplerBinding inputs[] = {
         {hdrTarget_, pipelines_->clampSampler},
         {exposureMap(), pipelines_->clampSampler},
-        {glowResult_ ? glowResult_ : black_.get(), pipelines_->clampSampler}};
-    SDL_BindGPUFragmentSamplers(pass, 0, inputs, 3);
-    pushFragmentUniforms(commands, 0,
-                         TonemapFS{glm::vec4(light.exposure, light.tonemapMix, 0.0f, 0.0f)});
+        {glowResult_ ? glowResult_ : black_.get(), pipelines_->clampSampler},
+        {depthTarget_, pipelines_->clampSampler}};
+    SDL_BindGPUFragmentSamplers(pass, 0, inputs, 4);
+    pushFragmentUniforms(
+        commands, 0,
+        TonemapFS{glm::vec4(light.exposure, light.tonemapMix, 0.0f, 0.0f), inverseViewProjection,
+                  glm::vec4(sight.center, sight.enabled ? 1.0f : 0.0f),
+                  glm::vec4(sight.minDistance, std::max(sight.maxDistance, sight.minDistance),
+                            sight.minAlpha, sight.maxAlpha),
+                  glm::vec4(sight.color, 1.0f)});
     SDL_DrawGPUPrimitives(pass, 3, 1, 0, 0);
     SDL_EndGPURenderPass(pass);
     if(!post)
