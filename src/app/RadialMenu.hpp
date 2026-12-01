@@ -104,6 +104,9 @@ public:
     bool isOpen() const { return open_; }
     void moveTo(const glm::mat4& frame) { frame_ = frame; }
     const glm::mat4& frame() const { return frame_; }
+    // How big it's drawn: 1 is its full size (about 32 cm across).
+    void setScale(float scale) { scale_ = scale; }
+    float scale() const { return scale_; }
 
     // Pointing: by a stick (x right, y up), its cursor as far out on the
     // menu as the stick's pushed: a slice if it's far enough out, else the
@@ -150,6 +153,7 @@ private:
     MenuItem root_;
     bool open_ = false;
     glm::mat4 frame_{1.0f};
+    float scale_ = 1.0f;
     struct Level
     {
         const MenuItem* menu = nullptr;

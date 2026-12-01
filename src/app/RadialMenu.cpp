@@ -17,7 +17,7 @@ namespace
 // The layout, in panel pixels: Second Life's pie menu (as Firestorm draws
 // it) at 210/96 its size, a disc with a hole in the middle.
 constexpr float kSize = 460.0f;
-constexpr float kMetersPerPixel = 0.0007f; // about 32 cm across
+constexpr float kMetersPerPixel = 0.0007f; // about 32 cm across (at scale 1)
 constexpr float kRadius = 210.0f;          // the disc's
 constexpr float kMiddle = 46.0f;           // the hole's
 constexpr float kShade = kRadius * 1.09f;  // a submenu's band outside the disc
@@ -173,7 +173,7 @@ std::optional<glm::vec3> RadialMenu::pointRay(const glm::vec3& origin, const glm
     {
         return std::nullopt;
     }
-    const auto hit = panelHit(frame_, glm::vec2(kSize), kMetersPerPixel, origin, direction);
+    const auto hit = panelHit(frame_, glm::vec2(kSize), kMetersPerPixel * scale_, origin, direction);
     if(!hit)
     {
         return std::nullopt;
@@ -246,7 +246,7 @@ render::Panel RadialMenu::panel() const
     render::Panel p;
     p.frame = frame_;
     p.size = glm::vec2(kSize);
-    p.metersPerPixel = kMetersPerPixel;
+    p.metersPerPixel = kMetersPerPixel * scale_;
     const glm::vec2 middle(kSize * 0.5f);
     auto wedge = [&](float inner, float outer, float from, float to, const glm::vec4& innerColor,
                      const glm::vec4& outerColor)

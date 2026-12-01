@@ -630,7 +630,8 @@ std::unique_ptr<App> App::create(const AppOptions& options, std::unique_ptr<Sett
     // The rest of the settings that apply at once, as they change.
     app->applySettings({std::string(kDayTime.name), std::string(kSkyAsset.name),
                         std::string(kVrTurning.name), std::string(kVrSnapAngle.name),
-                        std::string(kVrTurnSpeed.name), std::string(kVrViewOffsetX.name)});
+                        std::string(kVrTurnSpeed.name), std::string(kVrViewOffsetX.name),
+                        std::string(kVrMenuSize.name)});
     app->applyAntialiasing();
     app->shadows_ = config.get(kShadows);
     app->bandwidth_ = static_cast<float>(config.get(kBandwidth));
@@ -1229,6 +1230,11 @@ void App::applySettings(const std::vector<std::string>& names)
         else if(name == kVrTurnSpeed.name)
         {
             vr_.turning.speed = static_cast<float>(s.get(kVrTurnSpeed));
+        }
+        else if(name == kVrMenuSize.name)
+        {
+            controls_.menu().setScale(static_cast<float>(std::max(1, s.get(kVrMenuSize))) /
+                                      100.0f);
         }
         else if(name == kVrViewOffsetX.name || name == kVrViewOffsetY.name ||
                 name == kVrViewOffsetZ.name)
