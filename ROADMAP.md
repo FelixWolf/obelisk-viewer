@@ -50,10 +50,11 @@ media, inventory and outfits, and OpenXR.
 - [x] ★ VR keyboard
 - [ ] Voice (WebRTC): nearby done; group, ad-hoc and private calls later
 
-- [ ] RLV (RestrainedLove), off by default (done: the commands, chat, IMs,
+- [x] RLV (RestrainedLove), off by default: the commands, chat, IMs,
   teleports, sitting, touching, names, what's worn and #RLV, the desktop
-  camera's limits, the fog of `camdraw*`; left: `camtextures`,
-  `camavdist`, `setenv` beyond the time of day)
+  camera's limits, the fog of `camdraw*`, `camtextures`, `camavdist`, the
+  sky (`setenv`); the rules for what the viewer doesn't have yet
+  (building, notecards, giving inventory) to hook up when it does
 
 ## Inventory and appearance
 

@@ -2,11 +2,13 @@
 // (App::RlvHost), and the places the viewer asks it what's allowed.
 
 #include "App.hpp"
+#include "RlvEnvironment.hpp"
 #include "RlvFolders.hpp"
 
 #include "viewer/avatar/BaseAvatar.hpp"
 #include "viewer/core/Branding.hpp"
 #include "viewer/core/Log.hpp"
+#include "viewer/llsd/Serialization.hpp"
 #include "viewer/protocol/Messages.hpp"
 
 #include <SDL3/SDL.h>
@@ -142,7 +144,17 @@ public:
         log::info("[rlv] standing up");
         app_.agent_.standUp();
     }
-    void teleportTo(const glm::dvec3& global, std::optional<float>) override
+    // A look-at angle (radians clockwise from north, as @setrot's) as a
+    // direction.
+    static std::optional<protocol::Vector3> facing(std::optional<float> lookAt)
+    {
+        if(!lookAt)
+        {
+            return std::nullopt;
+        }
+        return protocol::Vector3{std::sin(*lookAt), std::cos(*lookAt), 0.0f};
+    }
+    void teleportTo(const glm::dvec3& global, std::optional<float> lookAt) override
     {
         if(!app_.session_)
         {
@@ -154,18 +166,20 @@ public:
                                 static_cast<double>(handle & 0xFFFFFFFFu), 0.0);
         log::info("[rlv] teleporting to {:.0f}, {:.0f}, {:.0f} (global)", global.x, global.y,
                   global.z);
-        app_.session_->teleportTo(handle, {static_cast<float>(local.x), static_cast<float>(local.y),
-                                           static_cast<float>(local.z)});
+        app_.session_->teleportTo(
+            handle,
+            {static_cast<float>(local.x), static_cast<float>(local.y), static_cast<float>(local.z)},
+            facing(lookAt));
     }
     void teleportTo(const std::string& region, const glm::vec3& position,
-                    std::optional<float>) override
+                    std::optional<float> lookAt) override
     {
         if(app_.session_)
         {
             log::info("[rlv] teleporting to {}/{}/{}/{}", region, position.x, position.y,
                       position.z);
-            app_.session_->teleportTo(
-                session::Location{region, position.x, position.y, position.z});
+            app_.session_->teleportTo(session::Location{region, position.x, position.y, position.z},
+                                      facing(lookAt));
         }
     }
     void attach(std::span<const Attach> items) override
@@ -284,6 +298,48 @@ public:
         app_.environment_->setDayPosition(dayTime);
     }
     std::optional<float> dayTime() const override { return app_.rlvDayTime_; }
+    std::string environmentValue(std::string_view name) const override
+    {
+        return rlv::readSkySetting(app_.environment_->sky(), name).value_or(std::string());
+    }
+    void setHoverHeight(float meters) override
+    {
+        // As the official viewer's hover height: to the region's
+        // AgentPreferences, which moves us.
+        const auto url =
+            app_.session_ ? app_.session_->capability("AgentPreferences") : std::nullopt;
+        if(!url)
+        {
+            log::info("[rlv] @adjustheight: the region doesn't take a hover height");
+            return;
+        }
+        log::info("[rlv] hover height {:.3f} m", meters);
+        llsd::Value body;
+        body["hover_height"] = static_cast<double>(meters);
+        net::HttpRequest request{.method = net::HttpMethod::Post, .url = std::string(*url)};
+        request.headers.add("Content-Type", std::string(llsd::kXmlContentType));
+        const std::string xml = llsd::toXml(body);
+        request.body.assign(xml.begin(), xml.end());
+        app_.http_->send(std::move(request),
+                         [](net::HttpResponse&& r)
+                         {
+                             if(!r.ok())
+                             {
+                                 log::warn("[rlv] the hover height wasn't taken (HTTP {})",
+                                           r.status);
+                             }
+                         });
+    }
+    std::optional<float> pelvisToFoot() const override
+    {
+        if(!app_.world_ || !app_.agentKey_ || !app_.avatars_)
+        {
+            return std::nullopt;
+        }
+        const world::Object* me =
+            app_.world_->object(app_.agentKey_->region, app_.agentKey_->localId);
+        return me ? std::optional(app_.avatars_->pelvisToFoot(*me)) : std::nullopt;
+    }
 
 private:
     App& app_;
@@ -306,6 +362,7 @@ void App::setRlv(bool on)
     }
     // Off: nothing restricted any more.
     rlv_.reset();
+    rlvUndoEnvironment();
     camera_.setLimits(std::nullopt, std::nullopt, false);
     camera_.setFov(render::Camera{}.verticalFov);
     if(rlvDayTime_ && rlvHost_)
@@ -322,6 +379,8 @@ void App::rlvEndSession()
     {
         rlv_->clear();
     }
+    rlvUndoEnvironment();
+    rlvOnGround_ = false;
     if(rlvDayTime_ && rlvHost_)
     {
         rlvHost_->setDayTime(-1.0f);
@@ -566,6 +625,9 @@ void App::updateRlv()
         camera_.setFov(fov);
     }
 
+    rlvEnvironment(now);
+    rlvSilhouettes();
+
     if(rlv_->inventoryHidden() && mainMenu_->tab() == "inventory")
     {
         mainMenu_->showTab("home");
@@ -602,6 +664,20 @@ void App::updateRlv()
             }
         }
         rlvWasSitting_ = sat;
+    }
+    // On the ground: its own notices (the simulator's ground sit).
+    static const Uuid kSitGround = *Uuid::parse("1a2bd58e-87ff-0df8-0b4c-53e047b0bb6e");
+    const auto* playing =
+        session_->login() ? world_->animations(session_->login()->agentId) : nullptr;
+    const bool onGround =
+        playing && std::ranges::any_of(*playing, [](const world::PlayingAnimation& p)
+                                       { return p.id == kSitGround; });
+    if(onGround != rlvOnGround_)
+    {
+        rlv_->notify(
+            onGround ? std::string("sat ground legally")
+                     : std::format("unsat ground {}", rlvCouldStand_ ? "legally" : "illegally"));
+        rlvOnGround_ = onGround;
     }
     rlvCouldStand_ = rlv_->canStand();
     updateRlvGifts(now);
@@ -905,8 +981,46 @@ void App::hearChat(const protocol::CircuitEvent& event)
         }
         text = rlvCensorNames(std::move(text));
     }
+    if(rlv_->locationHidden())
+    {
+        text = rlvCensorLocation(std::move(text));
+        name = rlvCensorLocation(std::move(name));
+    }
     localChat_.handle(c.SourceType, c.ChatType, c.Audible, c.SourceID, c.OwnerID, std::move(name),
                       std::move(text), names, now);
+}
+
+std::string App::rlvCensorLocation(std::string text) const
+{
+    if(!rlv_ || !session_)
+    {
+        return text;
+    }
+    const auto replace = [&](const std::string& name, std::string_view with)
+    {
+        if(name.size() < 3)
+        {
+            return;
+        }
+        // Ignoring case (as people write them).
+        std::string lower = rlv::lowerCase(text);
+        const std::string wanted = rlv::lowerCase(name);
+        for(size_t at = lower.find(wanted); at != std::string::npos;
+            at = lower.find(wanted, at + with.size()))
+        {
+            text.replace(at, name.size(), with);
+            lower.replace(at, name.size(), with);
+        }
+    };
+    if(const auto& parcel = parcel_.parcel())
+    {
+        replace(parcel->name, "(Parcel hidden)");
+    }
+    for(const auto& [circuit, region] : session_->regions())
+    {
+        replace(region->name, "(Region hidden)");
+    }
+    return text;
 }
 
 std::string App::rlvCensorNames(std::string text) const
@@ -1075,8 +1189,19 @@ bool App::rlvPermissions(uint64_t region, const protocol::msg::ScriptQuestion& q
     constexpr int32_t kTakeControls = 0x4;
     constexpr int32_t kAttach = 0x20;
     const int32_t asked = question.Data.Questions;
-    if(!rlv_ || !session_ || !rlv_->acceptsPermissions() || asked == 0 ||
-       (asked & ~(kTakeControls | kAttach)) != 0)
+    if(!rlv_ || !session_ || asked == 0 || (asked & ~(kTakeControls | kAttach)) != 0)
+    {
+        return false;
+    }
+    // Refusing (the deprecated @denypermission) comes before granting.
+    if(rlv_->deniesPermissions())
+    {
+        log::info("[rlv] permissions {:#x} refused to '{}' without asking", asked,
+                  protocol::toString(question.Data.ObjectName));
+        session_->answerScriptPermissions(region, question.Data.TaskID, question.Data.ItemID, 0);
+        return true;
+    }
+    if(!rlv_->acceptsPermissions())
     {
         return false;
     }
@@ -1111,6 +1236,218 @@ CurrentOutfit::Holds App::rlvOutfitHolds()
         return rlv_->canWearItem(item.id) && rlv_->canAttachAt(0);
     };
     return holds;
+}
+
+void App::rlvEnvironment(double now)
+{
+    // What scripts set over the sky, laid on it as it's worked out.
+    const bool edited = !rlv_->environment().empty();
+    if(edited != rlvSkyEdited_)
+    {
+        rlvSkyEdited_ = edited;
+        if(edited)
+        {
+            environment_->setSkyEdit(
+                [this](environment::SkySettings& sky)
+                {
+                    if(rlv_)
+                    {
+                        rlv::applySkySettings(sky, rlv_->environment());
+                    }
+                });
+        }
+        else
+        {
+            environment_->setSkyEdit({});
+        }
+    }
+    // Their preset: a sky of ours by name, once it's found.
+    const std::string& wanted = rlv_->skyPreset();
+    if(wanted != rlvPresetShown_)
+    {
+        if(wanted.empty())
+        {
+            rlvPresetShown_.clear();
+            rlvRestoreSky();
+        }
+        else
+        {
+            if(rlvPresetAskedAt_ < 0.0)
+            {
+                rlvPresetAskedAt_ = now;
+            }
+            if(const auto asset = rlvFindSky(wanted))
+            {
+                log::info("[rlv] the sky preset '{}'", wanted);
+                environment_->setSkyAsset(*asset);
+                rlvPresetShown_ = wanted;
+                rlvPresetAskedAt_ = -1.0;
+            }
+            else if(now - rlvPresetAskedAt_ > 20.0)
+            {
+                log::info("[rlv] no sky called '{}' in the inventory's Settings folder", wanted);
+                rlvPresetShown_ = wanted; // not looked for again
+                rlvPresetAskedAt_ = -1.0;
+            }
+        }
+    }
+    // @setenv: the Settings tab's sky and time wait; once it's lifted,
+    // they're as set (unless a script's are in effect).
+    const bool blocked = !rlv_->canChangeEnvironment();
+    if(blocked != rlvEnvironmentBlocked_)
+    {
+        rlvEnvironmentBlocked_ = blocked;
+        if(!blocked && !rlvDayTime_ && rlvPresetShown_.empty())
+        {
+            applySettings(
+                {std::string(setting::kDayTime.name), std::string(setting::kSkyAsset.name)});
+        }
+    }
+}
+
+std::optional<Uuid> App::rlvFindSky(const std::string& name)
+{
+    constexpr int kSettingsAsset = 56; // AT_SETTINGS, and its folder type
+    constexpr uint32_t kSkySettings = 0;
+    const std::optional<Uuid> root = inventoryBrowser_ ? inventoryBrowser_->root() : std::nullopt;
+    if(!root || inventoryBrowser_->open(*root) != InventoryBrowser::State::Loaded)
+    {
+        return std::nullopt;
+    }
+    const inventory::Folder* settings = inventory_->folderOfType(kSettingsAsset);
+    if(!settings)
+    {
+        return std::nullopt;
+    }
+    // Through it and its folders (each asked for the first time).
+    std::vector<Uuid> open{settings->id};
+    while(!open.empty())
+    {
+        const Uuid folder = open.back();
+        open.pop_back();
+        if(inventoryBrowser_->open(folder) != InventoryBrowser::State::Loaded)
+        {
+            continue;
+        }
+        for(const inventory::Item* link : inventory_->items(folder))
+        {
+            const inventory::Item* item = inventory_->resolve(link->id);
+            if(item && item->type == kSettingsAsset && (item->flags & 0xff) == kSkySettings &&
+               rlv::equalsIgnoringCase(item->name, name))
+            {
+                return item->assetId;
+            }
+        }
+        for(const inventory::Folder* child : inventory_->folders(folder))
+        {
+            open.push_back(child->id);
+        }
+    }
+    return std::nullopt;
+}
+
+void App::rlvRestoreSky()
+{
+    const Uuid sky = settings_->get(setting::kSkyAsset);
+    environment_->setSkyAsset(sky.isNull() ? std::nullopt : std::optional(sky));
+}
+
+void App::rlvUndoEnvironment()
+{
+    if(rlvSkyEdited_)
+    {
+        environment_->setSkyEdit({});
+        rlvSkyEdited_ = false;
+    }
+    if(!rlvPresetShown_.empty())
+    {
+        rlvPresetShown_.clear();
+        rlvRestoreSky();
+    }
+    rlvPresetAskedAt_ = -1.0;
+    if(rlvDayTime_)
+    {
+        rlvDayTime_.reset();
+        const double day = settings_->get(setting::kDayTime);
+        environment_->setDayPosition(day < 0.0 ? std::nullopt
+                                               : std::optional(static_cast<float>(day)));
+    }
+    rlvEnvironmentBlocked_ = false;
+    if(avatars_)
+    {
+        avatars_->setSilhouettes({});
+    }
+}
+
+void App::rlvSilhouettes()
+{
+    // @camavdist: everyone further from us than that, black.
+    std::unordered_set<Uuid> far;
+    const auto distance = rlv_->silhouetteDistance();
+    const world::Object* me =
+        agentKey_ ? world_->object(agentKey_->region, agentKey_->localId) : nullptr;
+    if(distance && avatars_ && me && originHandle_)
+    {
+        const glm::vec3 here(avatars_->rootFrame(*me, *world_, *originHandle_)[3]);
+        for(const world::ObjectKey& key : world_->avatarKeys())
+        {
+            const world::Object* avatar = world_->object(key.region, key.localId);
+            if(!avatar || avatar == me)
+            {
+                continue;
+            }
+            const glm::vec3 there(avatars_->rootFrame(*avatar, *world_, *originHandle_)[3]);
+            if(glm::distance(here, there) > *distance)
+            {
+                far.insert(avatar->id);
+            }
+        }
+    }
+    if(avatars_ && (!far.empty() || rlvHadSilhouettes_))
+    {
+        avatars_->setSilhouettes(far);
+        rlvHadSilhouettes_ = !far.empty();
+    }
+}
+
+void App::rlvBlankTextures(render::Scene& scene)
+{
+    const auto texture = rlv_ && session_ ? rlv_->worldTexture() : std::nullopt;
+    if(!texture)
+    {
+        return;
+    }
+    // Gray (the stand-in while a texture loads), or the script's texture.
+    const render::GpuTexture* shown = texture->isNull() ? nullptr : textures_->get(*texture);
+    for(render::ObjectDraw& draw : scene.objects)
+    {
+        if(draw.worn || draw.hud)
+        {
+            continue;
+        }
+        if(auto* m = std::get_if<render::BlinnPhongMaterial>(&draw.material))
+        {
+            m->diffuse = shown;
+            m->diffuseLoading = !shown;
+        }
+        else if(auto* p = std::get_if<render::PbrMaterial>(&draw.material))
+        {
+            p->albedo = shown;
+            p->albedoLoading = !shown;
+        }
+    }
+    // The ground plain (white: its textures are arrays, not one).
+    for(render::TerrainDraw& t : scene.terrain)
+    {
+        if(auto* m = std::get_if<render::TerrainBlinnPhongMaterial>(&t.material))
+        {
+            m->diffuseLayers = nullptr;
+        }
+        else if(auto* p = std::get_if<render::TerrainPbrMaterial>(&t.material))
+        {
+            p->albedoLayers = nullptr;
+        }
+    }
 }
 
 void App::rlvSight(render::Scene& scene) const

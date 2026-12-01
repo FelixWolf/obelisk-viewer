@@ -280,10 +280,13 @@ public:
 
     // Teleports. Ignored unless Connected and no teleport is under way; the
     // outcome shows in teleport() and, on success, arrivals().
-    // By region name: the map gives us its handle first.
-    void teleportTo(const Location& location);
+    // By region name: the map gives us its handle first. `lookAt`: the way
+    // to face on arriving (nothing: the camera's).
+    void teleportTo(const Location& location,
+                    std::optional<protocol::Vector3> lookAt = std::nullopt);
     // To a region by handle, `position` in its coordinates.
-    void teleportTo(uint64_t regionHandle, protocol::Vector3 position);
+    void teleportTo(uint64_t regionHandle, protocol::Vector3 position,
+                    std::optional<protocol::Vector3> lookAt = std::nullopt);
     void teleportHome();
     const TeleportStatus& teleport() const { return teleport_; }
 
@@ -614,8 +617,9 @@ private:
 
     TeleportStatus teleport_;
     std::chrono::steady_clock::time_point teleportDeadline_{};
-    std::optional<Location> lookup_; // the teleport waiting for MapBlockReply
-    bool pendingCrossing_ = false;   // CrossedRegion, until AgentMovementComplete
+    std::optional<Location> lookup_;                  // the teleport waiting for MapBlockReply
+    std::optional<protocol::Vector3> teleportLookAt_; // the teleport asked for's
+    bool pendingCrossing_ = false;                    // CrossedRegion, until AgentMovementComplete
 
     uint32_t controlFlags_ = 0;
     protocol::Quaternion bodyRotation_{};

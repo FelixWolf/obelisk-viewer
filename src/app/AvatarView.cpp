@@ -512,12 +512,12 @@ std::optional<glm::mat4> AvatarView::seatFrame(const world::Object& avatar,
 
 bool AvatarView::wornByJelly(const world::World& world, const world::Object& object) const
 {
-    if(jelly_.empty() || object.parentId == 0)
+    if((jelly_.empty() && silhouettes_.empty()) || object.parentId == 0)
     {
         return false;
     }
     const world::Object* avatar = attachedAvatar(world, object);
-    return avatar && jelly_.contains(avatar->id);
+    return avatar && jelly(avatar->id);
 }
 
 bool AvatarView::isHudPoint(int point) const
@@ -1378,7 +1378,7 @@ void AvatarView::addTo(render::Scene& scene, const world::World& world, uint64_t
             pose(a, body.shape, world, object.id, animations, now, root, originHandle, &object);
             simulate(a, body, root, originHandle, now);
         }
-        const bool isJelly = jelly_.contains(object.id);
+        const bool isJelly = jelly(object.id);
         if(glm::length(glm::vec3(root[3]) - scene.camera.position) > drawDistance ||
            seen == render::Visibility::Hidden || (!loaded(object.id) && !isJelly) ||
            (asImpostor && !asImpostor->capture))
@@ -1416,7 +1416,8 @@ void AvatarView::addTo(render::Scene& scene, const world::World& world, uint64_t
                 {
                     continue;
                 }
-                m.diffuseTint = glm::vec4(jellyColor_, 1.0f);
+                m.diffuseTint = glm::vec4(
+                    silhouettes_.contains(object.id) ? glm::vec3(0.0f) : jellyColor_, 1.0f);
                 m.fullbright = true;
                 m.opaque = true;
                 m.specularTint = glm::vec3(0.0f);

@@ -13,6 +13,7 @@
 #include "viewer/net/HttpClient.hpp"
 #include "viewer/render/Scene.hpp"
 
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
@@ -50,8 +51,9 @@ public:
     // For comparisons: a sky settings asset used instead of the region's
     // and parcel's skies (as the official viewer's personal lighting), its
     // sun where the sky puts it; fetched from the ViewerAsset capability
-    // (?settings_id=) once it's known. The water stays the region's.
-    void setSkyAsset(std::optional<Uuid> asset) { skyAsset_ = asset; }
+    // (?settings_id=) once it's known. The water stays the region's. A
+    // different one is fetched afresh.
+    void setSkyAsset(std::optional<Uuid> asset);
     void setViewerAssetUrl(std::string url) { viewerAssetUrl_ = std::move(url); }
     // Exposure for the tonemap (the official viewer's RenderExposure, 1),
     // before the dynamic exposure.
@@ -73,6 +75,13 @@ public:
     // The sun's and moon's textures (null: none).
     const Uuid& sunTexture() const { return sunTexture_; }
     const Uuid& moonTexture() const { return moonTexture_; }
+    // Changes to the sky made after it's worked out each apply() (RLV's
+    // @setenv; none: the sky as it comes), and the sky as last applied.
+    void setSkyEdit(std::function<void(environment::SkySettings&)> edit)
+    {
+        skyEdit_ = std::move(edit);
+    }
+    const environment::SkySettings& sky() const { return sky_; }
     // The water at the time of the last apply().
     const environment::WaterSettings& water() const { return water_; }
 
@@ -113,6 +122,8 @@ private:
     Uuid sunTexture_{};
     Uuid moonTexture_{};
     environment::WaterSettings water_;
+    std::function<void(environment::SkySettings&)> skyEdit_;
+    environment::SkySettings sky_;
     Status status_;
 };
 

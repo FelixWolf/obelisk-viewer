@@ -806,13 +806,14 @@ void Session::handleAgentMovementComplete(Region& region, const protocol::Circui
     }
 }
 
-void Session::teleportTo(const Location& location)
+void Session::teleportTo(const Location& location, std::optional<protocol::Vector3> lookAt)
 {
     const Region* main = mainRegion();
     if(state_ != SessionState::Connected || teleport_.state != TeleportState::None || !main)
     {
         return;
     }
+    teleportLookAt_ = lookAt;
     teleport_ = {.state = TeleportState::LookingUp};
     teleportDeadline_ = Clock::now() + kMapLookupTimeout;
     lookup_ = location;
@@ -903,12 +904,14 @@ void Session::requestEstateCovenant()
     send(*main, request, true);
 }
 
-void Session::teleportTo(uint64_t regionHandle, protocol::Vector3 position)
+void Session::teleportTo(uint64_t regionHandle, protocol::Vector3 position,
+                         std::optional<protocol::Vector3> lookAt)
 {
     if(state_ != SessionState::Connected || teleport_.state != TeleportState::None)
     {
         return;
     }
+    teleportLookAt_ = lookAt;
     teleport_ = {};
     sendTeleportRequest(regionHandle, position);
 }
@@ -1374,7 +1377,10 @@ void Session::sendTeleportRequest(uint64_t regionHandle, protocol::Vector3 posit
     request.AgentData.SessionID = login_->sessionId;
     request.Info.RegionHandle = regionHandle;
     request.Info.Position = position;
-    request.Info.LookAt = camera_ ? camera_->atAxis : protocol::Vector3{0, 1, 0};
+    request.Info.LookAt = teleportLookAt_ ? *teleportLookAt_
+                          : camera_       ? camera_->atAxis
+                                          : protocol::Vector3{0, 1, 0};
+    teleportLookAt_.reset();
     send(*main, request, true);
     teleport_.state = TeleportState::Requested;
     teleportDeadline_ = Clock::now() + kTeleportTimeout;

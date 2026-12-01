@@ -1140,7 +1140,9 @@ the engine at each place something is done:
 | Places | Home's location and map | showloc, showworldmap, showminimap |
 | Wearing | the Inventory tab, `rlvLookAtWorn` | detach (the object, a point), addattach, remattach, addoutfit, remoutfit, (un)sharedwear, (un)sharedunwear, attachthis/detachthis and their _except; showinv |
 | Camera (desktop) | `CameraController::setLimits`, `setFirstPerson` | camdistmax/min, setcam_avdistmax/min (0: first person only), camunlock, setcam_fovmin/max, camzoommin/max, `@setcam_fov` |
-| Other | | fly, alwaysrun/temprun (OSC's running), acceptpermission (attach and take controls granted without asking), setgroup, setenv_daytime |
+| The sky | `rlvEnvironment`, the Settings tab | setenv (the Settings tab's sky and time held off), `@setenv_*` (RlvEnvironment.cpp), `@getenv_*` |
+| What's seen | `rlvBlankTextures`, `rlvSilhouettes` | camtextures, setcam_textures, camavdist |
+| Other | | fly, alwaysrun/temprun (OSC's running), acceptpermission and denypermission (attach and take controls granted, or refused, without asking), setgroup, adjustheight (the hover height, to AgentPreferences) |
 
 The desktop's camera rules don't apply in a headset, whose view is the
 head's.
@@ -1196,10 +1198,37 @@ stretched back with linear filtering (a blur), by the tonemap pass
 (`render::Scene::resolutionDivisor`; labels, panels and the HUD stay
 sharp). Others are refused.
 
-Not yet: `camavdist`, `camtextures`, `@setenv` beyond the time of day, `@adjustheight`,
-editing and rezzing rules (there's
-no building), notecard and texture viewing rules, and local teleports by
-double click (`tplocal`; there are none).
+The sky (`@setenv_<name>:<value>`): the Windlight editor's settings by
+its names and ranges (RlvEnvironment.cpp: colors with their r, g, b and
+intensity, the clouds, haze, glow, the sun and moon by azimuth and
+elevation or by position and east angle, their textures), kept in order
+and laid over the sky as `EnvironmentManager` works it out each frame
+(`setSkyEdit`), so the region's day still goes on beneath them. `preset`
+is a sky of ours by name, from the Settings folder (`setSkyAsset`);
+`daytime`, `preset` and `reset` start over. `@getenv_*` answers what a
+script set, else the sky as it is. Under `@setenv` the Settings tab's sky
+and time wait until it's lifted. The rainbow's settings (droplet radius,
+ice and moisture levels) are kept and answered but change nothing.
+
+What's seen: `@camtextures` (`@setcam_textures`) draws the world's
+textures gray, or as the texture it names, except what avatars wear (and
+their bodies, marked `render::ObjectDraw::worn`); the ground goes plain
+(its textures are arrays, so a named texture isn't put on it).
+`@camavdist` draws avatars further than it as black silhouettes (the
+jelly dolls' way, nothing they wear shown).
+
+Also: `@showloc` leaves the names of the regions we know of and of our
+parcel out of chat, instant messages and the hover label; `@shownames`
+keeps profiles closed and the radial menu without Profile, and makes up
+names in the hover label; sitting on the ground is told to `@notify`
+("sat ground legally"); `@tpto`'s look-at is the way we face on arriving.
+
+Not done, as the viewer has nothing for them: editing and rezzing rules
+(no building), notecard, script and texture viewing rules, giving
+inventory (`@share`), local teleports by double click (`tplocal`), the
+away status (`allowidle`), and zooming (the `camzoom*`/`setcam_fov*`
+limits hold, with nothing to limit). Items worn from #RLV aren't renamed
+for their attachment points, on purpose.
 
 ### Profiles
 

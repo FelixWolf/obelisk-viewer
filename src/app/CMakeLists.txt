@@ -80,6 +80,7 @@ add_executable(viewer
   InventoryBrowser.cpp
   ChatView.cpp
   Rlv.cpp
+  RlvEnvironment.cpp
   RlvFolders.cpp
   SoundAssets.cpp
   SoundManager.cpp
