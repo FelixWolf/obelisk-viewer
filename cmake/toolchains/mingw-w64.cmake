@@ -4,7 +4,14 @@
 set(CMAKE_SYSTEM_NAME Windows)
 set(CMAKE_SYSTEM_PROCESSOR x86_64)
 
-set(VIEWER_MINGW_TRIPLE x86_64-w64-mingw32)
+# The compilers' prefix. VIEWER_MINGW_TRIPLE in the environment names another,
+# e.g. x86_64-w64-mingw32ucrt (Debian's UCRT toolchain; docker/Dockerfile).
+# Either way the C runtime must be UCRT, not msvcrt (_set_abort_behavior).
+if(DEFINED ENV{VIEWER_MINGW_TRIPLE} AND NOT "$ENV{VIEWER_MINGW_TRIPLE}" STREQUAL "")
+  set(VIEWER_MINGW_TRIPLE $ENV{VIEWER_MINGW_TRIPLE})
+else()
+  set(VIEWER_MINGW_TRIPLE x86_64-w64-mingw32)
+endif()
 set(CMAKE_C_COMPILER ${VIEWER_MINGW_TRIPLE}-gcc)
 set(CMAKE_CXX_COMPILER ${VIEWER_MINGW_TRIPLE}-g++)
 set(CMAKE_RC_COMPILER ${VIEWER_MINGW_TRIPLE}-windres)

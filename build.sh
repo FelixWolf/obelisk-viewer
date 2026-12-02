@@ -30,8 +30,9 @@ case "$target" in
         ;;
     windows)
         preset=windows-$config
-        if ! command -v x86_64-w64-mingw32-g++ >/dev/null; then
-            echo "error: x86_64-w64-mingw32-g++ not found (install mingw-w64-gcc)" >&2
+        mingw=${VIEWER_MINGW_TRIPLE:-x86_64-w64-mingw32}
+        if ! command -v "$mingw-g++" >/dev/null; then
+            echo "error: $mingw-g++ not found (install mingw-w64-gcc)" >&2
             exit 1
         fi
         ;;

@@ -16,6 +16,8 @@
 #
 # Each builds in its own folder, build/package-<os>-<config>, with
 # VIEWER_VELOPACK on; the everyday build/<preset> folders are untouched.
+# VIEWER_BUILD_ROOT=<dir> puts that folder under <dir> instead of build/
+# (docker/dist.sh uses build/docker, so its builds and the host's don't mix).
 # Output: build/package-<os>-<config>/releases, and for release the viewer's
 # debug information (what's stripped from it) in .../symbols/<version>/<os>,
 # for viewerconfig to look crash reports' stacks up in (publishrelease.sh
@@ -53,8 +55,9 @@ case "$os" in
         icon_suffix=.ico
         runtime=win-x64
         vpk_directive=("[win]")
-        if ! command -v x86_64-w64-mingw32-g++ >/dev/null; then
-            echo "error: x86_64-w64-mingw32-g++ not found (install mingw-w64-gcc)" >&2
+        mingw=${VIEWER_MINGW_TRIPLE:-x86_64-w64-mingw32}
+        if ! command -v "$mingw-g++" >/dev/null; then
+            echo "error: $mingw-g++ not found (install mingw-w64-gcc)" >&2
             exit 1
         fi
         ;;
@@ -72,7 +75,7 @@ fi
 
 cd "$(dirname "$0")"
 
-build_dir=build/package-$os-$config
+build_dir=${VIEWER_BUILD_ROOT:-build}/package-$os-$config
 stage=$build_dir/stage
 releases=$build_dir/releases
 
@@ -115,7 +118,7 @@ if [[ $config == release ]]; then
     mkdir -p "$symbols"
     if [[ $os == windows ]]; then
         # PE can't have its debug sections compressed.
-        x86_64-w64-mingw32-objcopy --only-keep-debug "$build_dir/bin/$exe" "$symbols/$exe.debug"
+        "$mingw-objcopy" --only-keep-debug "$build_dir/bin/$exe" "$symbols/$exe.debug"
     else
         objcopy --only-keep-debug --compress-debug-sections=zlib "$build_dir/bin/$exe" "$symbols/$exe.debug"
     fi

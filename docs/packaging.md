@@ -84,6 +84,23 @@ On Linux it is linked statically.
 dotnet tool install -g vpk --version 1.2.161
 ```
 
+### In Docker
+
+```sh
+docker/dist.sh <linux|windows> <release|debug>
+```
+
+runs `dist.sh` in a Debian container (`docker/Dockerfile`), which brings
+the compilers, the headers SDL and CEF need, .NET and `vpk`, so the host
+needs only Docker (`DOCKER=podman` for another engine). Linux packages
+build on trixie (an older glibc, so the AppImage runs on more systems),
+Windows ones on forky (newer MinGW-w64 headers, which CEF's wrapper needs)
+with Debian's UCRT MinGW toolchain (`VIEWER_MINGW_TRIPLE=x86_64-w64-mingw32ucrt`,
+read by `cmake/toolchains/mingw-w64.cmake`). The output is in
+`build/docker/package-<os>-<config>` (`VIEWER_BUILD_ROOT`), so it never
+mixes with the host's builds. It runs as your user, and the downloaded
+sources in `build/_cpm-cache` are shared with the host's builds.
+
 Still to do: the packages aren't signed (`vpk pack --signTemplate`, e.g. with
 `osslsigncode`), so Windows SmartScreen warns about `Setup.exe`.
 
