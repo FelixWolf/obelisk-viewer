@@ -850,6 +850,11 @@ private:
     glm::quat vrAimOrientation_{1.0f, 0.0f, 0.0f, 0.0f}; // and its orientation (scene)
     std::array<bool, 2> vrTrigger_{};             // held (with some slack)
     bool vrSqueeze_ = false; // the right grip: held (with some slack); turns what's carried
+    // The right menu button, held: with both controllers it's the
+    // microphone's (and talking through it, with push to talk).
+    bool vrVoiceButton_ = false;
+    bool vrVoiceTalking_ = false;
+    void voiceButtonChanged(bool held);
     // The controllers' aims steadied (vr.pointer_smoothing), in the
     // headset's space so walking and turning don't drag the rays behind.
     std::array<VrPointerSmoothing, 2> vrAimSmoothing_{};

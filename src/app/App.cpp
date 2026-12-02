@@ -5948,6 +5948,34 @@ void App::voiceKeyEvent(const SDL_Event& event, bool consumed)
     }
 }
 
+void App::voiceButtonChanged(bool held)
+{
+    if(held == vrVoiceButton_)
+    {
+        return;
+    }
+    vrVoiceButton_ = held;
+    if(pushToTalk_)
+    {
+        // Talking while it's held; let go (or no longer the microphone's),
+        // quiet again, if it's what turned it on.
+        if(held)
+        {
+            setMicrophone(true);
+            vrVoiceTalking_ = voice_->talking();
+        }
+        else if(vrVoiceTalking_)
+        {
+            setMicrophone(false);
+            vrVoiceTalking_ = false;
+        }
+    }
+    else if(held)
+    {
+        setMicrophone(!voice_->talking());
+    }
+}
+
 std::string App::voiceText() const
 {
     using State = voice::VoiceClient::State;
@@ -6750,6 +6778,7 @@ void App::updateControls(render::Scene& scene)
     {
         vrSqueeze_ = false;
         pointer_.setTurning(false);
+        voiceButtonChanged(false);
     }
     if(headset)
     {
@@ -6795,6 +6824,16 @@ void App::updateControls(render::Scene& scene)
             p.menuAt = vrHandToScene(hand.grip).position + glm::vec3(0.0f, 0.0f, 0.12f);
         }
         pointer_.setTurning(vrSqueeze_);
+        // Both controllers: the left's menu button is the menus', the
+        // right's the microphone's (pressed: on or off; with push to talk,
+        // on while held).
+        const bool bothHands =
+            !lobby_ && headsetFrame_->hands[0].tracked && headsetFrame_->hands[1].tracked;
+        if(bothHands)
+        {
+            input.pointers[1].menu = false;
+        }
+        voiceButtonChanged(bothHands && headsetFrame_->hands[1].secondary);
         if(input.pointers[1].active)
         {
             vrAim_ = PointerController::Ray{input.pointers[1].origin, input.pointers[1].direction,
