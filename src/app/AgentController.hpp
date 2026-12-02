@@ -41,6 +41,9 @@ public:
 
     // A controller's stick (first person): x right, y forward, -1..1.
     void setStick(glm::vec2 stick) { stick_ = stick; }
+    // A controller's stick up or down (first person): up jumps (flying,
+    // rises), down crouches (flying, sinks), -1..1, pushed past halfway.
+    void setRise(float rise) { rise_ = rise; }
 
     // Another program's input (OSC), alongside the keys: moving (x right,
     // y forward, -1..1; sideways steps in any view), turning (-1..1, right
@@ -77,6 +80,7 @@ private:
     bool mouselookUp_ = false;
     uint32_t flags_ = 0;
     glm::vec2 stick_{0.0f};
+    float rise_ = 0.0f;
     Remote remote_{};
 };
 
