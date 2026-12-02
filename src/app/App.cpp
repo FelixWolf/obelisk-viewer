@@ -812,6 +812,7 @@ std::unique_ptr<App> App::create(const AppOptions& options, std::unique_ptr<Sett
                         std::string(setting::kAvatarMaxFull.name),
                         std::string(setting::kImpostorVrDistance.name),
                         std::string(setting::kSelectDistance.name),
+                        std::string(setting::kGrabDistance.name),
                         std::string(setting::kOsc.name)});
     {
         // Media on prims: the media host beside us (where it's built). Its
@@ -1127,6 +1128,10 @@ void App::applySettings(const std::vector<std::string>& names)
         else if(name == kSelectDistance.name)
         {
             pointer_.setSelectDistance(static_cast<float>(std::max(1.0, s.get(kSelectDistance))));
+        }
+        else if(name == kGrabDistance.name)
+        {
+            pointer_.setGrabDistance(static_cast<float>(std::max(0.5, s.get(kGrabDistance))));
         }
         else if(name == kImpostorVrDistance.name)
         {
@@ -3827,7 +3832,8 @@ void App::buildSceneOf(render::Scene& scene, bool home)
         // Held on what it touched: where on it the pointer is now.
         if(session_ && originHandle_ && session_->agentRegion())
         {
-            pointer_.drag(*session_, *originHandle_, *session_->agentRegion(), SDL_GetTicksNS());
+            pointer_.drag(*session_, *world_, *originHandle_, *session_->agentRegion(),
+                          SDL_GetTicksNS());
         }
         const auto& after = pointer_.hover();
         // The pointer over a page playing there.
@@ -4515,8 +4521,9 @@ void App::pressPointer()
         }
     }
     media_->unfocus();
+    // (Picking up is touching, to RLV.)
     if(const auto& pressed = pointer_.pressed();
-       pressed && pressed->touchable && !rlvTouch(*pressed))
+       pressed && (pressed->touchable || pressed->movable) && !rlvTouch(*pressed))
     {
         return;
     }
@@ -6713,6 +6720,11 @@ void App::updateControls(render::Scene& scene)
     input.now = static_cast<double>(SDL_GetTicks()) / 1000.0;
     vrAim_.reset();
     const bool headset = vr_.placed && headsetFrame_ && headsetFrame_->render;
+    if(!headset)
+    {
+        vrSqueeze_ = false;
+        pointer_.setTurning(false);
+    }
     if(headset)
     {
         // The controllers: their aim rays, triggers (pressed past most of
@@ -6729,6 +6741,7 @@ void App::updateControls(render::Scene& scene)
             if(!hand.tracked)
             {
                 vrTrigger_[h] = false;
+                vrSqueeze_ = h == 1 ? false : vrSqueeze_;
                 vrAimSmoothing_[h].reset();
                 continue;
             }
@@ -6742,6 +6755,11 @@ void App::updateControls(render::Scene& scene)
             // the controller's aim.
             p.origin = vrFingertip(h).value_or(aim.position);
             p.direction = glm::normalize(aim.orientation * glm::vec3(1.0f, 0.0f, 0.0f));
+            if(h == 1)
+            {
+                vrAimOrientation_ = aim.orientation; // turns what it holds
+                vrSqueeze_ = hand.squeeze > (vrSqueeze_ ? 0.4f : 0.7f);
+            }
             p.held =
                 glm::normalize(vrHandToScene(hand.aim).orientation * glm::vec3(1.0f, 0.0f, 0.0f));
             vrTrigger_[h] = hand.trigger > (vrTrigger_[h] ? 0.4f : 0.7f);
@@ -6750,10 +6768,11 @@ void App::updateControls(render::Scene& scene)
             p.stick = hand.stick;
             p.menuAt = vrHandToScene(hand.grip).position + glm::vec3(0.0f, 0.0f, 0.12f);
         }
+        pointer_.setTurning(vrSqueeze_);
         if(input.pointers[1].active)
         {
             vrAim_ = PointerController::Ray{input.pointers[1].origin, input.pointers[1].direction,
-                                            std::nullopt};
+                                            std::nullopt, 0, vrAimOrientation_};
         }
         if(lobby_)
         {
@@ -6906,7 +6925,8 @@ void App::primaryPress()
     }
     pressPointer();
     const auto& hover = pointer_.hover();
-    if(hover && !hover->hud && !hover->attachment && !hover->touchable && !sitting())
+    if(hover && !hover->hud && !hover->attachment && !hover->touchable && !pointer_.carrying() &&
+       !sitting())
     {
         sitHold_ = SitHold{hover->key, SDL_GetTicksNS()};
     }

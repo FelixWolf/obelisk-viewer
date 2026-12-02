@@ -847,7 +847,9 @@ private:
     void updateControls(render::Scene& scene);
     std::array<VrControls::Pointed, VrControls::kPointers> controlsPointed_{};
     std::optional<PointerController::Ray> vrAim_; // the right controller's ray
+    glm::quat vrAimOrientation_{1.0f, 0.0f, 0.0f, 0.0f}; // and its orientation (scene)
     std::array<bool, 2> vrTrigger_{};             // held (with some slack)
+    bool vrSqueeze_ = false; // the right grip: held (with some slack); turns what's carried
     // The controllers' aims steadied (vr.pointer_smoothing), in the
     // headset's space so walking and turning don't drag the rays behind.
     std::array<VrPointerSmoothing, 2> vrAimSmoothing_{};

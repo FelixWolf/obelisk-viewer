@@ -1755,6 +1755,49 @@ void Session::dragObject(uint64_t regionHandle, const Uuid& object, protocol::Ve
     send(*target, update); // unreliable, as the official viewer: the next one follows
 }
 
+void Session::startSpin(uint64_t regionHandle, const Uuid& object)
+{
+    const Region* target = regionByHandle(regionHandle);
+    if(!target || !login_)
+    {
+        return;
+    }
+    msg::ObjectSpinStart start;
+    start.AgentData.AgentID = login_->agentId;
+    start.AgentData.SessionID = login_->sessionId;
+    start.ObjectData.ObjectID = object;
+    send(*target, start, true);
+}
+
+void Session::spinObject(uint64_t regionHandle, const Uuid& object, protocol::Quaternion rotation)
+{
+    const Region* target = regionByHandle(regionHandle);
+    if(!target || !login_)
+    {
+        return;
+    }
+    msg::ObjectSpinUpdate update;
+    update.AgentData.AgentID = login_->agentId;
+    update.AgentData.SessionID = login_->sessionId;
+    update.ObjectData.ObjectID = object;
+    update.ObjectData.Rotation = rotation;
+    send(*target, update); // unreliable: a newer one soon follows
+}
+
+void Session::stopSpin(uint64_t regionHandle, const Uuid& object)
+{
+    const Region* target = regionByHandle(regionHandle);
+    if(!target || !login_)
+    {
+        return;
+    }
+    msg::ObjectSpinStop stop;
+    stop.AgentData.AgentID = login_->agentId;
+    stop.AgentData.SessionID = login_->sessionId;
+    stop.ObjectData.ObjectID = object;
+    send(*target, stop, true);
+}
+
 void Session::releaseObject(uint64_t regionHandle, uint32_t localId, const TouchSurface& surface)
 {
     const Region* target = nullptr;
