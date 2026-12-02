@@ -59,6 +59,7 @@
 #include "ViewerSettings.hpp"
 #include "VoiceIndicators.hpp"
 #include "VrControls.hpp"
+#include "VrPointerSmoothing.hpp"
 #include "VrTurning.hpp"
 
 #include "viewer/assets/TextureCache.hpp"
@@ -847,6 +848,10 @@ private:
     std::array<VrControls::Pointed, VrControls::kPointers> controlsPointed_{};
     std::optional<PointerController::Ray> vrAim_; // the right controller's ray
     std::array<bool, 2> vrTrigger_{};             // held (with some slack)
+    // The controllers' aims steadied (vr.pointer_smoothing), in the
+    // headset's space so walking and turning don't drag the rays behind.
+    std::array<VrPointerSmoothing, 2> vrAimSmoothing_{};
+    uint64_t vrAimTicks_ = 0;
     bool cursorFree() const; // first person, the cursor let go of to point with
     bool vrScaling_ = true;  // the radial menu's "Avatar scale"
     // The primary action (a controller's trigger, a click): on what the

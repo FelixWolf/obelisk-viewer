@@ -36,6 +36,10 @@ public:
         bool active = false; // there's a ray (a tracked controller, the mouse)
         glm::vec3 origin{0.0f};
         glm::vec3 direction{1.0f, 0.0f, 0.0f};
+        // Where the controller itself points, when `direction` is that
+        // steadied: the beam leaves the hand along it and bends onto the
+        // ray's end, so it stays on the hand however the ray lags.
+        std::optional<glm::vec3> held;
         bool button = false;   // the trigger or the left mouse button: held
         bool menu = false;     // the menu button: held (held a moment: opens the menu)
         glm::vec2 stick{0.0f}; // a controller's stick (x right, y up)

@@ -626,15 +626,32 @@ void VrControls::addTo(render::Scene& scene, bool rays,
         {
             continue;
         }
-        render::PointerLine line;
-        line.from = pointer.origin;
         const std::optional<glm::vec3> end = pointed_[i].at ? pointed_[i].at : worldHits[i];
-        line.to = end ? *end : pointer.origin + pointer.direction * kRayLength;
+        const glm::vec3 to = end ? *end : pointer.origin + pointer.direction * kRayLength;
+        render::PointerLine line;
         line.color = pointed_[i].onControls ? glm::vec4(0.55f, 0.75f, 1.0f, 0.9f)
                                             : glm::vec4(1.0f, 1.0f, 1.0f, end ? 0.6f : 0.3f);
         line.pixels = 3.0f;
-        line.dot = end ? 10.0f : 0.0f;
-        scene.pointerLines.push_back(line);
+        // Bent (a quadratic curve) from along the controller onto the end,
+        // in pieces; straight if the two agree.
+        const glm::vec3 bend =
+            pointer.held
+                ? pointer.origin + *pointer.held * (glm::distance(pointer.origin, to) * 0.5f)
+                : (pointer.origin + to) * 0.5f;
+        const int pieces =
+            pointer.held && glm::dot(*pointer.held, pointer.direction) < 0.99999f ? 16 : 1;
+        glm::vec3 from = pointer.origin;
+        for(int k = 1; k <= pieces; k++)
+        {
+            const float t = static_cast<float>(k) / static_cast<float>(pieces);
+            line.from = from;
+            line.to = k == pieces ? to
+                                  : (1.0f - t) * (1.0f - t) * pointer.origin +
+                                        2.0f * (1.0f - t) * t * bend + t * t * to;
+            line.dot = k == pieces && end ? 10.0f : 0.0f;
+            scene.pointerLines.push_back(line);
+            from = line.to;
+        }
     }
 }
 
