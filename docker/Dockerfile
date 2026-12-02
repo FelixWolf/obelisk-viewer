@@ -16,7 +16,6 @@ ARG DEBIAN_FRONTEND=noninteractive
 RUN apt-get update && apt-get install -y --no-install-recommends \
         build-essential cmake ninja-build pkg-config git ca-certificates curl \
         python3 file binutils glslang-tools \
-        g++-mingw-w64-ucrt64 gcc-mingw-w64-ucrt64 binutils-mingw-w64-x86-64-ucrt \
     # Headers for SDL's backends (it loads the libraries at run time), as the
     # ones its Linux README lists.
         libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev \
@@ -35,8 +34,15 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         libicu-dev squashfs-tools \
     && rm -rf /var/lib/apt/lists/*
 
+# Windows packages only (WINDOWS=1, as docker/dist.sh sets it for forky):
 # MinGW-w64 targeting UCRT (as Arch's and MSYS2's do; the viewer uses UCRT
 # functions msvcrt lacks), under its own prefix (cmake/toolchains/mingw-w64.cmake).
+ARG WINDOWS=0
+RUN if [ "$WINDOWS" = 1 ]; then \
+        apt-get update && apt-get install -y --no-install-recommends \
+            g++-mingw-w64-ucrt64 gcc-mingw-w64-ucrt64 binutils-mingw-w64-x86-64-ucrt \
+        && rm -rf /var/lib/apt/lists/*; \
+    fi
 ENV VIEWER_MINGW_TRIPLE=x86_64-w64-mingw32ucrt
 
 # .NET and vpk, its version matching Velopack's library (cmake/Dependencies.cmake).
