@@ -6824,16 +6824,16 @@ void App::updateControls(render::Scene& scene)
             p.menuAt = vrHandToScene(hand.grip).position + glm::vec3(0.0f, 0.0f, 0.12f);
         }
         pointer_.setTurning(vrSqueeze_);
-        // Both controllers: the left's menu button is the menus', the
-        // right's the microphone's (pressed: on or off; with push to talk,
+        // Both controllers: the right's menu button is the menus', the
+        // left's the microphone's (pressed: on or off; with push to talk,
         // on while held).
         const bool bothHands =
             !lobby_ && headsetFrame_->hands[0].tracked && headsetFrame_->hands[1].tracked;
         if(bothHands)
         {
-            input.pointers[1].menu = false;
+            input.pointers[0].menu = false;
         }
-        voiceButtonChanged(bothHands && headsetFrame_->hands[1].secondary);
+        voiceButtonChanged(bothHands && headsetFrame_->hands[0].secondary);
         if(input.pointers[1].active)
         {
             vrAim_ = PointerController::Ray{input.pointers[1].origin, input.pointers[1].direction,
