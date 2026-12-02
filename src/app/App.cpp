@@ -4615,15 +4615,32 @@ MenuItem App::radialMenu()
                       })
             .named([this] { return std::string(agent_.flying() ? "Land" : "Fly"); })
             .when([this] { return !sitting(); }),
+        // Sitting (on something or the ground): stand up; standing: sit
+        // where we are.
         MenuItem::run("Stand up",
                       [this]
                       {
-                          if(rlvStand())
+                          if(sitting() || sittingOnGround())
                           {
-                              agent_.standUp();
+                              if(rlvStand())
+                              {
+                                  agent_.standUp();
+                              }
+                          }
+                          else if(rlv_ && !rlv_->canSit())
+                          {
+                              rlvTell("Sitting down is restricted at the moment.");
+                          }
+                          else
+                          {
+                              agent_.sitOnGround();
                           }
                       })
-            .when([this] { return sitting(); }),
+            .named(
+                [this]
+                {
+                    return std::string(sitting() || sittingOnGround() ? "Stand up" : "Ground sit");
+                }),
         MenuItem::run("Chat",
                       [this]
                       {
@@ -6708,6 +6725,15 @@ bool App::sitting() const
     }
     const world::Object* me = world_->object(agentKey_->region, agentKey_->localId);
     return me && me->parentId != 0;
+}
+
+bool App::sittingOnGround() const
+{
+    static const Uuid kSitGround = *Uuid::parse("1a2bd58e-87ff-0df8-0b4c-53e047b0bb6e");
+    const auto* login = session_ ? session_->login() : nullptr;
+    const auto* playing = login && world_ ? world_->animations(login->agentId) : nullptr;
+    return playing && std::ranges::any_of(*playing, [](const world::PlayingAnimation& p)
+                                          { return p.id == kSitGround; });
 }
 
 void App::updateControls(render::Scene& scene)

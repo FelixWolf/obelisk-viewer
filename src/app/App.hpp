@@ -863,7 +863,9 @@ private:
     void primaryPress();
     void primaryRelease();
     void sitOn(const PointerController::Hover& hover);
-    bool sitting() const;
+    bool sitting() const; // on an object
+    // On the ground (the region's ground sit: its animation plays on us).
+    bool sittingOnGround() const;
     // Whether a click on `hover` sits (its click action is sit, and we can).
     bool clickSits(const PointerController::Hover& hover) const;
     // What the pointer was on as the radial menu opened, and what its

@@ -666,12 +666,7 @@ void App::updateRlv()
         rlvWasSitting_ = sat;
     }
     // On the ground: its own notices (the simulator's ground sit).
-    static const Uuid kSitGround = *Uuid::parse("1a2bd58e-87ff-0df8-0b4c-53e047b0bb6e");
-    const auto* playing =
-        session_->login() ? world_->animations(session_->login()->agentId) : nullptr;
-    const bool onGround =
-        playing && std::ranges::any_of(*playing, [](const world::PlayingAnimation& p)
-                                       { return p.id == kSitGround; });
+    const bool onGround = sittingOnGround();
     if(onGround != rlvOnGround_)
     {
         rlv_->notify(
