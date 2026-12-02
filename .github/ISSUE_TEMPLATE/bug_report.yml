@@ -1,0 +1,63 @@
+name: Bug Report
+description: File a bug report to help us reproduce and fix an issue
+title: "[Bug]: "
+type: Bug
+labels:
+  - bug
+  - triage
+body:
+  - type: dropdown
+    id: priority
+    attributes:
+      label: Priority
+      description: Which platform does this affect?
+      options:
+        - Showstopper
+        - Critical
+        - Major
+        - Normal
+        - Small
+  - type: input
+    id: affected-versions
+    attributes:
+      label: Affected Version/s
+      description: What version of the project are you running?
+      placeholder: e.g., v2.4.1
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Operating system, etc
+    validations:
+      required: true
+  - type: textarea
+    id: what-just-happened
+    attributes:
+      label: What just happened?
+    validations:
+      required: true
+  - type: textarea
+    id: what-were-you-doing-when-it-happened
+    attributes:
+      label: What were you doing when it happened?
+  - type: textarea
+    id: what-were-you-expecting-to-happen-instead
+    attributes:
+      label: What were you expecting to happen instead?
+  - type: textarea
+    id: other-information
+    attributes:
+      label: Other information
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Pre-submission Checklist
+      description: Confirm before submitting
+      options:
+        - label: I searched existing issues and confirmed this is not a duplicate
+          required: true
+        - label: I agree to follow the project's [Code of
+            Conduct](https://github.com/FelixWolf/.github/blob/master/CODE_OF_CONDUCT.md)
+          required: true

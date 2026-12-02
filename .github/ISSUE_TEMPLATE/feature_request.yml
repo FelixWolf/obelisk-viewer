@@ -1,0 +1,27 @@
+name: Feature Request
+description: Suggest an idea, enhancement, or new capability
+title: "[Feat]: "
+type: Feature
+labels:
+  - enhancement
+body:
+  - type: textarea
+    id: how-would-you-like-the-feature-to-work
+    attributes:
+      label: How would you like the feature to work?
+    validations:
+      required: true
+  - type: textarea
+    id: why-is-this-feature-important-to-you-how-would-it-benefit-the-community
+    attributes:
+      label: Why is this feature important to you? How would it benefit the community?
+    validations:
+      required: true
+  - type: checkboxes
+    id: contribution
+    attributes:
+      label: Willingness to Contribute
+      options:
+        - label: I am willing to open a Pull Request for this feature
+        - label: I agree to follow the project's [Code of
+            Conduct](https://github.com/FelixWolf/.github/blob/master/CODE_OF_CONDUCT.md)
