@@ -411,3 +411,134 @@
         --pinned-edges: #3273b990 #00204040 #00204050 #3273b970;
     }
 }
+
+/* Flat: charcoal outlined in grey, no gradients, bevels or shadows; its
+   keys plain grey slabs, the chosen one lighter; links in soft blue. */
+@media (theme: flat)
+{
+    body
+    {
+        --text: #e6e6e6;
+        --text-muted: #a8a8a8;
+        --text-label: #bfbfbf;
+        --text-title: #bfbfbf;
+
+        --frame-bg: #2b2b2b;
+        --frame-face: #2b2b2b 0%, #2b2b2b 100%;
+        --frame-edges: #5f5f5f #5f5f5f #5f5f5f #5f5f5f;
+        --frame-emboss: #00000000;
+
+        --inset-bg: #2b2b2b;
+        --inset-face: #2b2b2b 0%, #2b2b2b 100%;
+        --inset-edges: #5f5f5f #5f5f5f #5f5f5f #5f5f5f;
+        --inset-shadow: none;
+
+        --card-bg: #353535;
+        --card-edges: #3f3f3f #3f3f3f #3f3f3f #3f3f3f;
+        --card-shadow: none;
+
+        --well-bg: #2b2b2b;
+        --well-face: #2b2b2b, #2b2b2b;
+        --well-edges: #2b2b2b #2b2b2b #2b2b2b #2b2b2b;
+        --well-shadow: none;
+
+        --sunk-bg: #222222c0;
+        --sunk-edges: #3a3a3a #3a3a3a #3a3a3a #3a3a3a;
+        --sunk-shadow: none;
+
+        --key-text: #e6e6e6;
+        --key-text-on: #ffffff;
+        --key-emboss: #00000000;
+        --key-bg: #424242;
+        --key-face: #424242 0%, #424242 100%;
+        --key-face-hover: #4e4e4e 0%, #4e4e4e 100%;
+        --key-face-pressed: #5a5a5a 0%, #5a5a5a 100%;
+        --key-edges: #424242 #424242 #424242 #424242;
+        --key-edges-pressed: #5a5a5a #5a5a5a #5a5a5a #5a5a5a;
+        --key-shadow: none;
+
+        --key-off-text: #707070;
+        --key-off-bg: #333333;
+        --key-off-edge: #333333;
+
+        --accent-emboss: #00000000;
+        --accent-bg: #424242;
+        --accent-face: #424242 0%, #424242 100%;
+        --accent-face-hover: #4e4e4e 0%, #4e4e4e 100%;
+        --accent-face-pressed: #5a5a5a 0%, #5a5a5a 100%;
+        --accent-edges: #424242 #424242 #424242 #424242;
+        --accent-edges-pressed: #5a5a5a #5a5a5a #5a5a5a #5a5a5a;
+        --accent-text-pressed: #ffffff;
+
+        --danger-text: #ffffff;
+        --danger-emboss: #00000000;
+        --danger-bg: #e51d1d;
+        --danger-face: #e70101 0%, #e51d1d 50%, #e33c3c 100%;
+        --danger-edges: #e70101 #e51d1d #e33c3c #e51d1d;
+        --danger-text-hover: #ffffff;
+        --danger-emboss-hover: #00000000;
+        --danger-face-hover: #ff2020 0%, #f53030 50%, #f04a4a 100%;
+        --danger-edges-hover: #ff2020 #f53030 #f04a4a #f53030;
+        --danger-face-pressed: #b00000 0%, #c41414 55%, #d02a2a 100%;
+        --danger-edges-pressed: #b00000 #c41414 #d02a2a #c41414;
+
+        --field-text: #ffffff;
+        --field-bg: #1f1f1f;
+        --field-shadow: none;
+        --highlight: #8ab4f8;
+        --selection-text: #ffffff;
+        --selection-bg: #4a6a9a;
+
+        --badge-face: #4a4a4a, #4a4a4a;
+
+        --scroll-track: #1f1f1f;
+        --scroll-bar: #5f5f5f;
+        --scroll-bar-hover: #7a7a7a;
+        --scroll-bar-pressed: #9a9a9a;
+
+        --rim: #010101;
+        --rim-bg: #f2f2f2;
+        --rim-shadow: none;
+
+        --text-bright: #ffffff;
+        --text-reading: #e8e8e8;
+        --text-readout: #bfbfbf;
+        --text-entry: #d8d8d8;
+        --text-soft: #d8d8d8;
+        --text-profile-line: #cfcfcf;
+        --text-dialog-detail: #cccccc;
+        --text-count: #b0b0b0;
+        --text-detail: #c8c8c8;
+        --text-subtitle: #a8a8a8;
+        --text-dim: #9a9a9a;
+        --text-faint: #858585;
+        --text-warm: #b4d0fb;
+
+        --accent-fill: #4a6a9a;
+        --live: #00ff00;
+        --live-emboss: #00000000;
+
+        --tile-bg: #353535;
+        --hover-bg: #ffffff10;
+        --hover-bg-faint: #ffffff08;
+        --row-hover-bg: #3d3d3d;
+        --selected-bg: #ffffff1a;
+
+        --picture-bg: #1f1f1f;
+        --empty-face: #3a3a3a, #2b2b2b;
+        --placeholder-image: #707070;
+
+        --error-soft-bg: #3a2424;
+        --caution-bg: #1f1f1f80;
+
+        --foot-bg: #3d3d3d;
+        --foot-edge: #5f5f5f;
+        --banner-face: #424242, #424242;
+        --banner-edges: #5f5f5f #5f5f5f #5f5f5f #5f5f5f;
+        --sale-bg: #2a3426;
+
+        --chat-bg: #222222a0;
+        --critical-bg: #4a2020c8;
+        --pinned-edges: #8ab4f890 #3f3f3f #3f3f3f #8ab4f870;
+    }
+}
