@@ -96,6 +96,7 @@ inline constexpr SettingKey<double> kVrHudSize{"vr.hud_size"};
 inline constexpr SettingKey<double> kVrHudMenuFold{"vr.hud_menu_fold"}; // degrees
 // Interface.
 inline constexpr SettingKey<double> kSelectDistance{"interface.select_distance"}; // m
+inline constexpr SettingKey<double> kGrabDistance{"interface.grab_distance"};     // m
 inline constexpr SettingKey<std::string> kTheme{"interface.theme"};               // "default"
 // RLV (RestrainedLove): scripts in what we wear may restrict and move us
 // (Rlv.hpp); off by default. Commands not to obey, comma separated.

@@ -361,6 +361,12 @@ public:
     void dragObject(uint64_t regionHandle, const Uuid& object, protocol::Vector3 grabOffset,
                     protocol::Vector3 grabPosition, uint32_t sinceLast,
                     const TouchSurface& surface);
+    // Turning a held physical object: begun (ObjectSpinStart), the
+    // rotation its root should turn to (ObjectSpinUpdate, the region's
+    // frame), ended (ObjectSpinStop).
+    void startSpin(uint64_t regionHandle, const Uuid& object);
+    void spinObject(uint64_t regionHandle, const Uuid& object, protocol::Quaternion rotation);
+    void stopSpin(uint64_t regionHandle, const Uuid& object);
 
     // Sits on an object (AgentRequestSit), `offset` where on it (the
     // object's frame), as the official viewer's "Sit Here"; the region

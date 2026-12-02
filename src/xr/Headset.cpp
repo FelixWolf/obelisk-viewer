@@ -965,8 +965,8 @@ void Headset::Impl::readHands(HeadsetFrame& frame)
             };
             const char* name = h == 0 ? "left" : "right";
             log::info("OpenXR: {} grip {}", name, describe(hand.grip));
-            log::info("OpenXR: {} aim {}{}", name, describe(hand.aim),
-                      aimTracked ? "" : " (untracked: the grip's)");
+            log::info("OpenXR: {} aim {}{}; grip squeezed {:.2f}", name, describe(hand.aim),
+                      aimTracked ? "" : " (untracked: the grip's)", hand.squeeze);
         }
         triggerHeld[h] = held;
     }

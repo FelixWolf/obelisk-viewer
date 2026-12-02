@@ -521,6 +521,17 @@ std::vector<SettingDefinition> viewerSettings()
                        .step = 1.0,
                        .unit = "m",
                        .decimals = 0}),
+        defineSetting(kGrabDistance, 5.0,
+                      {.page = "Interface",
+                       .label = "Pick-up distance",
+                       .description = "How far from your avatar physical objects can be "
+                                      "picked up with the trigger (or the left button), and "
+                                      "held at most. Never further than the selection distance.",
+                       .minimum = 0.5,
+                       .maximum = 64.0,
+                       .step = 0.5,
+                       .unit = "m",
+                       .decimals = 1}),
 
         // --- RLV -------------------------------------------------------------------
         defineSetting(kRlv, false,
