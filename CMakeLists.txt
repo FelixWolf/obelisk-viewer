@@ -1,7 +1,9 @@
 cmake_minimum_required(VERSION 3.25)
 
+include(cmake/GitVersion.cmake)
+
 project(viewer
-  VERSION 0.1.0
+  VERSION ${VIEWER_GIT_VERSION}
   DESCRIPTION "A multithreaded Second Life viewer"
   LANGUAGES C CXX
 )
