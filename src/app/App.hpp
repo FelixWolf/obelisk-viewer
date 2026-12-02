@@ -865,6 +865,10 @@ private:
     std::array<VrPointerSmoothing, 2> vrAimSmoothing_{};
     uint64_t vrAimTicks_ = 0;
     bool cursorFree() const; // first person, the cursor let go of to point with
+    // First person on the screen (not in a headset), the cursor not let go
+    // of: the mouse captured, its motion turning the view. In a headset
+    // the cursor stays free, to find on the desktop.
+    bool mouseCaptured() const;
     bool vrScaling_ = true;  // the radial menu's "Avatar scale"
     // The primary action (a controller's trigger, a click): on what the
     // pointer's on, its click action: sit if that's what it does, else
