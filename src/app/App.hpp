@@ -291,6 +291,11 @@ private:
         float headYaw = 0.0f;
         std::optional<float> bodyYaw;
         bool walking = false;
+        // How much the head goes with the animation (IkGoals'
+        // headWithAnimation): eased toward all of it while the avatar
+        // moves, none standing.
+        float headWithAnimation = 0.0f;
+        uint64_t headTicks = 0;
         VrTurning turning; // vr.turning, vr.snap_angle, vr.turn_speed
         uint64_t turnTicks = 0;
         bool recentering = false; // the right stick held down
