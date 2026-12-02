@@ -22,6 +22,7 @@
 #include <cctype>
 #include <cstdio>
 #include <cstdlib>
+#include <stdexcept>
 #include <format>
 #include <fstream>
 #include <iterator>
@@ -110,7 +111,8 @@ void printUsage()
         "[--teleport LOCATION] [--walk DEGREES] [--pointer X,Y] [--point-at UUID] "
         "[--click-at SECONDS] [--say TEXT] [--say-at SECONDS] [--dump-avatar NAME|self|UUID] "
         "[--dump-at SECONDS] [--front-view] [--stereo-benchmark [SIZE]] "
-        "[--without shadows,lights,probes,glow,exposure,clusters,particles,water]");
+        "[--without shadows,lights,probes,glow,exposure,clusters,particles,water] "
+        "[--crash segv|abort|throw]");
 #endif
 }
 
@@ -153,6 +155,24 @@ Parsed parseTestOption(std::span<char*> args, size_t& i, TestOptions& t)
 {
     const std::string_view arg = args[i];
     const bool hasValue = i + 1 < args.size();
+    if(arg == "--crash" && hasValue)
+    {
+        // The crash handler and the launcher's crash report, tried out.
+        const std::string_view kind = args[++i];
+        if(kind == "segv")
+        {
+            *static_cast<volatile int*>(nullptr) = 1;
+        }
+        else if(kind == "abort")
+        {
+            std::abort();
+        }
+        else if(kind == "throw")
+        {
+            throw std::runtime_error("--crash throw");
+        }
+        return Parsed::Bad;
+    }
     if(arg == "--import-textures" && hasValue)
     {
         t.importDirectory = args[++i];

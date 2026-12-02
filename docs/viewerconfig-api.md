@@ -14,6 +14,10 @@ viewer asks viewerconfig, never Linden Lab's sites directly, for:
    output; see `src/world/include/viewer/world/HomeScene.hpp`).
 5. **Media whitelist:** the sites whose media on prims may play by itself.
 
+And it sends viewerconfig one thing, only when the person says to:
+
+6. **Crash reports:** where the viewer crashed, with its log.
+
 The server fetches from Linden Lab on a schedule and caches what it gets. Any
 number of viewers then cost Linden Lab nothing more. Telemetry comes later,
 in its own version of this document.
@@ -352,6 +356,88 @@ then every `refresh` seconds, logged in or not. `max-age` is 300.
 
 **Admin (server side):** the sites, each on or off with a note, and the
 refresh. YouTube and Second Life are there from the start.
+
+## Crash reports: `POST /api/v1/crash-reports`
+
+When the viewer crashes, it writes a crash report on the computer
+(`src/app/CrashHandler.hpp`, `src/app/CrashReport.hpp`); the launcher, which
+started the viewer and waits for it, writes one itself when the viewer ended
+without one (killed, for example). The launcher then asks whether to send it,
+showing what's sent. **Nothing is sent unless the person clicks Send**, and a
+report not wanted is deleted.
+
+```http
+POST /api/v1/crash-reports
+Content-Type: application/json
+Content-Encoding: gzip
+
+{"report": "crash report 1\nversion: 0.4.0\n...", "log": "[info] ..."}
+```
+
+- **`Content-Encoding: gzip`:** optional; the viewer always uses it (a log is
+  about ten times smaller).
+- **`report`:** the report's text, at most 64 KB, below.
+- **`log`:** the run's log (`obelisk.log`), `""` when there wasn't one (the
+  log went to a terminal), at most 3 MB unpacked. A long log is sent as its
+  first 256 KB and its last 1.25 MB, with a line saying how much is left out.
+  Before it's sent the viewer takes out local chat's words, the account's
+  name and id, and the home folder in paths.
+- **Limits:** 2 MB as sent, 4 MB unpacked.
+
+The report is lines of `key: value`, then `frames:` and the crashing thread's
+stack:
+
+```
+crash report 1
+version: 0.4.0
+os: linux
+time: 1764600000
+reason: SIGSEGV (not mapped)
+seen by: viewer
+log: yes
+address: 0x0000000000000000
+thread: obelisk
+terminate: <what() of the exception std::terminate was called for>
+frames:
+0x00005613ddae5e3d obelisk 0x00000000000b4e3d
+0x00007f5c45627781 libc.so.6 0x0000000000027781
+0x00007f5c45627000 ? 0x00007f5c45627000
+```
+
+- **First line:** `crash report 1`; a format older viewers can't read gets a
+  new number.
+- **`version`, `os`:** the viewer's (`linux`, `windows`, `macos`).
+- **`time`:** when it crashed, in seconds since 1970.
+- **`reason`:** what happened: a signal and its kind (`SIGSEGV (not mapped)`,
+  `SIGABRT (sent)`), a Windows exception (`access violation (0xC0000005)`),
+  `aborted`, or for the launcher's own reports how the viewer ended
+  (`SIGKILL`, `exception 0xC0000005`).
+- **`seen by`:** `viewer` (its crash handler), or `launcher` (no stack then).
+- **`log`:** `yes` when the log was in its file.
+- **`address`, `thread`, `terminate`:** when known. `address` is the one a
+  fault was at; `thread` is the thread's name on Linux, its id on Windows.
+- **Frames:** the address, the module's file name (never its folder), and the
+  offset from where the module's loaded, or `?` and the address again when
+  it's not in a module. The first frame is the instruction that crashed; the
+  others are return addresses (look up the offset minus one).
+- Lines the server doesn't know are kept and ignored.
+
+Answer, never cached (`Cache-Control: no-store`):
+
+```json
+{"schema": 1, "id": "k3v9q2xh7m"}
+```
+
+- **`id`:** the report's reference, shown to the person, to quote if they
+  report the crash themselves.
+- **Errors:** `400` (not JSON, or a report that isn't one), `413` (too big),
+  `415` (not `application/json`). The launcher offers to try again.
+
+**Server side:** reports are kept with when they arrived, never the
+sender's IP address, and deleted after 90 days (and beyond the newest 5000).
+The admin shows each with its log and its stack looked up in that release's
+symbols: `symbols/<version>/<os>/<module>[.debug]` (`dist.sh` keeps them,
+`publishrelease.sh` uploads them), by `llvm-symbolizer`.
 
 ## Errors
 

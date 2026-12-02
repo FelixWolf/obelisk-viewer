@@ -79,7 +79,8 @@ src/media    The media host's protocol, shared memory, starting it
              and listening to it (no CEF)                          -> viewer::media
 src/media/host  The media host program (CEF): obelisk-media
 src/launcher The launcher: looks for updates, installs them, starts the viewer
-             (desktop or VR): obelisk-launcher (with a few of app/'s files)
+             (desktop or VR) and waits for it, offering to send a crash
+             report if it crashes: obelisk-launcher (with a few of app/'s files)
 src/app      App (owns everything), LoginPanel, TextureBrowser, camera,
              TerrainView, ObjectView, AvatarView, AnimationManager, TextureManager, procedural test scene, main()
 tests/       doctest unit tests (fixtures in tests/data)

@@ -33,6 +33,7 @@ body
 }
 
 .status { flex: 0 1 auto; overflow-y: auto; font-size: 18dp; }
+.actions .key + .key { margin-left: 10dp; }
 .status .line { color: var(--text-bright); }
 .small { font-size: 15dp; margin-top: 6dp; }
 .notes

@@ -1,3 +1,4 @@
+#include "CrashReport.hpp"
 #include "Launcher.hpp"
 #include "Programs.hpp"
 #include "Settings.hpp"
@@ -16,6 +17,7 @@
 #include <Velopack.hpp>
 #endif
 
+#include <chrono>
 #include <print>
 #include <string>
 #include <vector>
@@ -31,9 +33,7 @@ int main(int argc, char** argv)
         .SetAutoApplyOnStartup(!viewer::otherProgramsRunning())
         .Run();
 #endif
-#if defined(_WIN32)
     viewer::logToFileWithoutConsole(viewer::branding::kLauncherExecutable);
-#endif
     // The command line goes on to the viewer, but for the mode, which is
     // chosen here. Its --setting applies here too (a test viewerconfig, a
     // theme).
@@ -49,7 +49,8 @@ int main(int argc, char** argv)
                          "usage: {} [the viewer's arguments]\n"
                          "Looks for updates, then starts the viewer ({}) on the screen or in VR,\n"
                          "with the arguments given (but --force-vr and --force-desktop: the\n"
-                         "choice made). --setting NAME VALUE applies here too. The viewer's:\n"
+                         "choice made), and waits for it: if it crashes, offers to send a crash\n"
+                         "report. --setting NAME VALUE applies here too. The viewer's:\n"
                          "  {} --help",
                          viewer::branding::kLauncherExecutable, viewer::branding::kExecutable,
                          viewer::branding::kExecutable);
@@ -60,37 +61,84 @@ int main(int argc, char** argv)
             arguments.push_back(arg);
         }
     }
-    std::optional<viewer::LaunchChoice> choice;
+    // The window, then the viewer, until the viewer's done: it comes back
+    // when the viewer's Update is clicked, and after a crash, to ask about
+    // sending a report (and then only to be closed: the viewer's started
+    // again from a fresh launcher).
+    std::optional<int64_t> crashedRun; // when the run that crashed started
+    for(;;)
     {
-        viewer::Settings settings(viewer::viewerSettings(), viewer::Settings::defaultFile());
-        for(size_t i = 0; i + 2 < arguments.size(); i++)
+        std::optional<viewer::LaunchChoice> choice;
         {
-            if(arguments[i] == "--setting")
+            // Read again each time: the viewer may have changed them.
+            viewer::Settings settings(viewer::viewerSettings(), viewer::Settings::defaultFile());
+            for(size_t i = 0; i + 2 < arguments.size(); i++)
             {
-                if(const std::string wrong = settings.override(arguments[i + 1], arguments[i + 2]);
-                   !wrong.empty())
+                if(arguments[i] == "--setting")
                 {
-                    viewer::log::warn("--setting {}: {}", arguments[i + 1], wrong);
+                    if(const std::string wrong =
+                           settings.override(arguments[i + 1], arguments[i + 2]);
+                       !wrong.empty())
+                    {
+                        viewer::log::warn("--setting {}: {}", arguments[i + 1], wrong);
+                    }
+                    i += 2;
                 }
-                i += 2;
             }
+            choice = viewer::runLauncher(settings, arguments, crashedRun);
         }
-        choice = viewer::runLauncher(settings, arguments);
+        if(crashedRun)
+        {
+            return 1;
+        }
+        std::vector<std::string> viewerArguments = arguments;
+        if(!choice)
+        {
+            // No window: the viewer, as it would start by itself.
+            viewer::log::error("the launcher couldn't be shown; starting the viewer");
+        }
+        else if(*choice == viewer::LaunchChoice::Quit || *choice == viewer::LaunchChoice::Installing)
+        {
+            return 0;
+        }
+        else
+        {
+            viewerArguments.push_back(*choice == viewer::LaunchChoice::Vr ? "--force-vr"
+                                                                          : "--force-desktop");
+        }
+        const int64_t started = std::chrono::duration_cast<std::chrono::seconds>(
+                                    std::chrono::system_clock::now().time_since_epoch())
+                                    .count();
+        const std::optional<viewer::ProgramExit> exit = viewer::runAndWait(
+            viewer::siblingProgram(viewer::branding::kExecutable), viewerArguments);
+        if(!exit)
+        {
+            return 1;
+        }
+        switch(exit->how)
+        {
+        case viewer::ProgramExit::How::Exited:
+            if(exit->code == viewer::kExitShowLauncher)
+            {
+                continue;
+            }
+            return exit->code;
+        case viewer::ProgramExit::How::Stopped:
+            viewer::log::info("the viewer was stopped ({})", exit->description);
+            return 1;
+        case viewer::ProgramExit::How::Crashed:
+            viewer::log::error("the viewer crashed ({})", exit->description);
+            // Its own report says more; without one, one saying this much.
+            if(!viewer::crash::reportSince(started))
+            {
+                viewer::crash::writeNote(*exit, started);
+            }
+            if(!choice)
+            {
+                return 1; // no window to ask in: next time
+            }
+            crashedRun = started;
+            continue;
+        }
     }
-    if(!choice)
-    {
-        // No window: the viewer, as it would start by itself.
-        viewer::log::error("the launcher couldn't be shown; starting the viewer");
-    }
-    else if(*choice == viewer::LaunchChoice::Quit || *choice == viewer::LaunchChoice::Installing)
-    {
-        return 0;
-    }
-    else
-    {
-        arguments.push_back(*choice == viewer::LaunchChoice::Vr ? "--force-vr" : "--force-desktop");
-    }
-    return viewer::startInPlace(viewer::siblingProgram(viewer::branding::kExecutable), arguments)
-               ? 0
-               : 1;
 }

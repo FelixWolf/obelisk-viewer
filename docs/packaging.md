@@ -97,19 +97,46 @@ and says what it found: a required update, an update, or all up to date.
 **Update** downloads it, then installs it: the launcher exits, Velopack puts
 the update in place and starts the launcher again. **Launch desktop mode**
 and **Launch VR mode** start the viewer with `--force-desktop` or
-`--force-vr`, passing on the launcher's other arguments. On Linux and macOS
-the launcher becomes the viewer (exec), because an AppImage is unmounted
-when its first process exits. On Windows it starts the viewer and exits.
+`--force-vr`, passing on the launcher's other arguments, and the launcher
+closes its window and waits for it (`runAndWait` in `src/app/Programs.hpp`;
+it stays the AppImage's first process meanwhile). When the viewer ends by
+itself the launcher does too.
+
+When the viewer crashes, the launcher shows its window again and asks
+whether to send a crash report (`src/app/CrashReport.hpp`; the viewer's
+crash handler, `src/app/CrashHandler.hpp`, writes it; to viewerconfig:
+`docs/viewerconfig-api.md`, Crash reports). Only that shows: no update card,
+no launch buttons. Once it's answered the launcher can only be closed, so
+the viewer's started again from a fresh launcher. A fresh launcher never asks
+about crashes (it would look as if it had just crashed): reports not answered,
+or from the viewer started without the launcher, stay in the crash folder,
+the newest five. Nothing is sent unless **Send** is clicked. Debug builds' `--crash segv|abort|throw` tries it
+out.
 
 The viewer only looks for updates, at startup and every 6 hours. When it
-finds one, the login screen shows **Update**, which closes the viewer and
-starts the launcher. On Windows nothing is installed while another of the
+finds one, the login screen shows **Update**, which closes the viewer: the
+launcher waiting for it shows itself again (the viewer exits with
+`kExitShowLauncher`), or, when the viewer was started by itself, it starts the
+launcher in its place (exec on Linux and macOS). On Windows nothing is installed while another of the
 install's programs runs, since Velopack would end it. A download that's
 waiting is installed the next time the launcher starts.
 
 To release a version: raise it in `CMakeLists.txt`, run `./dist.sh` for each OS
 (keeping the `releases` folders, for delta packages), then
 `publishrelease.sh` in the viewerconfig project, whose README says the rest.
+The `dist` preset builds with debug information, which `--strip` takes out of
+what ships; `dist.sh` keeps the viewer's in `symbols/<version>/<os>/` beside
+`releases`, and `publishrelease.sh` uploads it for crash reports' stacks.
+
+## Logs
+
+The viewer and the launcher log to standard error. Started from a menu or
+shortcut (no terminal, or on Windows no console), they log to
+`<name>.log` in the log folder instead, keeping the run before as
+`<name>.old.log` (`logToFileWithoutConsole` in `src/app/Programs.hpp`):
+`%LOCALAPPDATA%\obelisk` (Windows), `~/.local/state/obelisk` (Linux, or under
+`$XDG_STATE_HOME`), `~/Library/Logs/obelisk` (macOS). Crash reports wait in
+its `crash` folder.
 
 To test: run viewerconfig locally, import a higher version there, and start an
 installed copy with

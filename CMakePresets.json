@@ -34,6 +34,8 @@
       "inherits": "base",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Release",
+        "CMAKE_C_FLAGS_RELEASE": "-O3 -DNDEBUG -g",
+        "CMAKE_CXX_FLAGS_RELEASE": "-O3 -DNDEBUG -g",
         "VIEWER_BUILD_TOOLS": "OFF",
         "VIEWER_BUILD_TESTS": "OFF"
       }

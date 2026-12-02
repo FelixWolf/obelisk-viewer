@@ -1,6 +1,6 @@
 # Privacy Policy: viewerconfig
 
-Last updated: November 24, 2026
+Last updated: December 1, 2026
 
 This policy covers **viewerconfig**, the web service that Obelisk Viewer uses
 for its news, grid status, configuration, lobby scene and updates. The Obelisk
@@ -9,7 +9,9 @@ Viewer project runs it at `viewerconfig.coyoteware.com`.
 **In short:** you don't need an account, and the viewer doesn't send
 viewerconfig your Second Life name, password, or any ID that identifies you or
 your computer. Your IP address may be logged when the viewer connects. We don't
-use viewerconfig for analytics, advertising or tracking.
+use viewerconfig for analytics, advertising or tracking. If the viewer
+crashes, it asks whether to send us a crash report, and only sends one if you
+say yes.
 
 ## What the viewer sends
 
@@ -22,6 +24,7 @@ use viewerconfig for analytics, advertising or tracking.
 | The lobby scene has changed | The new scene file |
 | An installed viewer starts, then every 6 hours (sooner after a failure) | Whether there is a newer version |
 | There is a newer version | The update's files |
+| You click **Send** on a crash report | The crash report and the viewer's log (see below) |
 
 Each request includes:
 
@@ -38,9 +41,39 @@ Each request includes:
 
 The viewer uses no cookies for these requests, and does not include your
 Second Life account, login details, chat, inventory, location or friends.
+A crash report you choose to send is the exception: its log can say where
+you were (see below).
 
 Everyone gets the same answers. The viewer decides on your computer which
 flags and settings apply to you.
+
+## Crash reports
+
+If the viewer crashes, the launcher shows what happened and asks whether to
+send a crash report. **Nothing is sent unless you click Send.** If you click
+**Don't send**, the report is deleted from your computer. **See what's sent**
+opens the folder with the report and the log exactly as they would be sent.
+
+A crash report has:
+
+- The viewer's version and your operating system's type.
+- When and how it crashed, and the crashing thread's stack: which parts of
+  the viewer and of your system's libraries it was in, by file name and
+  position (never your folders).
+- The viewer's log from that run, which has your computer's hardware (such as
+  your graphics card and driver), your settings, and what the viewer was
+  doing, such as the regions you visited and the names of avatars and objects
+  it loaded. A long log is cut to its first 256 KB and last 1.25 MB.
+
+Before it's sent, the viewer takes out of the log the words of local chat,
+your account's name and ID, and your home folder in file paths. It doesn't
+include your password, which the log never has.
+
+We keep crash reports for 90 days to find and fix what caused them, with the
+time they arrived but **not your IP address**. As with any request, the
+systems described below may log your IP address when the report is sent.
+The launcher shows each report's reference ID once it's sent: quote it if
+you want that report deleted sooner.
 
 ## What we keep
 
@@ -83,6 +116,14 @@ are in the `viewerconfig` folder inside the viewer's cache:
 If you have chosen another cache folder, look there instead. You can delete
 the `viewerconfig` folder at any time while the viewer is closed.
 
+Crash reports not sent or deleted stay in the `crash` folder beside the
+viewer's log (the 5 newest at most), and the logs of the last two runs stay
+beside it:
+
+- **Windows:** `%LOCALAPPDATA%\obelisk\crash`
+- **Linux:** `~/.local/state/obelisk/crash` (or under `$XDG_STATE_HOME`)
+- **macOS:** `~/Library/Logs/obelisk/crash`
+
 Installed copies also keep downloaded updates until they're installed, and
 some after. The update system, Velopack, may keep an installation ID on your
 computer for its own use. The viewer doesn't send it.
@@ -122,7 +163,8 @@ we may not be able to confirm that one is yours. You are welcome to ask.
 
 ## Changes
 
-viewerconfig doesn't collect telemetry. If that or anything else described
+viewerconfig doesn't collect telemetry, and crash reports are only sent when
+you say so. If that or anything else described
 here changes, we will update this policy and the date at the top. Earlier
 versions stay in this repository's history.
 

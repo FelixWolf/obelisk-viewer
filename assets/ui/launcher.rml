@@ -12,7 +12,42 @@
     <div class="brand frame-title">{{ appName }}</div>
     <div id="middle" class="inset">
 
-        <div class="card status">
+        <!-- A crash report waiting (src/app/CrashReport.hpp): only sent when
+             Send is clicked. Only right after the viewer crashed, and nothing
+             else shows; then the launcher only closes, to be started again. -->
+        <div class="card status crash" data-if="crashStage != ''">
+            <div data-if="crashStage == 'ask'">
+                <div class="line">{{ appName }} crashed ({{ crashReason }}). Send a crash report?</div>
+                <div class="muted small">It says where in {{ appName }} the crash happened, with the log: your computer's hardware, and what {{ appName }} was doing and where. Local chat, your name and your account's id are left out.</div>
+                <div class="muted small" data-if="!canSend">It can't be sent: the viewerconfig setting is "off".</div>
+                <div class="actions">
+                    <div class="button key" data-event-click="showcrash">See what's sent</div>
+                    <div class="button key" data-event-click="skipcrash">Don't send</div>
+                    <div class="primary key orange" data-class-off="!canSend" data-event-click="sendcrash">Send</div>
+                </div>
+            </div>
+            <div data-if="crashStage == 'sending'" class="muted">Sending the crash report...</div>
+            <div data-if="crashStage == 'sent'">
+                <div class="line">Sent. Thank you!</div>
+                <div class="muted small" data-if="crashId != ''">Its reference, if you report the crash yourself: {{ crashId }}</div>
+                <div class="line">To keep going, start {{ appName }} again.</div>
+                <div class="actions"><div class="primary key" data-event-click="close">Close</div></div>
+            </div>
+            <div data-if="crashStage == 'done'">
+                <div class="line">To keep going, start {{ appName }} again.</div>
+                <div class="actions"><div class="primary key" data-event-click="close">Close</div></div>
+            </div>
+            <div data-if="crashStage == 'failed'">
+                <div class="line">The crash report couldn't be sent.</div>
+                <div class="problem">{{ crashProblem }}</div>
+                <div class="actions">
+                    <div class="button key" data-event-click="skipcrash">Don't send</div>
+                    <div class="primary key orange" data-event-click="sendcrash">Try again</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card status" data-if="crashStage == ''">
             <div data-if="stage == 'looking'" class="muted">Looking for updates...</div>
             <div data-if="stage == 'uptodate'">All up to date.</div>
             <div data-if="stage == 'none'" class="muted">This copy doesn't update itself.</div>
@@ -43,7 +78,7 @@
             <div class="problem" data-if="problem != ''">{{ problem }}</div>
         </div>
 
-        <div class="launch">
+        <div class="launch" data-if="crashStage == ''">
             <div class="key big" data-class-off="!canLaunch" data-event-click="desktop">Launch desktop mode</div>
             <div class="key big" data-class-off="!canLaunch" data-event-click="vr">Launch VR mode</div>
         </div>
