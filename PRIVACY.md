@@ -1,6 +1,6 @@
 # Privacy Policy: viewerconfig
 
-Last updated: December 1, 2026
+Last updated: December 2, 2026
 
 This policy covers **viewerconfig**, the web service that Obelisk Viewer uses
 for its news, grid status, configuration, lobby scene and updates. The Obelisk
@@ -66,10 +66,9 @@ A crash report has:
   it loaded. A long log is cut to its first 256 KB and last 1.25 MB.
 
 The log never has your password, or what you or others say in chat or
-instant messages. Before it's sent, the viewer also takes out your account's
-name and ID, and your home folder in file paths.
+instant messages.
 
-We keep crash reports for 90 days to find and fix what caused them, with the
+We keep crash reports to find and fix what caused them, with the
 time they arrived but **not your IP address**. As with any request, the
 systems described below may log your IP address when the report is sent.
 The launcher shows each report's reference ID once it's sent: quote it if
@@ -153,6 +152,22 @@ apply to servers we don't run.
 
 To stop only update checks and downloads, turn off **Download updates** there
 and restart the viewer. An update already downloaded is still installed.
+
+## Sharing with Linden Lab
+
+We may share what we collect, including crash reports, with Linden Lab, which
+runs Second Life. We do this for:
+
+- **Security problems**, such as exploits or vulnerabilities in the viewer,
+  Second Life or its servers.
+- **Other notable findings** that Linden Lab should know about, such as bugs
+  that affect Second Life itself.
+- **Statistics**, such as how many people use the viewer, which versions and
+  operating systems they use, and how often it crashes.
+
+We share it only to inform Linden Lab. We don't sell it, and it isn't used for
+advertising. Once shared, Linden Lab handles it under
+[its own privacy policy](https://www.lindenlab.com/privacy).
 
 ## Your rights
 
