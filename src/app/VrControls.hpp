@@ -20,6 +20,7 @@
 #include <array>
 #include <functional>
 #include <optional>
+#include <utility>
 #include <vector>
 
 namespace viewer
@@ -113,6 +114,14 @@ public:
     void openPageAt(glm::vec3 center, glm::vec3 facing, glm::vec3 anchor);
     void closePage();
     bool pageOpen() const { return pages_[0].open; }
+    // The open page's frame (panelFacing's: +X right, +Y up, +Z toward the
+    // eyes) and its size in meters; nothing while it's closed.
+    struct PagePlace
+    {
+        glm::mat4 frame{1.0f};
+        glm::vec2 meters{0.0f};
+    };
+    std::optional<PagePlace> pagePlace() const;
 
     // More pages standing in the world (the lobby's boards: at `center`,
     // facing `facing`, not moving), pointed at as the page is; drawn with
@@ -138,6 +147,44 @@ public:
     void openProfile();
     void closeProfile();
     bool profileOpen() const { return pages_[kProfile].open; }
+    // Grips: handles in the scene (the HUDs' title bars, drawn by their
+    // owner, over everything) a pointer can press and hold. Pointed at
+    // before the pages, as they're drawn over them (the nearest grip wins),
+    // and `margin` pixels past their edges too, so they're easy to get;
+    // pressed, the pointer stays on the controls until its button's let
+    // go, wherever it points, so dragging one never reaches the world.
+    // Replaces those given before.
+    struct Grip
+    {
+        uint64_t id = 0;
+        glm::mat4 frame{1.0f}; // panelFacing's: +X right, +Y up, facing +Z
+        glm::vec2 size{0.0f};  // pixels
+        float metersPerPixel = 0.001f;
+        glm::vec2 margin{0.0f}; // pixels, each side
+    };
+    void setGrips(std::vector<Grip> grips) { grips_ = std::move(grips); }
+    // A grip pressed (once): which, by what pointer, where on it (pixels),
+    // and how far along the ray.
+    struct GripPress
+    {
+        uint64_t id = 0;
+        int pointer = 0;
+        glm::vec2 pixel{0.0f};
+        float distance = 0.0f;
+    };
+    std::optional<GripPress> takeGripPress() { return std::exchange(gripPress_, {}); }
+    // Whether a pointer's button is still down from pressing a grip.
+    bool holdsGrip(int pointer) const { return gripHeld_[static_cast<size_t>(pointer)]; }
+    // The eyes, as last given to update().
+    glm::vec3 eye() const { return last_.eye; }
+    // A pointer as last given to update().
+    const Pointer& pointer(int p) const { return last_.pointers[static_cast<size_t>(p)]; }
+    // The grip a pointer is on now, and where (pixels), if any.
+    std::optional<std::pair<uint64_t, glm::vec2>> gripPointed(int pointer) const
+    {
+        return onGrip_[static_cast<size_t>(pointer)];
+    }
+
     // Scrolls the page a pointer is on (the mouse's wheel), in lines;
     // false if it's on none.
     bool scrollPointed(int pointer, glm::vec2 lines);
@@ -218,6 +265,10 @@ private:
     glm::vec3 menuAnchor_{0.0f};
     glm::mat4 keyboardFrame_{1.0f};
     glm::vec3 keyboardAnchor_{0.0f};
+    std::vector<Grip> grips_;
+    std::array<std::optional<std::pair<uint64_t, glm::vec2>>, kPointers> onGrip_{};
+    std::array<bool, kPointers> gripHeld_{};
+    std::optional<GripPress> gripPress_;
 };
 
 } // namespace viewer

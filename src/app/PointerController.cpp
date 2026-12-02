@@ -31,6 +31,7 @@ void PointerController::aim(render::Scene& scene, const std::optional<Ray>& ray)
     request.origin = ray->origin;
     request.direction = glm::normalize(ray->direction);
     request.hudPoint = ray->hudPoint;
+    request.hudSurface = ray->hudSurface;
     scene.pick = request;
     latestRequest_ = request.id;
 }

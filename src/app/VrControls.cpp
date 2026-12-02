@@ -99,6 +99,16 @@ void VrControls::openPageAt(glm::vec3 center, glm::vec3 facing, glm::vec3 anchor
     pages_[0].open = true;
 }
 
+std::optional<VrControls::PagePlace> VrControls::pagePlace() const
+{
+    const Slot& slot = pages_[0];
+    if(!slot.open)
+    {
+        return std::nullopt;
+    }
+    return PagePlace{slotFrame(slot), slot.page.size * slot.page.metersPerPixel};
+}
+
 void VrControls::closePage()
 {
     leave(pages_[0]);
@@ -306,12 +316,21 @@ std::array<VrControls::Pointed, VrControls::kPointers> VrControls::update(const 
     bool rayOnMenu = false;
     std::array<bool, kPointers> onMenu{};
     std::array<std::optional<OnPage>, kPointers> onPage{};
+    std::array<std::optional<float>, kPointers> gripDistance{};
     for(int p = 0; p < kPointers; p++)
     {
         const Pointer& pointer = input.pointers[static_cast<size_t>(p)];
         Pointed& result = out[static_cast<size_t>(p)];
+        onGrip_[static_cast<size_t>(p)].reset();
         if(!pointer.active)
         {
+            keyboard_.clearPoint(p);
+            continue;
+        }
+        // Holding a grip: on the controls, whatever it points at.
+        if(gripHeld_[static_cast<size_t>(p)])
+        {
+            result.onControls = true;
             keyboard_.clearPoint(p);
             continue;
         }
@@ -355,6 +374,29 @@ std::array<VrControls::Pointed, VrControls::kPointers> VrControls::update(const 
                 best = hit;
                 onPage[static_cast<size_t>(p)] = OnPage{s, hit->pixel};
             }
+        }
+        // A grip (drawn over the pages: before them), the nearest, its
+        // margin included.
+        std::optional<PanelHit> onGrip;
+        for(const Grip& grip : grips_)
+        {
+            const auto hit = panelHit(grip.frame, grip.size, grip.metersPerPixel,
+                                      pointer.origin, pointer.direction, true);
+            if(!hit || hit->pixel.x < -grip.margin.x || hit->pixel.y < -grip.margin.y ||
+               hit->pixel.x > grip.size.x + grip.margin.x ||
+               hit->pixel.y > grip.size.y + grip.margin.y ||
+               (onGrip && hit->distance >= onGrip->distance))
+            {
+                continue;
+            }
+            onGrip = hit;
+            onGrip_[static_cast<size_t>(p)] = std::pair(grip.id, hit->pixel);
+            gripDistance[static_cast<size_t>(p)] = hit->distance;
+        }
+        if(onGrip)
+        {
+            best = onGrip;
+            onPage[static_cast<size_t>(p)].reset();
         }
         if(best)
         {
@@ -450,7 +492,14 @@ std::array<VrControls::Pointed, VrControls::kPointers> VrControls::update(const 
             // A ray on the menu chooses what it's on; a ray on the
             // keyboard presses its key.
             bool used = false;
-            if(menu_.isOpen() && onMenu[i])
+            if(onGrip_[i])
+            {
+                gripPress_ = GripPress{onGrip_[i]->first, p, onGrip_[i]->second,
+                                       gripDistance[i].value_or(0.0f)};
+                gripHeld_[i] = true;
+                used = true;
+            }
+            else if(menu_.isOpen() && onMenu[i])
             {
                 if(menu_.choose() && menuSound_)
                 {
@@ -483,6 +532,7 @@ std::array<VrControls::Pointed, VrControls::kPointers> VrControls::update(const 
         }
         if(up)
         {
+            gripHeld_[i] = false;
             for(Slot& slot : pages_)
             {
                 if(slot.pressed == p)

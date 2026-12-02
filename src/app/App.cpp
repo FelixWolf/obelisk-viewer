@@ -25,6 +25,7 @@
 #include <format>
 #include <fstream>
 #include <iterator>
+#include <limits>
 #include <print>
 
 #ifdef __linux__
@@ -631,7 +632,7 @@ std::unique_ptr<App> App::create(const AppOptions& options, std::unique_ptr<Sett
     app->applySettings({std::string(kDayTime.name), std::string(kSkyAsset.name),
                         std::string(kVrTurning.name), std::string(kVrSnapAngle.name),
                         std::string(kVrTurnSpeed.name), std::string(kVrViewOffsetX.name),
-                        std::string(kVrMenuSize.name)});
+                        std::string(kVrMenuSize.name), std::string(kVrHudDefault.name)});
     app->applyAntialiasing();
     app->shadows_ = config.get(kShadows);
     app->bandwidth_ = static_cast<float>(config.get(kBandwidth));
@@ -767,6 +768,8 @@ std::unique_ptr<App> App::create(const AppOptions& options, std::unique_ptr<Sett
     app->accountPicture_ = std::make_unique<AccountPicture>(*app->http_);
     app->profiles_ = std::make_unique<AvatarProfiles>(*app->http_);
     app->objects_ = std::make_unique<ObjectView>(*app->jobs_, *app->renderer_, app->motion_);
+    app->objects_->setHudSurfaces([app = app.get()](const world::Object& root)
+                                  { return app->hudSurfaceOf(root); });
     app->loadCloudTexture();
     app->soundAssets_ = std::make_unique<SoundAssets>(*app->http_, *app->jobs_, *app->diskCache_);
     app->sounds_ = std::make_unique<SoundManager>(audio::AudioEngine::create(), *app->soundAssets_);
@@ -1235,6 +1238,20 @@ void App::applySettings(const std::vector<std::string>& names)
         {
             controls_.menu().setScale(static_cast<float>(std::max(1, s.get(kVrMenuSize))) /
                                       100.0f);
+        }
+        else if(name == kVrHudDefault.name || name == kVrHudScreenWidth.name ||
+                name == kVrHudScreenHeight.name || name == kVrHudDistance.name ||
+                name == kVrHudSize.name || name == kVrHudMenuFold.name)
+        {
+            const std::string fresh = s.get(kVrHudDefault);
+            hudDefault_ = fresh == "menu"    ? HudAttachment::MainMenu
+                          : fresh == "never" ? HudAttachment::Never
+                                             : HudAttachment::Always;
+            hudScreen_ = glm::ivec2(std::max(s.get(kVrHudScreenWidth), 1),
+                                    std::max(s.get(kVrHudScreenHeight), 1));
+            hudDistance_ = static_cast<float>(s.get(kVrHudDistance));
+            hudHeight_ = static_cast<float>(s.get(kVrHudSize));
+            hudMenuFold_ = glm::radians(static_cast<float>(s.get(kVrHudMenuFold)));
         }
         else if(name == kVrViewOffsetX.name || name == kVrViewOffsetY.name ||
                 name == kVrViewOffsetZ.name)
@@ -2272,6 +2289,7 @@ int App::run()
             if(f.hands[1].stickClick && !vr_.recentering)
             {
                 headset_->recenter();
+                hudFollow_.recenter();
             }
             vr_.recentering = f.hands[1].stickClick;
             const glm::vec2 walk = menuHand == 0 || onPage(0) ? glm::vec2(0.0f) : f.hands[0].stick;
@@ -3673,6 +3691,7 @@ void App::buildScene(render::Scene& scene)
 
 void App::buildSceneOf(render::Scene& scene, bool home)
 {
+    beginHuds();
     // Kept from frame to frame, so its lists keep their capacity.
     scene.objects.clear();
     scene.lights.clear();
@@ -3736,9 +3755,20 @@ void App::buildSceneOf(render::Scene& scene, bool home)
     }
     textures_->setView(static_cast<uint32_t>(std::max(viewHeight, 1)), scene.camera.verticalFov);
     scene.frustum = render::Frustum::fromCamera(scene.camera, viewAspect);
-    // The HUD image is as big as the view, so HUDs lay out as on screen.
-    scene.hud.aspect = height > 0 ? static_cast<float>(width) / static_cast<float>(height) : 1.0f;
-    scene.hud.pixelHeight = static_cast<float>(std::max(height, 1));
+    // The HUD image: over the window, as big as it, so HUDs lay out as on
+    // screen; elsewhere (a headset's), as big as the virtual screen, so they
+    // lay out as on a monitor that size and are cut off at its edges.
+    if(hudOffWindow())
+    {
+        scene.hud.aspect = static_cast<float>(hudScreen_.x) / static_cast<float>(hudScreen_.y);
+        scene.hud.pixelHeight = static_cast<float>(hudScreen_.y);
+    }
+    else
+    {
+        scene.hud.aspect =
+            height > 0 ? static_cast<float>(width) / static_cast<float>(height) : 1.0f;
+        scene.hud.pixelHeight = static_cast<float>(std::max(height, 1));
+    }
     if(avatars_)
     {
         avatars_->setHudAspect(scene.hud.aspect);
@@ -3905,7 +3935,6 @@ void App::buildSceneOf(render::Scene& scene, bool home)
             }
         }
         profile_.mark(FrameProfile::Avatars);
-        placeHud(scene);
         if(const auto target = dumpTarget())
         {
             objects_->inspectWorn(target);
@@ -3934,6 +3963,9 @@ void App::buildSceneOf(render::Scene& scene, bool home)
         addFloatingText(scene, *world_, *objects_, *originHandle_, avatars_.get(),
                         [this](const world::Object& o, bool hud)
                         { return rlv_ && rlv_->hoverTextHidden(o.id, hud); });
+        // After the objects and their hover text: each HUD's panel is as big
+        // as what it draws.
+        placeHud(scene);
         updateSounds(scene);
         updateMedia(home);
         if(avatars_)
@@ -4166,23 +4198,42 @@ std::optional<PointerController::Ray> App::pointerRay(const render::Scene& scene
     }
     const render::Hud& hud = scene.hud;
     const float unit = 0.5f / std::max(hud.zoom, 0.01f);
-    // Where a ray meets the HUD when it's a panel in the scene.
+    // Where a ray meets the HUD surfaces that are panels in the scene: the
+    // nearest it crosses (or over the screen, already, if it's there), and
+    // where that is in HUD space (each sees its own part of it).
     auto onHudPanel = [&](PointerController::Ray& ray)
     {
-        if(hud.placement == render::Hud::Placement::Screen)
+        if(ray.hudPoint)
         {
             return;
         }
-        const glm::mat4 toPanel = glm::inverse(hud.panel);
-        const glm::vec3 o(toPanel * glm::vec4(ray.origin, 1.0f));
-        const glm::vec3 d(toPanel * glm::vec4(ray.direction, 0.0f));
-        if(std::abs(d.x) > 1e-6f)
+        float nearest = std::numeric_limits<float>::max();
+        for(size_t h = 0; h < hud.surfaces.size(); h++)
         {
-            const glm::vec3 p = o + d * (-o.x / d.x);
-            const float half = 0.5f * hud.panelHeight;
-            if(-o.x / d.x > 0.0f && std::abs(p.y) <= half * hud.aspect && std::abs(p.z) <= half)
+            const render::HudSurface& surface = hud.surfaces[h];
+            if(surface.placement != render::HudSurface::Placement::World ||
+               surface.panelHeight <= 0.0f)
             {
-                ray.hudPoint = glm::vec2(p.y, p.z) / hud.panelHeight * (2.0f * unit);
+                continue;
+            }
+            const glm::mat4 toPanel = glm::inverse(surface.panel);
+            const glm::vec3 o(toPanel * glm::vec4(ray.origin, 1.0f));
+            const glm::vec3 d(toPanel * glm::vec4(ray.direction, 0.0f));
+            if(std::abs(d.x) <= 1e-6f)
+            {
+                continue;
+            }
+            const float along = -o.x / d.x;
+            const glm::vec3 p = o + d * along;
+            const render::HudSurface::Rect seen = hud.seen(surface);
+            const float perMeter = seen.extent().y / surface.panelHeight;
+            const glm::vec2 half = seen.extent() * 0.5f / perMeter;
+            if(along > 0.0f && along < nearest && std::abs(p.y) <= half.x &&
+               std::abs(p.z) <= half.y)
+            {
+                nearest = along;
+                ray.hudPoint = seen.center() + glm::vec2(p.y, p.z) * perMeter;
+                ray.hudSurface = static_cast<uint16_t>(h);
             }
         }
     };
@@ -4253,9 +4304,14 @@ std::optional<PointerController::Ray> App::pointerRay(const render::Scene& scene
     ray.direction = glm::normalize(glm::vec3(far) / far.w - camera.position);
     // Where it meets the HUD: over the view, straight from the window
     // position; on a panel, where the ray crosses it.
-    if(hud.placement == render::Hud::Placement::Screen)
+    for(size_t h = 0; h < hud.surfaces.size(); h++)
     {
-        ray.hudPoint = glm::vec2(-ndc.x * unit * hud.aspect, ndc.y * unit);
+        if(hud.surfaces[h].placement == render::HudSurface::Placement::Screen)
+        {
+            ray.hudPoint = glm::vec2(-ndc.x * unit * hud.aspect, ndc.y * unit);
+            ray.hudSurface = static_cast<uint16_t>(h);
+            break;
+        }
     }
     onHudPanel(ray);
     return ray;
@@ -6401,6 +6457,30 @@ void App::updateMainMenu()
             }
         }
     }
+    // In a headset: the HUDs we wear that are hidden (temporary ones too;
+    // by where they're worn, then name), to show again; the others have
+    // title bars.
+    status.hudBar = hudOffWindow() && agentKey_ && world_;
+    if(status.hudBar && avatars_)
+    {
+        for(const world::Object* o : ownHuds())
+        {
+            if(hudPlaceOf(hudKey(*o)).attachment != HudAttachment::Never)
+            {
+                continue;
+            }
+            const int point = avatar::attachmentPointFromState(o->state);
+            MainMenu::Status::Hud h;
+            h.object = o->id;
+            const inventory::Item* it =
+                inventory_ && !o->attachItemId.isNull() ? inventory_->item(o->attachItemId) : nullptr;
+            h.name = it && !it->name.empty() ? it->name : std::string("Object");
+            h.point = avatars_->attachmentPointName(point);
+            status.huds.push_back(std::move(h));
+        }
+        std::ranges::sort(status.huds, [](const auto& a, const auto& b)
+                          { return std::tie(a.point, a.name) < std::tie(b.point, b.name); });
+    }
     status.voiceStatus = [this](const Uuid& id) { return voice_->status(id); };
     status.voice = session_ ? voiceText() : std::string();
     status.microphone = voice_->talking();
@@ -6460,6 +6540,18 @@ void App::updateMainMenu()
     if(mainMenu_->takeMicrophone())
     {
         setMicrophone(!voice_->talking());
+    }
+    if(const auto shown = mainMenu_->takeHudShown())
+    {
+        // A hidden HUD shown again: in front, where its point puts it.
+        const auto huds = ownHuds();
+        const auto o = std::ranges::find(huds, *shown, &world::Object::id);
+        if(o != huds.end())
+        {
+            HudPlace place;
+            place.attachment = HudAttachment::Always;
+            setHudPlace(hudKey(**o), hudIsTemporary(**o), place);
+        }
     }
     if(const auto action = mainMenu_->people().takeAction(); action && session_)
     {
@@ -6668,6 +6760,7 @@ void App::updateControls(render::Scene& scene)
         }
     }
     controlsPointed_ = controls_.update(input);
+    updateHudDrag(input.now);
     // The main menu on a panel while it's open in first person or VR (placed
     // from where the eyes are now); over the window otherwise.
     // The login screen instead, on the same panel, in a headset until
@@ -7238,42 +7331,6 @@ void App::sendAttention(const Uuid& self, bool looking, double seconds,
                        { session_->sendAttention(e); }, lookAt, pointAt, seconds);
 }
 
-void App::placeHud(render::Scene& scene)
-{
-    render::Hud& hud = scene.hud;
-    hud.placement = render::Hud::Placement::World;
-    // A panel's frame: faced from -X, +Y left, +Z up (as HUD space).
-    if(hudPlacement_ == HudPlacement::Forearm && avatars_ && agentKey_)
-    {
-        const world::Object* self = world_->object(agentKey_->region, agentKey_->localId);
-        constexpr int kLeftForearm = 21; // "L Forearm", on mElbowLeft
-        const auto forearm =
-            self ? avatars_->attachmentFrame(*self, *world_, kLeftForearm, *originHandle_)
-                 : std::nullopt;
-        if(forearm)
-        {
-            // On top of the forearm, facing up, like a watch.
-            hud.panel = *forearm * glm::translate(glm::mat4(1.0f), glm::vec3(0.0f, 0.06f, 0.06f)) *
-                        glm::rotate(glm::mat4(1.0f), glm::half_pi<float>(), glm::vec3(0, 1, 0));
-            hud.panelHeight = 0.2f;
-            return;
-        }
-    }
-    if(hudPlacement_ != HudPlacement::Screen)
-    {
-        // In front of the camera, facing it (where a headset would show it).
-        const render::Camera& camera = scene.camera;
-        const glm::vec3 forward = glm::normalize(camera.target - camera.position);
-        const glm::vec3 left = glm::normalize(glm::cross(camera.up, forward));
-        const glm::vec3 up = glm::cross(forward, left);
-        hud.panel = glm::mat4(glm::vec4(forward, 0.0f), glm::vec4(left, 0.0f), glm::vec4(up, 0.0f),
-                              glm::vec4(camera.position + forward, 1.0f));
-        hud.panelHeight = 0.5f;
-        return;
-    }
-    hud.placement = render::Hud::Placement::Screen;
-}
-
 void App::logOutBeforeExit()
 {
     if(!session_)
@@ -7675,12 +7732,8 @@ void App::drawEnvironmentWindow()
                 fixed ? std::optional<float>(static_cast<float>(s.position)) : std::nullopt);
         }
         ImGui::Checkbox("Sun shadows", &shadows_);
-        int placement = static_cast<int>(hudPlacement_);
-        if(ImGui::Combo("HUDs", &placement,
-                        "Over the screen\0On the left forearm\0Floating in front\0"))
-        {
-            hudPlacement_ = static_cast<HudPlacement>(placement);
-        }
+        ImGui::Checkbox("HUDs as in VR", &hudAsInVr_);
+        ImGui::SetItemTooltip("Where the VR settings put HUDs, on the desktop too");
         float exposure = environment_->exposure();
         if(ImGui::SliderFloat("Exposure", &exposure, 0.1f, 4.0f, "%.2f",
                               ImGuiSliderFlags_Logarithmic))
@@ -7789,6 +7842,16 @@ void App::addHoverLabel(render::Scene& scene) const
     render::Label label;
     label.style = render::Label::Style::NameTag;
     label.hud = hover->hud;
+    if(label.hud && world_ && objects_)
+    {
+        const world::Object* o = world_->object(hover->key.region, hover->key.localId);
+        const auto surface = o ? objects_->hudSurface(*o, *world_) : std::nullopt;
+        if(!surface)
+        {
+            return;
+        }
+        label.hudSurface = *surface;
+    }
     label.position = hover->hit.position;
     label.overAll = true; // not hidden by what's in front of the point
     label.lines.push_back({std::move(action), glm::vec4(1.0f), 10.0f});

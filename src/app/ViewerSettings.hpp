@@ -80,6 +80,17 @@ inline constexpr SettingKey<int32_t> kVrMenuSize{"vr.menu_size"};   // percent o
 inline constexpr SettingKey<double> kVrViewOffsetX{"vr.view_offset_x"};
 inline constexpr SettingKey<double> kVrViewOffsetY{"vr.view_offset_y"};
 inline constexpr SettingKey<double> kVrViewOffsetZ{"vr.view_offset_z"};
+// HUD attachments in a headset (HudLayout): where HUDs not placed
+// otherwise (on their title bars) go ("always": the panel in front;
+// "menu": with the main menu; "never": hidden), and the virtual screen
+// they're laid out on (pixels; cut off at its edges, as on a monitor that
+// size). The panel in front this far ahead and this tall (m).
+inline constexpr SettingKey<std::string> kVrHudDefault{"vr.hud_default"};
+inline constexpr SettingKey<int32_t> kVrHudScreenWidth{"vr.hud_screen_width"};
+inline constexpr SettingKey<int32_t> kVrHudScreenHeight{"vr.hud_screen_height"};
+inline constexpr SettingKey<double> kVrHudDistance{"vr.hud_distance"};
+inline constexpr SettingKey<double> kVrHudSize{"vr.hud_size"};
+inline constexpr SettingKey<double> kVrHudMenuFold{"vr.hud_menu_fold"}; // degrees
 // Interface.
 inline constexpr SettingKey<double> kSelectDistance{"interface.select_distance"}; // m
 inline constexpr SettingKey<std::string> kTheme{"interface.theme"};               // "default"

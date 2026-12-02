@@ -45,6 +45,16 @@ void addFloatingText(render::Scene& scene, const world::World& world, const Obje
         {
             continue;
         }
+        if(label.hud)
+        {
+            // On its HUD's surface; not at all if that's hidden.
+            const auto surface = objects.hudSurface(object, world);
+            if(!surface)
+            {
+                continue;
+            }
+            label.hudSurface = *surface;
+        }
         label.position = glm::vec3((*frame)[3]) + glm::vec3(0.0f, 0.0f, object.scale.z * 0.6f);
         glm::vec4 color = glm::vec4(object.hoverTextColor[0], object.hoverTextColor[1],
                                     object.hoverTextColor[2], object.hoverTextColor[3]) /

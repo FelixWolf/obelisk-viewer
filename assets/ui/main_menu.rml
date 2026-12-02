@@ -28,6 +28,13 @@
             <div class="well"><div class="key" data-class-on="microphone"
                  data-event-click="toggleMicrophone">{{ voice }}</div></div>
         </div>
+        <!-- Hidden HUDs (in a headset): how many; pressed, the list of
+             them to show again (the others are set on their own title
+             bars). -->
+        <div id="hudsbutton" data-if="hudBar &amp;&amp; huds.size > 0">
+            <div class="well"><div class="key" data-class-on="hudListOpen"
+                 data-event-click="hudListOpen = !hudListOpen">Hidden HUDs: {{ huds.size }}</div></div>
+        </div>
         <div id="readouts">
             <div class="balance" data-if="balance != ''">{{ balance }}</div>
             <div class="spacer"></div>
@@ -36,6 +43,15 @@
     </header>
 
     <div id="body">
+    <div id="hudlist" class="inset" data-if="hudListOpen &amp;&amp; hudBar &amp;&amp; huds.size > 0">
+        <div class="card hud-chip" data-for="h, hi : huds">
+            <div class="hud-label">
+                <div class="hud-name">{{ h.name }}</div>
+                <div class="hud-point">{{ h.point }}</div>
+            </div>
+            <div class="toggle key" data-event-click="hudShow(hi)">Show</div>
+        </div>
+    </div>
     <!-- The tabs: each a raised button sunk into a well in the frame. -->
     <nav id="tabs">
         <div class="well" data-for="t : tabs">
@@ -622,6 +638,7 @@
         </div>
     </div>
     </div>
+
 </div>
 </body>
 </rml>

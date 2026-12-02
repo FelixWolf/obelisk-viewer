@@ -33,6 +33,7 @@
 
 #include <atomic>
 #include <deque>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <unordered_map>
@@ -63,6 +64,10 @@ public:
 
     // What faces with media show while it plays (null: none).
     void setMedia(MediaTextures* media) { media_ = media; }
+    // Which HUD surface (render::Hud::surfaces) a HUD attachment's prims go
+    // on, by its root; nothing: not drawn at all. Unset: the main one.
+    using HudSurfaceOf = std::function<std::optional<uint16_t>(const world::Object& root)>;
+    void setHudSurfaces(HudSurfaceOf surfaceOf) { hudSurfaceOf_ = std::move(surfaceOf); }
 
     // Drops cached geometry (e.g. on logout).
     void clear();
@@ -127,6 +132,13 @@ public:
     // Whether the object is attached at a HUD point (its link set's root is).
     bool onHud(const world::Object& object, const world::World& world,
                const AvatarView* avatars) const;
+    // The HUD surface its draws go on (render::Hud::surfaces; nothing: none,
+    // it's hidden), if it's on a HUD.
+    std::optional<uint16_t> hudSurface(const world::Object& object,
+                                      const world::World& world) const
+    {
+        return hudSurfaceOf_ ? hudSurfaceOf_(linkRoot(object, world)) : std::optional<uint16_t>(0);
+    }
     // Its link set's root (itself if it's one; attachments stop below the
     // avatar).
     static const world::Object& linkRoot(const world::Object& object, const world::World& world);
@@ -348,6 +360,7 @@ private:
     size_t palettesUsed_ = 0; // this frame's
     std::optional<world::ObjectKey> inspect_;
     MediaTextures* media_ = nullptr;
+    HudSurfaceOf hudSurfaceOf_;
     std::vector<RiggedReport> reports_;
 };
 

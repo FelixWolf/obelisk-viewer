@@ -20,6 +20,7 @@ add_executable(viewer
   main.cpp
   App.cpp
   AppRlv.cpp
+  AppHud.cpp
   FrameProfile.cpp
   ImpostorPlanner.cpp
   AnimationManager.cpp
@@ -44,6 +45,7 @@ add_executable(viewer
   LoginFlow.cpp
   TermsPage.cpp
   TextLinks.cpp
+  HudLayout.cpp
   SavedLogins.cpp
   LegacyMaterialManager.cpp
   MaterialManager.cpp
