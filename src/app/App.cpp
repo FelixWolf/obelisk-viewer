@@ -2340,7 +2340,15 @@ int App::run()
                 hudFollow_.recenter();
             }
             vr_.recentering = f.hands[1].stickClick;
-            const glm::vec2 walk = menuHand == 0 || onPage(0) ? glm::vec2(0.0f) : f.hands[0].stick;
+            glm::vec2 walk = menuHand == 0 || onPage(0) ? glm::vec2(0.0f) : f.hands[0].stick;
+            // One controller (the right): its stick pushed up walks forward
+            // too, as it still turns.
+            constexpr float kWalkPush = 0.5f;
+            if(f.hands[1].tracked && !f.hands[0].tracked && menuHand != 1 && !onPage(1) &&
+               f.hands[1].stick.y > kWalkPush)
+            {
+                walk = glm::vec2(0.0f, f.hands[1].stick.y);
+            }
             agent_.setStick(walk);
             vr_.walking = glm::length(walk) > 0.5f;
         }
