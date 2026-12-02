@@ -523,6 +523,22 @@ void App::placeHud(render::Scene& scene)
     }
     main.placement = render::HudSurface::Placement::Hidden;
     const render::HudSurface::Rect screen = hud.screen();
+    // The pick's ray was aimed at last frame's surfaces: the HUD it met is
+    // on its surface as numbered this frame (HUDs are numbered as first
+    // seen, which changes as their link sets update), or the pick isn't on
+    // the HUD if that one isn't shown now.
+    if(scene.pick && scene.pick->hudPoint && pickHud_)
+    {
+        const auto it = std::ranges::find(hudShown_, *pickHud_, &HudShown::id);
+        if(it != hudShown_.end())
+        {
+            scene.pick->hudSurface = static_cast<uint16_t>(it - hudShown_.begin() + 1);
+        }
+        else
+        {
+            scene.pick->hudPoint.reset();
+        }
+    }
 
     // What HUDs are attached to. In front: ahead, turning after the head
     // (HudFollow), in the headset's own frame (so turning or walking the

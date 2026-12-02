@@ -3893,6 +3893,13 @@ void App::buildSceneOf(render::Scene& scene, bool home)
     updateControls(scene);
     const auto ray = pointerRay(scene);
     pointer_.aim(scene, ray);
+    // Which HUD it meets, so placeHud can give the pick that one's surface
+    // number this frame.
+    pickHud_.reset();
+    if(ray && ray->hudPoint && ray->hudSurface > 0 && ray->hudSurface <= hudLastShown_.size())
+    {
+        pickHud_ = hudLastShown_[ray->hudSurface - 1].id;
+    }
     updateIk(scene, ray);
     // Resting on something clickable for a moment: its properties (touch
     // text, name), selecting it to get them. Not physical objects: selecting
@@ -4224,6 +4231,55 @@ void App::addWater(render::Scene& scene, float seconds)
     water.time = seconds * 0.5f; // as the official phase_time
 }
 
+namespace
+{
+
+// Where a ray meets the HUD surfaces that are panels in the scene: the
+// nearest it crosses, how far along the ray, and where that is in HUD space
+// (each sees its own part of it).
+struct HudPanelHit
+{
+    uint16_t surface = 0;
+    glm::vec2 point{0.0f};
+    float distance = 0.0f; // along the ray: origin + direction * distance
+};
+
+std::optional<HudPanelHit> hudPanelHit(const render::Hud& hud, const glm::vec3& origin,
+                                       const glm::vec3& direction)
+{
+    std::optional<HudPanelHit> nearest;
+    for(size_t h = 0; h < hud.surfaces.size(); h++)
+    {
+        const render::HudSurface& surface = hud.surfaces[h];
+        if(surface.placement != render::HudSurface::Placement::World ||
+           surface.panelHeight <= 0.0f)
+        {
+            continue;
+        }
+        const glm::mat4 toPanel = glm::inverse(surface.panel);
+        const glm::vec3 o(toPanel * glm::vec4(origin, 1.0f));
+        const glm::vec3 d(toPanel * glm::vec4(direction, 0.0f));
+        if(std::abs(d.x) <= 1e-6f)
+        {
+            continue;
+        }
+        const float along = -o.x / d.x;
+        const glm::vec3 p = o + d * along;
+        const render::HudSurface::Rect seen = hud.seen(surface);
+        const float perMeter = seen.extent().y / surface.panelHeight;
+        const glm::vec2 half = seen.extent() * 0.5f / perMeter;
+        if(along > 0.0f && (!nearest || along < nearest->distance) && std::abs(p.y) <= half.x &&
+           std::abs(p.z) <= half.y)
+        {
+            nearest = HudPanelHit{static_cast<uint16_t>(h),
+                                  seen.center() + glm::vec2(p.y, p.z) * perMeter, along};
+        }
+    }
+    return nearest;
+}
+
+} // namespace
+
 std::optional<PointerController::Ray> App::pointerRay(const render::Scene& scene) const
 {
     int width = 0;
@@ -4262,43 +4318,17 @@ std::optional<PointerController::Ray> App::pointerRay(const render::Scene& scene
     }
     const render::Hud& hud = scene.hud;
     const float unit = 0.5f / std::max(hud.zoom, 0.01f);
-    // Where a ray meets the HUD surfaces that are panels in the scene: the
-    // nearest it crosses (or over the screen, already, if it's there), and
-    // where that is in HUD space (each sees its own part of it).
+    // On a HUD panel in the scene (unless it's over the screen already).
     auto onHudPanel = [&](PointerController::Ray& ray)
     {
         if(ray.hudPoint)
         {
             return;
         }
-        float nearest = std::numeric_limits<float>::max();
-        for(size_t h = 0; h < hud.surfaces.size(); h++)
+        if(const auto hit = hudPanelHit(hud, ray.origin, ray.direction))
         {
-            const render::HudSurface& surface = hud.surfaces[h];
-            if(surface.placement != render::HudSurface::Placement::World ||
-               surface.panelHeight <= 0.0f)
-            {
-                continue;
-            }
-            const glm::mat4 toPanel = glm::inverse(surface.panel);
-            const glm::vec3 o(toPanel * glm::vec4(ray.origin, 1.0f));
-            const glm::vec3 d(toPanel * glm::vec4(ray.direction, 0.0f));
-            if(std::abs(d.x) <= 1e-6f)
-            {
-                continue;
-            }
-            const float along = -o.x / d.x;
-            const glm::vec3 p = o + d * along;
-            const render::HudSurface::Rect seen = hud.seen(surface);
-            const float perMeter = seen.extent().y / surface.panelHeight;
-            const glm::vec2 half = seen.extent() * 0.5f / perMeter;
-            if(along > 0.0f && along < nearest && std::abs(p.y) <= half.x &&
-               std::abs(p.z) <= half.y)
-            {
-                nearest = along;
-                ray.hudPoint = seen.center() + glm::vec2(p.y, p.z) * perMeter;
-                ray.hudSurface = static_cast<uint16_t>(h);
-            }
+            ray.hudPoint = hit->point;
+            ray.hudSurface = hit->surface;
         }
     };
     // In a headset: the right controller's ray.
@@ -6996,6 +7026,14 @@ void App::updateControls(render::Scene& scene)
     if(const auto& hover = pointer_.hover(); hover && !hover->hud && headset)
     {
         worldHits[1] = hover->hit.position;
+    }
+    else if(hover && hover->hud && headset && vrAim_)
+    {
+        // On a HUD (its hit is in HUD space): where the ray meets its panel.
+        if(const auto hit = hudPanelHit(scene.hud, vrAim_->origin, vrAim_->direction))
+        {
+            worldHits[1] = vrAim_->origin + vrAim_->direction * hit->distance;
+        }
     }
     controls_.addTo(scene, headset, worldHits);
 }

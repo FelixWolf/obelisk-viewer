@@ -1063,6 +1063,10 @@ private:
     // Last frame's (as their title bars were then: what presses are on;
     // their roots aren't kept).
     std::vector<HudShown> hudLastShown_;
+    // The HUD (by its root) this frame's pick ray meets on its panel: the
+    // ray is aimed at last frame's surfaces, and a HUD's surface number can
+    // change from frame to frame (they're numbered as first seen).
+    std::optional<Uuid> pickHud_;
     // When each HUD (by its root) was last pointed at (it or its title
     // bar; seconds): its title bar shows until a while after.
     std::unordered_map<Uuid, double> hudPointedAt_;
