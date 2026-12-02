@@ -1,6 +1,5 @@
 #include "LocalChat.hpp"
 
-#include "viewer/core/Log.hpp"
 #include "viewer/protocol/Messages.hpp"
 
 #include <algorithm>
@@ -132,9 +131,6 @@ void LocalChat::handle(uint8_t sourceType, uint8_t chatType, uint8_t audible, co
             b.lines.pop_front();
         }
     }
-    // On the console too (there's no chat window yet).
-    log::info("chat: {}{}{}", chatType == ChatType::Owner ? "(to you) " : "",
-              line.emote ? "" : line.fromName + ": ", line.text);
     line.when = std::chrono::system_clock::now();
     log_.push_back(std::move(line));
     added_++;

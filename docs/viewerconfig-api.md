@@ -380,8 +380,9 @@ Content-Encoding: gzip
 - **`log`:** the run's log (`obelisk.log`), `""` when there wasn't one (the
   log went to a terminal), at most 3 MB unpacked. A long log is sent as its
   first 256 KB and its last 1.25 MB, with a line saying how much is left out.
-  Before it's sent the viewer takes out local chat's words, the account's
-  name and id, and the home folder in paths.
+  The log never has chat or instant messages' words; before it's sent the
+  viewer takes out the account's name and id, and the home folder in paths
+  (and, from older viewers' logs, local chat's words).
 - **Limits:** 2 MB as sent, 4 MB unpacked.
 
 The report is lines of `key: value`, then `frames:` and the crashing thread's

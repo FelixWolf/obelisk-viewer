@@ -266,7 +266,7 @@ std::string redactLog(std::string_view log, std::string_view home)
         const std::string_view line =
             rest.substr(0, end == std::string_view::npos ? rest.size() : end + 1);
         rest.remove_prefix(line.size());
-        // LocalChat's "[info] chat: <who>: <words>".
+        // Local chat, as older viewers logged it (a safety net now): "[info] chat: <who>: <words>".
         if(const size_t chat = line.find("] chat: "); chat != std::string_view::npos)
         {
             out.append(line.substr(0, chat + 8));
