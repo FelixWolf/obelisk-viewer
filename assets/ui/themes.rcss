@@ -250,3 +250,164 @@
         --pinned-edges: #d4e8b090 #2a3c3280 #26362d90 #d4e8b070;
     }
 }
+
+/* Silver: light blue-grey outlined in blue, dark navy text, its keys (the
+   main menu's tabs) glossy silver bars edged in deep blue. Light, so it
+   sets nearly all of the palette: the default's text is for dark ground. */
+@media (theme: silver)
+{
+    body
+    {
+        --text: #0c2440;
+        --text-muted: #3a5070;
+        --text-label: #2a4a70;
+        --text-title: #001e3c;
+
+        --frame-bg: #a5b4c8;
+        --frame-face: #a5b4c8 0%, #a5b4c8 100%;
+        --frame-edges: #3273b9 #3273b9 #3273b9 #3273b9;
+        --frame-emboss: #ffffff60;
+
+        --inset-bg: #a5b4c8;
+        --inset-face: #a5b4c8 0%, #a5b4c8 100%;
+        --inset-edges: #3273b9 #3273b9 #3273b9 #3273b9;
+        --inset-shadow: none;
+
+        --card-bg: #b8c5d6;
+        --card-edges: #d8e0ea #8090a8 #7888a0 #d0d8e4;
+        --card-shadow: #00204030 0 2dp 6dp 0;
+
+        --well-bg: #a5b4c8;
+        --well-face: #a5b4c8, #a5b4c8;
+        --well-edges: #a5b4c8 #a5b4c8 #a5b4c8 #a5b4c8;
+        --well-shadow: none;
+
+        --sunk-bg: #dfe6efc0;
+        --sunk-edges: #6a7f9a #e8eef6 #f4f7fb #6a7f9a;
+        --sunk-shadow: #00000030 0 2dp 4dp 0 inset;
+
+        --key-text: #001e3c;
+        --key-text-on: #1a5ab0;
+        --key-emboss: #ffffff80;
+        --key-bg: #cdd5e0;
+        --key-face: #e8ecf2 0%, #cdd5e0 50%, #b8c2d0 100%;
+        --key-face-hover: #f4f6fa 0%, #dbe2ec 50%, #c6d0de 100%;
+        --key-face-pressed: #a8b4c4 0%, #bac4d2 55%, #c8d0dc 100%;
+        --key-edges: #4a5a70 #3e4c60 #3a4858 #4a5a70;
+        --key-edges-pressed: #1a5ab0 #1a5ab0 #1a5ab0 #1a5ab0;
+        --key-shadow: #00204030 0 1dp 2dp 0;
+
+        --key-off-text: #6a7890;
+        --key-off-bg: #b8c2d0;
+        --key-off-edge: #9aa6b8;
+
+        --accent-emboss: #ffffff80;
+        --accent-bg: #b2c2d7;
+        --accent-face: #f4f6fa 0%, #c8d4e4 40%, #b2c2d7 48%, #9cacc1 52%, #b1c3da 90%, #e4eaf3 100%;
+        --accent-face-hover: #ffffff 0%, #d8e2f0 40%, #c4d2e4 48%, #aebdd2 52%, #c2d2e6 90%, #f0f4f8 100%;
+        --accent-face-pressed: #8e9eb4 0%, #a4b4c8 50%, #b8c6d8 100%;
+        --accent-edges: #23588a #0d4d8a #15528c #104e8b;
+        --accent-edges-pressed: #1a5ab0 #1a5ab0 #1a5ab0 #1a5ab0;
+        --accent-text-pressed: #001e3c;
+
+        --danger-text: #ffffff;
+        --danger-emboss: #5a0000;
+        --danger-bg: #e51c1c;
+        --danger-face: #e70202 0%, #e51c1c 50%, #e33b3b 100%;
+        --danger-edges: #812525 #6a2020 #a03d3d #812525;
+        --danger-text-hover: #ffffff;
+        --danger-emboss-hover: #5a0000;
+        --danger-face-hover: #ff2020 0%, #f53030 50%, #f04a4a 100%;
+        --danger-edges-hover: #9a3030 #7a2828 #b04848 #9a3030;
+        --danger-face-pressed: #b00000 0%, #c41414 55%, #d02a2a 100%;
+        --danger-edges-pressed: #4a1a1a #6b2d2d #8a4040 #4a1a1a;
+
+        --field-text: #001e3c;
+        --field-bg: #eef2f7;
+        --field-shadow: #00000030 0 2dp 4dp 0 inset;
+        --highlight: #1a5ab0;
+        --selection-text: #ffffff;
+        --selection-bg: #3273b9;
+
+        --badge-face: #a8ccf0, #5a92d0;
+
+        --scroll-track: #8a9ab060;
+        --scroll-bar: #3273b980;
+        --scroll-bar-hover: #3273b9b0;
+        --scroll-bar-pressed: #1a5ab0;
+
+        --rim: #202020;
+        --rim-bg: #f2f2f2;
+        --rim-shadow: none;
+
+        --text-bright: #001e3c;
+        --text-reading: #10263f;
+        --text-readout: #001e3c;
+        --text-entry: #142c48;
+        --text-soft: #142c48;
+        --text-profile-line: #1e3654;
+        --text-dialog-detail: #1e3654;
+        --text-count: #2a4a70;
+        --text-detail: #1e3654;
+        --text-subtitle: #2a4a70;
+        --text-dim: #4a6080;
+        --text-faint: #5a7090;
+        --text-warm: #0a3a80;
+
+        --accent-fill: #7aa8dc;
+        --badge-text: #ffffff;
+        --good: #1a7a3a;
+        --fair: #8a6a00;
+        --poor: #b02a2a;
+        --neutral-mark: #6a7f9a;
+        --info: #1f4f9a;
+        --warning: #b08a10;
+        --live: #006428;
+        --live-emboss: #ffffff60;
+
+        --tile-bg: #b8c5d6d0;
+        --hover-bg: #ffffff50;
+        --hover-bg-faint: #ffffff30;
+        --row-hover-bg: #c4d0e0d8;
+        --selected-bg: #ffffff60;
+        --divider: #00204030;
+        --divider-strong: #00204040;
+        --divider-faint: #00204020;
+
+        --picture-bg: #8a9ab0;
+        --empty-face: #c4d0e0, #98a8bf;
+        --placeholder-image: #6a7f9a;
+
+        --error-text: #b02a2a;
+        --error-soft-bg: #f2d0d0;
+        --error-card-text: #6a1018;
+        --error-card-bg: #f4d4d6;
+        --error-card-edges: #f8e4e4 #c07070 #a85050 #f0dada;
+        --caution-bg: #ffffff60;
+
+        --foot-bg: #3d3d3d;
+        --foot-edge: #455198;
+        --banner-face: #dfe7f2, #b2c2d7;
+        --banner-edges: #f4f6fa #3273b9 #23588a #e4eaf3;
+        --sale-bg: #d4ecc8;
+        --sale-text: #1e5a1a;
+
+        --chat-bg: #e8edf4a0;
+        --chat-name: #1f4f9a;
+        --chat-self-name: #6a3aa8;
+        --chat-object-name: #1a6a5a;
+        --chat-object-text: #3a5550;
+        --chat-owner: #8a6a00;
+        --chat-owner-bg: #f0c04030;
+        --friend: #6a3aa8;
+        --friend-edge: #6a3aa860;
+        --online: #1a8a3a;
+        --offline: #6a7890;
+        --voice-idle: #6a7f9a;
+        --voice-muted: #b02a2a;
+
+        --critical-bg: #f0c8c8;
+        --notice-mark: #6a7f9a;
+        --pinned-edges: #3273b990 #00204040 #00204050 #3273b970;
+    }
+}
