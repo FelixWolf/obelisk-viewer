@@ -15,14 +15,14 @@ docker=${DOCKER:-docker}
 
 # Which Debian (docker/Dockerfile says why).
 case "${1:-}" in
-    windows) debian=forky ;;
-    *) debian=trixie ;;
+    windows) debian=forky windows=1 ;;
+    *) debian=trixie windows=0 ;;
 esac
 image=obelisk-dist:$debian
 
 root=$(cd "$(dirname "$0")/.." && pwd)
 
-"$docker" build -t "$image" --build-arg DEBIAN="$debian" \
+"$docker" build -t "$image" --build-arg DEBIAN="$debian" --build-arg WINDOWS="$windows" \
     -f "$root/docker/Dockerfile" "$root/docker"
 
 tty=()
