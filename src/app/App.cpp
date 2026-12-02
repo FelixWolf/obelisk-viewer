@@ -2014,8 +2014,16 @@ int App::run()
                                     mainMenuEvent(event) || mediaWheelEvent(event);
             const bool releasing = event.type == SDL_EVENT_MOUSE_BUTTON_UP;
             // A free cursor (first person) points; it doesn't turn the view.
-            const bool pointing = event.type == SDL_EVENT_MOUSE_MOTION && cursorFree();
-            if((!uiConsumed || releasing) && !pointing)
+            const bool pointing =
+                event.type == SDL_EVENT_MOUSE_MOTION && camera_.firstPerson() && !mouseCaptured();
+            // In a headset the desktop's mouse leaves the view alone (moving,
+            // its wheel, its buttons): the cursor's free for the desktop.
+            const bool mouse = event.type == SDL_EVENT_MOUSE_MOTION ||
+                               event.type == SDL_EVENT_MOUSE_WHEEL ||
+                               event.type == SDL_EVENT_MOUSE_BUTTON_DOWN ||
+                               event.type == SDL_EVENT_MOUSE_BUTTON_UP;
+            const bool headsetView = headset_ && headset_->running();
+            if((!uiConsumed || releasing) && !pointing && !(mouse && headsetView))
             {
                 camera_.handleEvent(event);
             }
@@ -3055,8 +3063,9 @@ void App::updateSession()
         }
         // Kept captured: something (the window losing focus, say) may have
         // let go of it.
-        // A free cursor (Tab held, or the radial menu open) let go of.
-        const bool capture = !cursorFree();
+        // A free cursor (Tab held, the radial menu open, or a headset on)
+        // let go of.
+        const bool capture = mouseCaptured();
         if(SDL_GetWindowRelativeMouseMode(window_.get()) != capture &&
            SDL_GetKeyboardFocus() == window_.get())
         {
@@ -4499,7 +4508,7 @@ void App::setFirstPerson(bool on)
     // The UI mustn't capture and release the mouse meanwhile (on X11 that
     // would let go of the pointer's grab, freeing it to the screen's edges).
     ui_->setMouseCapture(!on);
-    if(!SDL_SetWindowRelativeMouseMode(window_.get(), on))
+    if(!SDL_SetWindowRelativeMouseMode(window_.get(), mouseCaptured()))
     {
         log::warn("first person: relative mouse mode failed: {}", SDL_GetError());
     }
@@ -6743,6 +6752,11 @@ bool App::cursorFree() const
     const bool* keys = SDL_GetKeyboardState(nullptr);
     const bool tab = keys[SDL_SCANCODE_TAB] && !ImGui::GetIO().WantCaptureKeyboard;
     return tab || controls_.menuPointer().has_value() || controls_.pageOpen();
+}
+
+bool App::mouseCaptured() const
+{
+    return camera_.firstPerson() && !cursorFree() && !(headset_ && headset_->running());
 }
 
 bool App::sitting() const
