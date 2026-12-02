@@ -1,13 +1,14 @@
 # Obelisk Viewer
-
+<img src="assets/obelisk_icon.png" alt="Alt text" height="32">
 Obelisk Viewer is an independently developed, VR-first third-party viewer for accessing Second Life®.
-
+<br/><br/>
 
 **This isn't a replacement for the official viewer or other third party viewers**, it's intended to be it's own thing to view Second Life in VR, where as if you want the full experience, you should use the official or another third party viewer.
 
 ![Login screen for Obelisk Viewer](/docs/screenshot.webp)
 
 ## Features:
+* VR focused UI
 * VR tracking (Headset and hands)
 * Menus accessible through VR
 * Controller pie menus!
@@ -15,7 +16,12 @@ Obelisk Viewer is an independently developed, VR-first third-party viewer for ac
 * Voice (WebRTC, nearby): V or the pie menu turns your microphone on and off
 * Media on a Prim: web pages and WebM video on objects, with sound
 * OSC / Open Sound Control
+* Multiple themes (Default, Silver, Flat, Retro, Vintage)
+* Outfits and inventory
 
+## Planned:
+* Full Body Tracking
+* Steam frame native? (This is a maybe, I haven't got my frame yet and not sure how the performance on it would be)
 
 ## FAQ:
 ### How closely do you track the official viewer?
@@ -34,7 +40,7 @@ You can select a different grid by using the `--grid` command line option.
 OpenSim is not supported.
 
 ### Can I request features or report a bug?
-Please feel free to request them by [opening an issue]() or by joining our [Discord server]()!
+Please feel free to request them by [opening an issue](https://github.com/FelixWolf/obelisk-viewer/issues) or by joining our [Discord server](https://discord.gg/qPr8Rau4Vq)!
 
 ### What platforms does it work on?
 We currently support Windows and Linux. Mac support should in theory work, but we have no Mac developer. If you wish to pick this up, please feel free reach out to us regarding this!
