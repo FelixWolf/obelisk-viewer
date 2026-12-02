@@ -9,9 +9,11 @@ Viewer project runs it at `viewerconfig.coyoteware.com`.
 **In short:** you don't need an account, and the viewer doesn't send
 viewerconfig your Second Life name, password, or any ID that identifies you or
 your computer. Your IP address may be logged when the viewer connects. We don't
-use viewerconfig for analytics, advertising or tracking. If the viewer
-crashes, it asks whether to send us a crash report, and only sends one if you
-say yes.
+use viewerconfig for advertising or tracking. If the viewer crashes, it asks
+whether to send us a crash report, and only sends one if you say yes. We may
+share what we collect with Linden Lab, to tell them about security problems,
+notable findings and statistics, never for advertising (see
+[Sharing with Linden Lab](#sharing-with-linden-lab)).
 
 ## What the viewer sends
 
@@ -94,8 +96,10 @@ We also use **fail2ban** on our server to limit abusive connections. It uses IP
 addresses to spot abuse and slow down or block where it comes from, and may
 keep its own record of them.
 
-We use these logs to run the service, fix problems and prevent abuse. We don't
-use them to work out who you are or to build a profile of you.
+We use these logs to run the service, fix problems and prevent abuse, and may
+share what they show with Linden Lab (see
+[Sharing with Linden Lab](#sharing-with-linden-lab)). We don't use them to
+work out who you are or to build a profile of you.
 
 The company hosting our server necessarily handles its network traffic, and
 may process connection details under its own privacy policy.
@@ -164,6 +168,9 @@ runs Second Life. We do this for:
   that affect Second Life itself.
 - **Statistics**, such as how many people use the viewer, which versions and
   operating systems they use, and how often it crashes.
+
+We don't share IP addresses, except where one is part of a security problem
+or abuse we are reporting, such as where an attack came from.
 
 We share it only to inform Linden Lab. We don't sell it, and it isn't used for
 advertising. Once shared, Linden Lab handles it under

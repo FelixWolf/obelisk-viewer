@@ -56,7 +56,7 @@ All AI written code is thoroughly tested.
 **There is no AI integration in the viewer**. We have no plans of integrating AI into the viewer it's self.
 
 ### Is the source code "ported"?
-No, we don't "port" source code. Everything is original. We use the [Official Second Life viewer](https://github.com/secondlife/viewer) as reference on how specific things should behave.
+No, we don't "port" source code. We use the [Official Second Life viewer](https://github.com/secondlife/viewer) as reference on how specific things should behave.
 
 However, that said, we are still LGPL licensed, and achnowledge the Official Second Life viewer as the reference source.
 
