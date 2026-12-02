@@ -505,6 +505,12 @@ private:
     };
     mutable std::unordered_map<Uuid, glm::mat4> rootFrames_;
     mutable std::unordered_map<PointKey, std::optional<glm::mat4>, PointKeyHash> attachmentFrames_;
+    // The motion's time the two above are of: once it moves on they're
+    // last frame's (anything asking after the avatars were drawn, sounds
+    // say, mustn't leave the next frame's first askers, the camera, a
+    // frame behind).
+    mutable ObjectMotion::Clock::time_point framesAt_{};
+    void forgetStaleFrames() const;
     // The frame of the prim an avatar sits on, in the scene; nothing if the
     // seat (or one of its link parents) isn't known yet.
     std::optional<glm::mat4> seatFrame(const world::Object& avatar, const world::World& world,

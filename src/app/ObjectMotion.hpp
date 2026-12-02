@@ -47,6 +47,9 @@ public:
 
     // `session` may be null (no network timing then).
     void update(const world::World* world, const session::Session* session, Clock::time_point now);
+    // The frame's time, as last updated: what's placed by it is placed anew
+    // once it changes.
+    Clock::time_point now() const { return now_; }
 
     world::Pose pose(const world::Object& object) const;
     // translate(position) * rotate(rotation), relative to the parent or region.

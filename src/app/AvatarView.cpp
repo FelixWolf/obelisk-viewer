@@ -380,12 +380,23 @@ glm::mat4 AvatarView::rootFrame(const world::Object& avatar, const world::World&
                                 uint64_t originHandle) const
 {
     // Once a frame per avatar: all its attachments ask.
+    forgetStaleFrames();
     const auto [it, inserted] = rootFrames_.try_emplace(avatar.id);
     if(inserted)
     {
         it->second = computeRootFrame(avatar, world, originHandle);
     }
     return it->second;
+}
+
+void AvatarView::forgetStaleFrames() const
+{
+    if(motion_.now() != framesAt_)
+    {
+        framesAt_ = motion_.now();
+        rootFrames_.clear();
+        attachmentFrames_.clear();
+    }
 }
 
 glm::mat4 AvatarView::computeRootFrame(const world::Object& avatar, const world::World& world,
@@ -537,6 +548,7 @@ std::optional<glm::mat4> AvatarView::attachmentFrame(const world::Object& avatar
                                                      uint64_t originHandle) const
 {
     // Once a frame per avatar and point: every prim attached there asks.
+    forgetStaleFrames();
     const auto [it, inserted] = attachmentFrames_.try_emplace(PointKey{avatar.id, point});
     if(inserted)
     {
