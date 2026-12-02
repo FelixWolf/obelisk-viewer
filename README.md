@@ -10,13 +10,12 @@ Obelisk Viewer is an independently developed, VR-first third-party viewer for ac
 ## Features:
 * VR tracking (Headset and hands)
 * Menus accessible through VR
-* Controller pie menus! (Probably needs redesign)
+* Controller pie menus!
 * Audio (Objects and Parcel Media)
 * Voice (WebRTC, nearby): V or the pie menu turns your microphone on and off
-* Media on a Prim: web pages and WebM video on objects, with sound (Windows: being tested)
+* Media on a Prim: web pages and WebM video on objects, with sound
+* OSC / Open Sound Control
 
-## Coming soon:
-* Group and private voice calls
 
 ## FAQ:
 ### How closely do you track the official viewer?
