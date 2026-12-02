@@ -336,7 +336,7 @@
         --scroll-bar-hover: #3273b9b0;
         --scroll-bar-pressed: #1a5ab0;
 
-        --rim: #202020;
+        --rim: #3273b9;
         --rim-bg: #f2f2f2;
         --rim-shadow: none;
 
