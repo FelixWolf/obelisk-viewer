@@ -7201,6 +7201,26 @@ void App::updateVrIk(const render::Scene& scene, const Uuid& self)
     {
         goals.head = avatar::IkGoals::Effector{c.position - head * *eyes, head, 1.0f};
     }
+    // Moving (walking, running, flying), the head goes with the animation
+    // (its lean and bob), the headset's movements on top; standing, where
+    // the headset is. Eased, so starting and stopping don't jerk it.
+    {
+        constexpr float kMovingFrom = 0.2f; // m/s: none below
+        constexpr float kMovingAt = 1.0f;   // all from here
+        constexpr float kHalfLife = 0.1f;   // seconds
+        const uint64_t now = SDL_GetTicksNS();
+        const float seconds =
+            vr_.headTicks ? std::min(static_cast<float>(now - vr_.headTicks) * 1e-9f, 0.1f) : 0.0f;
+        vr_.headTicks = now;
+        const float speed = glm::length(glm::vec2(me->velocity.x, me->velocity.y));
+        const float target =
+            me->parentId != 0
+                ? 0.0f
+                : std::clamp((speed - kMovingFrom) / (kMovingAt - kMovingFrom), 0.0f, 1.0f);
+        vr_.headWithAnimation +=
+            (target - vr_.headWithAnimation) * (1.0f - std::exp2(-seconds / kHalfLife));
+        goals.headWithAnimation = vr_.headWithAnimation;
+    }
 
     // The hands where the controllers are.
     const std::array<int, 2> wrists = {skeleton.find("mWristLeft"), skeleton.find("mWristRight")};

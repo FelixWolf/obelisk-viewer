@@ -343,6 +343,7 @@ private:
         glm::vec3 steadyEyes{0.0f};   // as eyePosition's steady ones, avatar space
         glm::vec3 eyesFromHead{0.0f}; // unanimated: between the eyes, from mHead
         float eyesForward = 0.0f;     // unanimated: how far the eyes are ahead of the pelvis
+        std::optional<glm::vec3> restEyes; // unanimated: between the eyes, from the pelvis
         float eyeHeight = 0.0f;       // unanimated: how high the eyes are above the feet
         float reach = 0.0f;           // unanimated: eyes to shoulder, and the arm to the wrist
         std::array<std::optional<glm::vec3>, 2> indexTips; // unanimated: from the wrists

@@ -963,6 +963,20 @@ void AvatarView::pose(Avatar& a, const avatar::Shape& shape, const world::World&
         {
             a.pose.resize(base_.skeleton.joints.size());
         }
+        // The head goal moved as the animation moves the head (as it's
+        // animated, before IK, against its rest above the pelvis).
+        if(goals.head && goals.headWithAnimation > 0.0f && a.restEyes && ikJoints_.eyeLeft >= 0 &&
+           ikJoints_.eyeRight >= 0 && ikJoints_.pelvis >= 0)
+        {
+            const std::vector<avatar::JointFrame> animated =
+                avatar::poseFrames(base_, shape, a.pose);
+            const glm::vec3 eyes = (animated[static_cast<size_t>(ikJoints_.eyeLeft)].position +
+                                    animated[static_cast<size_t>(ikJoints_.eyeRight)].position) *
+                                   0.5f;
+            const glm::vec3 moved =
+                eyes - animated[static_cast<size_t>(ikJoints_.pelvis)].position - *a.restEyes;
+            goals.head->position += std::clamp(goals.headWithAnimation, 0.0f, 1.0f) * moved;
+        }
         avatar::applyIk(base_, shape, ikJoints_, goals, a.pose, a.animator.rotationClaims());
     }
     // First person: the head shrunk to nothing (the eyes noted first).
@@ -1005,6 +1019,7 @@ void AvatarView::pose(Avatar& a, const avatar::Shape& shape, const world::World&
                 // Straight above the pelvis: turning the body mustn't move
                 // the view.
                 const glm::vec3 offset = between(rest) - rest[pelvis].position;
+                a.restEyes = offset;
                 a.steadyEyes = frames[pelvis].position + glm::vec3(0.0f, 0.0f, offset.z);
                 a.eyesForward = offset.x;
                 // Above the ground: the pelvis is its height off the feet

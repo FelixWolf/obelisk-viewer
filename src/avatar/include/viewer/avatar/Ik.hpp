@@ -55,6 +55,12 @@ struct IkGoals
     float lookAtWeight = 1.0f;
     // VR: the head where the headset is (the spine reaching for it).
     std::optional<Effector> head;
+    // 0..1: that goal moved this much of the way the animation moves the
+    // head from its rest above the pelvis (walking's lean and bob), so the
+    // headset's place counts from where the animation has the head, not
+    // from a head held still while the body walks on under it. Applied by
+    // whoever knows the rest (AvatarView), not applyIk.
+    float headWithAnimation = 0.0f;
     std::optional<Effector> leftHand;
     std::optional<Effector> rightHand;
     // Any bone reaching for a goal with the `length` joints ending at it
