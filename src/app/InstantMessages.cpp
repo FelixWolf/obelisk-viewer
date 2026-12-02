@@ -241,8 +241,8 @@ InstantMessages::handle(const protocol::msg::ImprovedInstantMessage& m, const Uu
         // is the session).
         return FromObject{b.ID, from, name, std::move(text)};
     default:
-        log::info("instant message of a kind not handled yet (dialog {}) from '{}': {}",
-                  static_cast<int>(b.Dialog), name, text);
+        // Not its words: they could be someone's conversation.
+        log::info("instant message of a kind not handled yet (dialog {})", static_cast<int>(b.Dialog));
         return std::nullopt;
     }
 }

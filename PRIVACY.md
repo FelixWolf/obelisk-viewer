@@ -65,9 +65,9 @@ A crash report has:
   doing, such as the regions you visited and the names of avatars and objects
   it loaded. A long log is cut to its first 256 KB and last 1.25 MB.
 
-Before it's sent, the viewer takes out of the log the words of local chat,
-your account's name and ID, and your home folder in file paths. It doesn't
-include your password, which the log never has.
+The log never has your password, or what you or others say in chat or
+instant messages. Before it's sent, the viewer also takes out your account's
+name and ID, and your home folder in file paths.
 
 We keep crash reports for 90 days to find and fix what caused them, with the
 time they arrived but **not your IP address**. As with any request, the
