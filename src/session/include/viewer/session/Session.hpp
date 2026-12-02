@@ -385,7 +385,8 @@ public:
     // the main region.
     void triggerSound(const Uuid& sound, protocol::Vector3 position, float gain = 1.0f);
     // Runs instead of walking, or walks again (SetAlwaysRun), as
-    // LLAgent::sendWalkRun.
+    // LLAgent::sendWalkRun. Each region we arrive in is told again (it
+    // may otherwise keep running from an earlier session or viewer).
     void setRunning(bool running);
     // Clears scripts' animation overrides and stands again, after stopping
     // everything (LLAgent::stopCurrentAnimations).
@@ -594,6 +595,7 @@ private:
     void handleRegionHandshake(Region& region, const protocol::CircuitEvent& event);
     void sendHandshakeReply(Region& region, bool haveObjectCache);
     void sendAgentSetup(const Region& region);
+    void sendRunning(const Region& region); // SetAlwaysRun, as running_
     void sendThrottle(const Region& region);
     // Every 5 s: eases or tightens the throttle by the main circuit's loss.
     void updateThrottle(std::chrono::steady_clock::time_point now);
@@ -626,6 +628,7 @@ private:
     std::optional<Location> lookup_;                  // the teleport waiting for MapBlockReply
     std::optional<protocol::Vector3> teleportLookAt_; // the teleport asked for's
     bool pendingCrossing_ = false;                    // CrossedRegion, until AgentMovementComplete
+    bool running_ = false;                            // as setRunning last said
 
     uint32_t controlFlags_ = 0;
     protocol::Quaternion bodyRotation_{};

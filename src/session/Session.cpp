@@ -797,6 +797,8 @@ void Session::handleAgentMovementComplete(Region& region, const protocol::Circui
     // Throttles and view, once the region has the agent (as the official
     // viewer, on every AgentMovementComplete): before that it may drop them.
     sendAgentSetup(region);
+    // Walking or running as we are, not as the region last knew us.
+    sendRunning(region);
     if(arrival.kind == Arrival::Kind::Login)
     {
         msg::MoneyBalanceRequest request;
@@ -967,16 +969,22 @@ void Session::triggerSound(const Uuid& sound, protocol::Vector3 position, float 
 
 void Session::setRunning(bool running)
 {
+    running_ = running;
     const Region* main = mainRegion();
     if(!main || !login_)
     {
         return;
     }
+    sendRunning(*main);
+}
+
+void Session::sendRunning(const Region& region)
+{
     msg::SetAlwaysRun m;
     m.AgentData.AgentID = login_->agentId;
     m.AgentData.SessionID = login_->sessionId;
-    m.AgentData.AlwaysRun = running;
-    send(*main, m, true);
+    m.AgentData.AlwaysRun = running_;
+    send(region, m, true);
 }
 
 void Session::resetAnimationState()
