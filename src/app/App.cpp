@@ -2350,11 +2350,17 @@ int App::run()
                 walk = glm::vec2(0.0f, f.hands[1].stick.y);
             }
             agent_.setStick(walk);
+            // Both controllers: the right stick up jumps, down crouches
+            // (flying, up and down).
+            agent_.setRise(f.hands[0].tracked && f.hands[1].tracked && menuHand != 1 && !onPage(1)
+                               ? f.hands[1].stick.y
+                               : 0.0f);
             vr_.walking = glm::length(walk) > 0.5f;
         }
         else
         {
             agent_.setStick(glm::vec2(0.0f));
+            agent_.setRise(0.0f);
             vr_.placed = false;
         }
         profile_.mark(FrameProfile::HeadsetWait);

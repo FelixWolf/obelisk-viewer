@@ -69,6 +69,14 @@ void AgentController::update(float seconds, bool keyboardFree)
         {
             flags |= control::kLeftNeg | control::kFastLeft;
         }
+        if(rise_ > kPush)
+        {
+            flags |= control::kUpPos | control::kFastUp;
+        }
+        if(rise_ < -kPush)
+        {
+            flags |= control::kUpNeg | control::kFastUp;
+        }
         flags |= remoteFlags();
         if(held(SDL_SCANCODE_W) || held(SDL_SCANCODE_UP) || autoWalk_)
         {
