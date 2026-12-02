@@ -1234,6 +1234,21 @@ void App::applySettings(const std::vector<std::string>& names)
         {
             vr_.turning.speed = static_cast<float>(s.get(kVrTurnSpeed));
         }
+        else if(name == kVrPointerSmoothing.name)
+        {
+            for(VrPointerSmoothing& smoothing : vrAimSmoothing_)
+            {
+                smoothing.enabled = s.get(kVrPointerSmoothing) != "off";
+            }
+        }
+        else if(name == kVrPointerSteadiness.name)
+        {
+            for(VrPointerSmoothing& smoothing : vrAimSmoothing_)
+            {
+                smoothing.strength =
+                    static_cast<float>(std::clamp(s.get(kVrPointerSteadiness), 0, 100)) / 100.0f;
+            }
+        }
         else if(name == kVrMenuSize.name)
         {
             controls_.menu().setScale(static_cast<float>(std::max(1, s.get(kVrMenuSize))) /
@@ -6683,6 +6698,10 @@ void App::updateControls(render::Scene& scene)
         // The controllers: their aim rays, triggers (pressed past most of
         // the way, let go past half), menu buttons (B, Y; a Vive's menu
         // button) and sticks; the menu opens at the hand and follows it.
+        const uint64_t aimTicks = SDL_GetTicksNS();
+        const float aimSeconds =
+            vrAimTicks_ ? static_cast<float>(aimTicks - vrAimTicks_) * 1e-9f : 0.0f;
+        vrAimTicks_ = aimTicks;
         for(size_t h = 0; h < 2; h++)
         {
             const xr::HeadsetFrame::Hand& hand = headsetFrame_->hands[h];
@@ -6690,14 +6709,21 @@ void App::updateControls(render::Scene& scene)
             if(!hand.tracked)
             {
                 vrTrigger_[h] = false;
+                vrAimSmoothing_[h].reset();
                 continue;
             }
-            const xr::Pose aim = vrHandToScene(hand.aim);
+            // Steadied where the controller's tracked, before it's put in
+            // the scene: the avatar's moving and turning aren't smoothed.
+            xr::Pose steadied = hand.aim;
+            steadied.orientation = vrAimSmoothing_[h].update(hand.aim.orientation, aimSeconds);
+            const xr::Pose aim = vrHandToScene(steadied);
             p.active = true;
             // From our avatar's index fingertip (as it is unanimated), along
             // the controller's aim.
             p.origin = vrFingertip(h).value_or(aim.position);
             p.direction = glm::normalize(aim.orientation * glm::vec3(1.0f, 0.0f, 0.0f));
+            p.held =
+                glm::normalize(vrHandToScene(hand.aim).orientation * glm::vec3(1.0f, 0.0f, 0.0f));
             vrTrigger_[h] = hand.trigger > (vrTrigger_[h] ? 0.4f : 0.7f);
             p.button = vrTrigger_[h];
             p.menu = hand.secondary;

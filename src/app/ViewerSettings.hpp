@@ -75,6 +75,9 @@ inline constexpr SettingKey<int32_t> kVrSnapAngle{"vr.snap_angle"}; // degrees
 inline constexpr SettingKey<int32_t> kVrTurnSpeed{"vr.turn_speed"}; // degrees a second
 inline constexpr SettingKey<double> kVrOverscan{"vr.overscan"};     // percent a side
 inline constexpr SettingKey<int32_t> kVrMenuSize{"vr.menu_size"};   // percent of full size
+// The controllers' rays steadied ("smooth", "off"), and how hard (percent).
+inline constexpr SettingKey<std::string> kVrPointerSmoothing{"vr.pointer_smoothing"};
+inline constexpr SettingKey<int32_t> kVrPointerSteadiness{"vr.pointer_steadiness"};
 // The headset's view moved from the avatar's eyes (m; X forward, Y left,
 // Z up, turning with the head). The camera only: the avatar's head stays.
 inline constexpr SettingKey<double> kVrViewOffsetX{"vr.view_offset_x"};

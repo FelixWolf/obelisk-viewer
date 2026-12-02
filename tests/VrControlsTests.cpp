@@ -2,6 +2,7 @@
 #include "RadialMenu.hpp"
 #include "VrControls.hpp"
 #include "VrKeyboard.hpp"
+#include "VrPointerSmoothing.hpp"
 #include "VrTurning.hpp"
 
 #include <doctest/doctest.h>
@@ -571,4 +572,45 @@ TEST_CASE("VrTurning: a step a flick, or smoothly")
     CHECK(turning.update(1.0f, 0.01f) == 0.0f);
     turning.update(0.0f, 0.01f);
     CHECK(turning.update(1.0f, 0.01f) == -45.0f);
+}
+
+TEST_CASE("VrPointerSmoothing: steadies a shake, keeps up with a swing")
+{
+    const auto yaw = [](float degrees)
+    { return glm::angleAxis(glm::radians(degrees), glm::vec3(0.0f, 0.0f, 1.0f)); };
+    const auto degreesBetween = [](const glm::quat& a, const glm::quat& b)
+    { return glm::degrees(2.0f * std::acos(std::min(1.0f, std::abs(glm::dot(a, b))))); };
+    constexpr float kFrame = 1.0f / 90.0f;
+
+    SUBCASE("a shake of half a degree comes out much smaller")
+    {
+        VrPointerSmoothing smoothing;
+        float worst = 0.0f;
+        for(int i = 0; i < 180; i++)
+        {
+            const glm::quat out = smoothing.update(yaw(i % 2 ? 0.5f : -0.5f), kFrame);
+            if(i > 90)
+            {
+                worst = std::max(worst, degreesBetween(out, yaw(0.0f)));
+            }
+        }
+        CHECK(worst < 0.1f);
+    }
+    SUBCASE("a fast swing is followed closely")
+    {
+        VrPointerSmoothing smoothing;
+        glm::quat out;
+        for(int i = 0; i <= 45; i++) // 180 degrees a second for half a second
+        {
+            out = smoothing.update(yaw(static_cast<float>(i) * 2.0f), kFrame);
+        }
+        CHECK(degreesBetween(out, yaw(90.0f)) < 3.0f);
+    }
+    SUBCASE("unsmoothed, it's exact")
+    {
+        VrPointerSmoothing smoothing;
+        smoothing.enabled = false;
+        smoothing.update(yaw(0.0f), kFrame);
+        CHECK(degreesBetween(smoothing.update(yaw(10.0f), kFrame), yaw(10.0f)) < 1e-3f);
+    }
 }

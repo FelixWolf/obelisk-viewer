@@ -395,6 +395,24 @@ std::vector<SettingDefinition> viewerSettings()
                        .maximum = 150,
                        .step = 5,
                        .unit = "%"}),
+        defineSetting(kVrPointerSmoothing, std::string("smooth"),
+                      {.page = "VR",
+                       .section = "Pointers",
+                       .label = "Smoothing",
+                       .description = "Steadies the controllers' rays: held nearly still, the "
+                                      "shake of a hand is smoothed out; swung, they follow at "
+                                      "once. Unsmoothed, they follow the controllers exactly.",
+                       .choices = {{"smooth", "Smoothed"}, {"off", "Unsmoothed"}}}),
+        defineSetting(kVrPointerSteadiness, int32_t{50},
+                      {.page = "VR",
+                       .label = "Steadiness",
+                       .description = "How hard a smoothed ray is steadied while held still: "
+                                      "higher is steadier, but slower to settle on a small "
+                                      "move.",
+                       .minimum = 0,
+                       .maximum = 100,
+                       .step = 5,
+                       .unit = "%"}),
         defineSetting(kVrViewOffsetX, 0.0,
                       {.page = "VR",
                        .section = "Head offset",
