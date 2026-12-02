@@ -98,6 +98,8 @@ add_executable(viewer
   ParcelInfo.cpp
   ParcelSounds.cpp
   Programs.cpp
+  CrashHandler.cpp
+  CrashReport.cpp
   MusicStream.cpp
   ObjectMedia.cpp
   MainMenu.cpp
@@ -152,6 +154,7 @@ target_link_libraries(viewer PRIVATE
   viewer::gui
   viewer::xr
   viewer::media
+  viewer::zlib
   viewer_warnings
 )
 

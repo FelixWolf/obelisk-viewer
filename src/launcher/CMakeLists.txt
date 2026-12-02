@@ -20,6 +20,7 @@ add_executable(viewer_launcher
   main.cpp
   Launcher.cpp
   ${app}/MediaWhitelist.cpp
+  ${app}/CrashReport.cpp
   ${app}/Programs.cpp
   ${app}/SavedLogins.cpp
   ${app}/Settings.cpp
@@ -37,6 +38,7 @@ target_link_libraries(viewer_launcher PRIVATE
   viewer::net
   viewer::session
   viewer::gui
+  viewer::zlib
   viewer_warnings
 )
 target_compile_definitions(viewer_launcher PRIVATE VIEWER_VERSION="${PROJECT_VERSION}")

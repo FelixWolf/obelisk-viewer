@@ -18,6 +18,7 @@ add_executable(viewer_tests
   TextLinksTests.cpp
   HudFollowTests.cpp
   HudLayoutTests.cpp
+  CrashReportTests.cpp
   VrControlsTests.cpp
   CircuitTests.cpp
   DestinationsTests.cpp
@@ -99,6 +100,8 @@ add_executable(viewer_tests
   ${PROJECT_SOURCE_DIR}/src/app/TermsPage.cpp
   ${PROJECT_SOURCE_DIR}/src/app/TextLinks.cpp
   ${PROJECT_SOURCE_DIR}/src/app/HudLayout.cpp
+  ${PROJECT_SOURCE_DIR}/src/app/CrashReport.cpp
+  ${PROJECT_SOURCE_DIR}/src/app/Programs.cpp
   ${PROJECT_SOURCE_DIR}/src/app/SavedLogins.cpp
   ${PROJECT_SOURCE_DIR}/src/app/Settings.cpp
   ${PROJECT_SOURCE_DIR}/src/app/ViewerSettings.cpp
@@ -158,5 +161,6 @@ target_compile_definitions(viewer_tests PRIVATE
   VIEWER_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data"
   VIEWER_CHARACTER_DIR="${PROJECT_SOURCE_DIR}/assets/character"
   VIEWER_TEST_TEMP_DIR="${CMAKE_CURRENT_BINARY_DIR}/tmp"
+  VIEWER_VERSION="${PROJECT_VERSION}"
 )
 add_test(NAME viewer_tests COMMAND viewer_tests)

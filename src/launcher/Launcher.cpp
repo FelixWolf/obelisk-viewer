@@ -1,5 +1,6 @@
 #include "Launcher.hpp"
 
+#include "CrashReport.hpp"
 #include "LauncherAssets.hpp"
 #include "Programs.hpp"
 #include "Updater.hpp"
@@ -9,6 +10,7 @@
 #include "viewer/core/Branding.hpp"
 #include "viewer/core/Log.hpp"
 #include "viewer/gui/Gui.hpp"
+#include "viewer/llsd/Serialization.hpp"
 #include "viewer/net/HttpClient.hpp"
 
 #include <RmlUi/Core.h>
@@ -17,6 +19,7 @@
 #include <algorithm>
 #include <filesystem>
 #include <format>
+#include <fstream>
 #include <memory>
 #include <mutex>
 
@@ -39,11 +42,22 @@ struct LatestRelease
     std::optional<ViewerRelease> release;
 };
 
+// A crash report's upload, when it's answered (from the client's thread).
+struct CrashUpload
+{
+    std::mutex mutex;
+    bool answered = false;
+    bool ok = false;
+    std::string id;      // viewerconfig's for it, to quote
+    std::string problem; // why not
+};
+
 class Launcher
 {
 public:
-    Launcher(const Settings& settings, std::vector<std::string> arguments)
-        : settings_(settings), arguments_(std::move(arguments))
+    Launcher(const Settings& settings, std::vector<std::string> arguments,
+             std::optional<int64_t> crashedRun)
+        : settings_(settings), arguments_(std::move(arguments)), crashedRun_(crashedRun)
     {
     }
 
@@ -92,6 +106,10 @@ private:
 
     void lookForUpdates();
     void refresh();
+    // Crash reports: the newest's question, or none.
+    void askAboutCrash();
+    void sendCrash();
+    void showCrash();
     void handle(const SDL_Event& event);
     void draw();
     // Where the page is in the window: in the middle, at the display's
@@ -112,6 +130,9 @@ private:
     std::unique_ptr<net::HttpClient> http_;
     std::unique_ptr<Updater> updater_;
     std::shared_ptr<LatestRelease> latest_ = std::make_shared<LatestRelease>();
+    std::string baseUrl_; // viewerconfig's, ending in '/'; empty when it's off
+    std::vector<crash::Report> crashes_; // waiting, newest first
+    std::shared_ptr<CrashUpload> upload_;
     bool viewerThere_ = false;
     bool installAsked_ = false; // Update clicked: installed once it's downloaded
     std::optional<LaunchChoice> choice_;
@@ -128,6 +149,14 @@ private:
     bool required_ = false;
     bool canLaunch_ = true;
     Rml::String problem_;
+    std::optional<int64_t> crashedRun_;
+    // The crash report asked about: none (""), ask, sending, sent, failed;
+    // done (Don't send: Close).
+    Rml::String crashStage_;
+    Rml::String crashReason_;
+    Rml::String crashId_;
+    Rml::String crashProblem_;
+    bool canSend_ = false;
 };
 
 bool Launcher::open()
@@ -197,6 +226,11 @@ bool Launcher::open()
     model.Bind("required", &required_);
     model.Bind("canLaunch", &canLaunch_);
     model.Bind("problem", &problem_);
+    model.Bind("crashStage", &crashStage_);
+    model.Bind("crashReason", &crashReason_);
+    model.Bind("crashId", &crashId_);
+    model.Bind("crashProblem", &crashProblem_);
+    model.Bind("canSend", &canSend_);
     const auto event = [&](const char* name, auto action)
     {
         model.BindEventCallback(
@@ -232,7 +266,7 @@ bool Launcher::open()
     event("desktop",
           [](Launcher& l)
           {
-              if(l.canLaunch_)
+              if(l.canLaunch_ && l.crashStage_.empty())
               {
                   l.choice_ = LaunchChoice::Desktop;
               }
@@ -240,11 +274,25 @@ bool Launcher::open()
     event("vr",
           [](Launcher& l)
           {
-              if(l.canLaunch_)
+              if(l.canLaunch_ && l.crashStage_.empty())
               {
                   l.choice_ = LaunchChoice::Vr;
               }
           });
+    event("sendcrash", [](Launcher& l) { l.sendCrash(); });
+    event("showcrash", [](Launcher& l) { l.showCrash(); });
+    event("skipcrash",
+          [](Launcher& l)
+          {
+              // Not wanted: gone, unsent.
+              if(!l.crashes_.empty() && l.crashStage_ != "sending")
+              {
+                  crash::discard(l.crashes_.front());
+                  l.crashes_.erase(l.crashes_.begin());
+                  l.askAboutCrash();
+              }
+          });
+    event("close", [](Launcher& l) { l.choice_ = LaunchChoice::Quit; });
     model_ = model.GetModelHandle();
     if(!surface_->load("launcher.rml"))
     {
@@ -257,6 +305,11 @@ bool Launcher::open()
         put("problem", problem_, Rml::String("The viewer isn't beside the launcher: reinstall it."));
     }
     lookForUpdates();
+    // Only the crash just now's (pending() throws away the oldest too).
+    crashes_ = crash::pending();
+    std::erase_if(crashes_, [&](const crash::Report& r)
+                  { return !crashedRun_ || r.started < *crashedRun_; });
+    askAboutCrash();
     return true;
 }
 
@@ -271,6 +324,8 @@ void Launcher::lookForUpdates()
     const std::string userAgent =
         std::format("{}/{} ({})", branding::kUserAgent, VIEWER_VERSION, platformName());
     http_ = net::createHttpClient({.userAgent = userAgent});
+    baseUrl_ = baseUrl.ends_with('/') ? baseUrl : baseUrl + '/';
+    canSend_ = http_ != nullptr;
     updater_ = Updater::create(*http_, {.baseUrl = baseUrl,
                                         .userAgent = userAgent,
                                         .restartArguments = arguments_,
@@ -308,8 +363,130 @@ void Launcher::lookForUpdates()
                 });
 }
 
+void Launcher::askAboutCrash()
+{
+    if(crashes_.empty())
+    {
+        put("crashStage", crashStage_, Rml::String(crashedRun_ ? "done" : ""));
+        return;
+    }
+    const crash::Report& report = crashes_.front();
+    put("crashStage", crashStage_, Rml::String("ask"));
+    put("crashReason", crashReason_, Rml::String(report.reason.empty() ? "unknown" : report.reason));
+    put("crashProblem", crashProblem_, Rml::String());
+}
+
+void Launcher::sendCrash()
+{
+    if(crashes_.empty() || !http_ || crashStage_ == "sending")
+    {
+        return;
+    }
+    const crash::Report& report = crashes_.front();
+    const std::string body = crash::uploadBody(report.text, crash::logFor(report));
+    net::HttpRequest request;
+    request.method = net::HttpMethod::Post;
+    request.url = baseUrl_ + "crash-reports";
+    request.headers.add("Content-Type", "application/json");
+    request.headers.add("Accept", "application/json");
+    // Logs shrink to a tenth or so.
+    if(std::vector<uint8_t> packed = crash::gzip(body); !packed.empty())
+    {
+        request.headers.add("Content-Encoding", "gzip");
+        request.body = std::move(packed);
+    }
+    else
+    {
+        request.body.assign(body.begin(), body.end());
+    }
+    request.timeout = std::chrono::seconds(120);
+    upload_ = std::make_shared<CrashUpload>();
+    http_->send(std::move(request),
+                [upload = upload_](net::HttpResponse&& response)
+                {
+                    std::string id;
+                    std::string problem;
+                    if(response.ok())
+                    {
+                        if(auto root = llsd::fromJson(response.bodyText()); root && root->isMap())
+                        {
+                            id = (*root)["id"].asString();
+                        }
+                    }
+                    else if(response.error != net::HttpError::None)
+                    {
+                        problem = std::format("{} ({})", net::errorName(response.error),
+                                              response.errorMessage);
+                    }
+                    else
+                    {
+                        problem = std::format("the server answered {}", response.status);
+                    }
+                    const std::scoped_lock lock(upload->mutex);
+                    upload->answered = true;
+                    upload->ok = response.ok();
+                    upload->id = std::move(id);
+                    upload->problem = std::move(problem);
+                });
+    put("crashStage", crashStage_, Rml::String("sending"));
+}
+
+void Launcher::showCrash()
+{
+    if(crashes_.empty())
+    {
+        return;
+    }
+    // What's sent, as it's sent (the log's redacted), beside the report.
+    const crash::Report& report = crashes_.front();
+    {
+        std::ofstream out(report.folder / "log-as-sent.txt", std::ios::binary | std::ios::trunc);
+        out << crash::logFor(report);
+    }
+    const std::u8string folder = report.folder.generic_u8string();
+    // file:///C:/Users/... on Windows, file:///home/... elsewhere.
+    const std::string url = std::string(folder.starts_with(u8"/") ? "file://" : "file:///") +
+                            std::string(folder.begin(), folder.end());
+    if(!SDL_OpenURL(url.c_str()))
+    {
+        log::warn("crash report: {} couldn't be opened: {}", url, SDL_GetError());
+    }
+}
+
 void Launcher::refresh()
 {
+    if(upload_)
+    {
+        bool answered = false;
+        bool ok = false;
+        std::string id;
+        std::string problem;
+        {
+            const std::scoped_lock lock(upload_->mutex);
+            answered = upload_->answered;
+            ok = upload_->ok;
+            id = upload_->id;
+            problem = upload_->problem;
+        }
+        if(answered)
+        {
+            upload_.reset();
+            if(ok)
+            {
+                // Sent: gone from here.
+                crash::discard(crashes_.front());
+                crashes_.erase(crashes_.begin());
+                put("crashId", crashId_, Rml::String(id));
+                put("crashStage", crashStage_, Rml::String("sent"));
+            }
+            else
+            {
+                log::warn("crash report: not sent: {}", problem);
+                put("crashProblem", crashProblem_, Rml::String(problem));
+                put("crashStage", crashStage_, Rml::String("failed"));
+            }
+        }
+    }
     if(!updater_)
     {
         put("stage", stage_, Rml::String("none"));
@@ -488,9 +665,10 @@ LaunchChoice Launcher::run()
 } // namespace
 
 std::optional<LaunchChoice> runLauncher(const Settings& settings,
-                                        const std::vector<std::string>& arguments)
+                                        const std::vector<std::string>& arguments,
+                                        std::optional<int64_t> crashedRun)
 {
-    Launcher launcher(settings, arguments);
+    Launcher launcher(settings, arguments, crashedRun);
     if(!launcher.open())
     {
         return std::nullopt;

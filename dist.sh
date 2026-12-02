@@ -16,7 +16,10 @@
 #
 # Each builds in its own folder, build/package-<os>-<config>, with
 # VIEWER_VELOPACK on; the everyday build/<preset> folders are untouched.
-# Output: build/package-<os>-<config>/releases. Needs vpk
+# Output: build/package-<os>-<config>/releases, and for release the viewer's
+# debug information (what's stripped from it) in .../symbols/<version>/<os>,
+# for viewerconfig to look crash reports' stacks up in (publishrelease.sh
+# there uploads both). Needs vpk
 # (dotnet tool install -g vpk --version 1.2.161, matching the library).
 set -euo pipefail
 
@@ -101,6 +104,22 @@ else
 fi
 
 cmake --build "$build_dir" --target viewer viewer_launcher
+
+# What --strip takes out, kept: crash reports' stacks are looked up in it
+# (docs/viewerconfig-api.md, Crash reports). Named for the module a report
+# names: <file>.debug.
+if [[ $config == release ]]; then
+    exe=$(branding executable)$exe_suffix
+    symbols=$build_dir/symbols/$version/$os
+    rm -rf "$build_dir/symbols"
+    mkdir -p "$symbols"
+    if [[ $os == windows ]]; then
+        # PE can't have its debug sections compressed.
+        x86_64-w64-mingw32-objcopy --only-keep-debug "$build_dir/bin/$exe" "$symbols/$exe.debug"
+    else
+        objcopy --only-keep-debug --compress-debug-sections=zlib "$build_dir/bin/$exe" "$symbols/$exe.debug"
+    fi
+fi
 
 # Only what ships (the viewer component), from a clean folder.
 rm -rf "$stage"

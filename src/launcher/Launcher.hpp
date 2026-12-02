@@ -10,6 +10,7 @@
 // is (docs/viewerconfig-api.md, latest_version), and it's newer than this
 // one: the viewer isn't started until it's installed.
 
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <vector>
@@ -30,7 +31,15 @@ enum class LaunchChoice
 // Shows the window until something's chosen. `arguments` are the
 // launcher's (to start it again with, after an update). Nothing if the
 // window couldn't be shown.
+//
+// `crashedRun`: the viewer this launcher started crashed, and that run
+// started then (seconds since 1970). Then all it shows is the question about
+// that crash's report, and once it's answered it can only be closed (Quit),
+// so the viewer's started again from a fresh launcher. A fresh launcher never
+// asks about crashes: it would look as if it had just crashed. (Reports from
+// before stay in the crash folder, the newest few.)
 std::optional<LaunchChoice> runLauncher(const Settings& settings,
-                                        const std::vector<std::string>& arguments);
+                                        const std::vector<std::string>& arguments,
+                                        std::optional<int64_t> crashedRun = std::nullopt);
 
 } // namespace viewer

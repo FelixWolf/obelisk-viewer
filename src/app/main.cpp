@@ -1,4 +1,6 @@
 #include "App.hpp"
+#include "CrashHandler.hpp"
+#include "CrashReport.hpp"
 #include "Programs.hpp"
 
 #include "viewer/core/Branding.hpp"
@@ -6,6 +8,7 @@
 
 #include <SDL3/SDL_main.h>
 
+#include <cstdlib>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -14,9 +17,10 @@ int main(int argc, char** argv)
 {
     // Packaged builds install and update through the launcher (src/launcher),
     // Velopack's main program: it runs Velopack's hooks, not the viewer.
-#if defined(_WIN32)
-    viewer::logToFileWithoutConsole(viewer::branding::kExecutable);
-#endif
+    // A crash report from the run before keeps that run's log, before this
+    // run's replaces it.
+    viewer::crash::keepLog();
+    viewer::crash::installHandler(viewer::logToFileWithoutConsole(viewer::branding::kExecutable));
     // The settings (settings.llsd) first: the command line's --setting
     // overrides them for this run.
     auto settings = std::make_unique<viewer::Settings>(viewer::viewerSettings(),
@@ -42,8 +46,14 @@ int main(int argc, char** argv)
     {
         return status;
     }
-    // Update was clicked: the launcher, in our place, once we're gone. It's
-    // given our command line but for the mode, which it asks for again.
+    // Update was clicked. The launcher that started us shows itself again
+    // when we're gone...
+    if(const char* watched = std::getenv(viewer::kWatchedVariable); watched && *watched)
+    {
+        return viewer::kExitShowLauncher;
+    }
+    // ...otherwise it's started, in our place. It's given our command line
+    // but for the mode, which it asks for again.
     std::vector<std::string> arguments;
     for(const std::string& a : options->arguments)
     {
