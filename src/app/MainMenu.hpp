@@ -164,6 +164,16 @@ public:
         // nothing to say), by object and face.
         std::function<std::string(const Uuid&, size_t)> primMediaState;
         size_t primMediaTotal = 0; // all known (more than listed)
+        // The hidden HUDs bar (in a headset): the HUDs we wear that are
+        // hidden (the others are set on their own title bars).
+        bool hudBar = false;
+        struct Hud
+        {
+            Uuid object;
+            std::string name;
+            std::string point;
+        };
+        std::vector<Hud> huds;
     };
     // The page's values, then its layout and animations (once a frame
     // while open, before render()).
@@ -217,6 +227,8 @@ public:
 
     // The header's voice key was pressed (the microphone, on or off), once.
     bool takeMicrophone() { return std::exchange(microphonePressed_, false); }
+    // A hidden HUD to show again (its object), once.
+    std::optional<Uuid> takeHudShown() { return std::exchange(hudShown_, {}); }
 
     gui::Surface& surface() { return *surface_; }
     // The Chat tab: what it said, and whether it wants the VR keyboard.
@@ -388,6 +400,18 @@ private:
     std::string voice_;         // the header's
     bool microphone_ = false;
     bool microphonePressed_ = false;
+    // The HUD bar's rows (and their objects, in order).
+    struct HudRow
+    {
+        Rml::String name;
+        Rml::String point;
+        bool operator==(const HudRow&) const = default;
+    };
+    bool hudBar_ = false;
+    bool hudListOpen_ = false; // the hidden HUDs' list
+    std::vector<HudRow> huds_;
+    std::vector<Uuid> hudObjects_;
+    std::optional<Uuid> hudShown_;
     double lastNumbers_ = -1.0; // when the numbers were last shown (seconds)
     // Home's map: its regions, and the people on it.
     std::vector<MapTile> mapTiles_;

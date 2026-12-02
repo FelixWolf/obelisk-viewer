@@ -408,6 +408,26 @@ std::unique_ptr<MainMenu> MainMenu::create(gui::Gui& gui, Destinations& destinat
             name, [m, action](Rml::DataModelHandle, Rml::Event&, const Rml::VariantList&)
             { m->mediaAction_ = action; });
     };
+    if(auto row = model.RegisterStruct<HudRow>())
+    {
+        row.RegisterMember("name", &HudRow::name);
+        row.RegisterMember("point", &HudRow::point);
+    }
+    model.RegisterArray<std::vector<HudRow>>();
+    model.Bind("hudBar", &m->hudBar_);
+    model.Bind("huds", &m->huds_);
+    model.Bind("hudListOpen", &m->hudListOpen_);
+    // hudShow(index): a hidden HUD shown again.
+    model.BindEventCallback(
+        "hudShow",
+        [m](Rml::DataModelHandle, Rml::Event&, const Rml::VariantList& arguments)
+        {
+            const int i = arguments.empty() ? -1 : arguments[0].Get<int>(-1);
+            if(i >= 0 && static_cast<size_t>(i) < m->hudObjects_.size())
+            {
+                m->hudShown_ = m->hudObjects_[static_cast<size_t>(i)];
+            }
+        });
     model.Bind("voice", &m->voice_);
     model.Bind("microphone", &m->microphone_);
     model.BindEventCallback("toggleMicrophone",
@@ -1332,6 +1352,31 @@ void MainMenu::update(const Status& status)
     updateDestinations(status);
     updateParcel(status);
     set("voice", voice_, status.voice);
+    if(hudBar_ != status.hudBar)
+    {
+        hudBar_ = status.hudBar;
+        model_.DirtyVariable("hudBar");
+    }
+    {
+        std::vector<HudRow> rows;
+        std::vector<Uuid> objects;
+        for(const Status::Hud& h : status.huds)
+        {
+            rows.push_back({Rml::String(h.name), Rml::String(h.point)});
+            objects.push_back(h.object);
+        }
+        hudObjects_ = std::move(objects);
+        if(rows != huds_)
+        {
+            huds_ = std::move(rows);
+            model_.DirtyVariable("huds");
+        }
+        if(hudListOpen_ && (huds_.empty() || !hudBar_))
+        {
+            hudListOpen_ = false; // (none left to show; open again on new ones)
+            model_.DirtyVariable("hudListOpen");
+        }
+    }
     if(microphone_ != status.microphone)
     {
         microphone_ = status.microphone;

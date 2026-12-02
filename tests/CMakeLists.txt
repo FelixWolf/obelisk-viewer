@@ -16,6 +16,8 @@ add_executable(viewer_tests
   LoginFlowTests.cpp
   TermsPageTests.cpp
   TextLinksTests.cpp
+  HudFollowTests.cpp
+  HudLayoutTests.cpp
   VrControlsTests.cpp
   CircuitTests.cpp
   DestinationsTests.cpp
@@ -96,6 +98,7 @@ add_executable(viewer_tests
   ${PROJECT_SOURCE_DIR}/src/app/LoginFlow.cpp
   ${PROJECT_SOURCE_DIR}/src/app/TermsPage.cpp
   ${PROJECT_SOURCE_DIR}/src/app/TextLinks.cpp
+  ${PROJECT_SOURCE_DIR}/src/app/HudLayout.cpp
   ${PROJECT_SOURCE_DIR}/src/app/SavedLogins.cpp
   ${PROJECT_SOURCE_DIR}/src/app/Settings.cpp
   ${PROJECT_SOURCE_DIR}/src/app/ViewerSettings.cpp

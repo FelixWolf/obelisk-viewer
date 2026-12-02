@@ -115,7 +115,7 @@ Renderer::~Renderer()
          aaSource_,       smaaEdges_,       smaaWeights_,    msaaSceneDepth_,   sceneDepth_,
          shadowMap_,      projectors_,      luminance_,      exposureMaps_[0],  exposureMaps_[1],
          probeRadiance_,  probeIrradiance_, probeCapture_,   probeDepth_,       brdfTable_,
-         hudImage_,       hudDepth_,        pickTargets_[0], pickTargets_[1],   pickTargets_[2],
+         pickTargets_[0], pickTargets_[1],   pickTargets_[2],
          pickTargets_[3], pickDepth_,       outlineMask_,    glyphTexture_,     glowMask_,
          glowImages_[0],  glowImages_[1],   glowImages_[2],  occlusionTexture_, eyeImages_[0],
          eyeImages_[1],   impostorColor_[0], impostorColor_[1], impostorDepth_[0],
@@ -125,6 +125,17 @@ Renderer::~Renderer()
         {
             SDL_ReleaseGPUTexture(device_, t);
         }
+    }
+    for(HudImage& h : hudImages_)
+    {
+        for(SDL_GPUTexture* t : {h.image, h.depth})
+        {
+            if(t)
+            {
+                SDL_ReleaseGPUTexture(device_, t);
+            }
+        }
+        h = {};
     }
     waterVertices_.buffer.reset();
     if(waterVertices_.transfer)

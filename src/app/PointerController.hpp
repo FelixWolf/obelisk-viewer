@@ -31,6 +31,7 @@ public:
         glm::vec3 direction{1.0f, 0.0f, 0.0f};
         // Where it meets the HUD (HUD space Y and Z), if it does.
         std::optional<glm::vec2> hudPoint;
+        uint16_t hudSurface = 0; // the HUD surface it meets (render::Hud::surfaces)
     };
 
     // What the pointer is on.

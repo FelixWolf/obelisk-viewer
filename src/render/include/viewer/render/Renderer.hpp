@@ -170,11 +170,8 @@ public:
     // view-projection), if one is under way: objects in it should be in the
     // scene even out of view (Reflections::probeFace).
     std::optional<Frustum> nextProbeFace() const;
-    // The HUD image last drawn (premultiplied, sRGB-encoded values; null
-    // before any HUD): for showing it elsewhere, such as in a headset.
-    SDL_GPUTexture* hudImage() const { return hudImage_; }
-    // HUD space to the HUD image's clip space (render::Hud).
-    static glm::mat4 hudViewProjection(const Hud& hud);
+    // HUD space to a HUD surface's image's clip space (render::Hud).
+    static glm::mat4 hudViewProjection(const Hud& hud, const HudSurface& surface);
     // The answer to the latest Scene::pick that has come back from the GPU
     // (once; nothing while one is on its way).
     std::optional<PickResult> takePick()
@@ -320,13 +317,14 @@ public:
     uint32_t impostorsCaptured() const { return impostorsCaptured_; }
 
 private:
-    // HUD attachments (RendererHud.cpp): into the HUD image, `width` x
-    // `height` (false if there are none); that image over `target`, or on a
-    // panel in the scene.
-    bool drawHud(SDL_GPUCommandBuffer* commands, const Scene& scene, uint32_t width,
-                 uint32_t height, bool drawsReady);
-    void compositeHud(SDL_GPUCommandBuffer* commands, SDL_GPUTexture* target);
-    void drawHudPanel(ScenePass& pass, const Hud& hud, const glm::mat4& viewProjection);
+    // HUD attachments (RendererHud.cpp): a surface's (Hud::surfaces) into
+    // its image, as big as Hud::imageSize says (false if it has none, or
+    // it's hidden); that image over `target`, or on its panel in the scene.
+    bool drawHud(SDL_GPUCommandBuffer* commands, const Scene& scene, size_t surface,
+                 bool drawsReady);
+    void compositeHud(SDL_GPUCommandBuffer* commands, SDL_GPUTexture* target, size_t surface);
+    void drawHudPanel(ScenePass& pass, const Hud& hud, size_t surface,
+                      const glm::mat4& viewProjection);
 
     // Picking (RendererPick.cpp): the pick pixels, read back once the
     // frame's fence says they're done.
@@ -361,7 +359,8 @@ private:
     // (depth tested against the view), or into the HUD image.
     void uploadLabels(SDL_GPUCommandBuffer* commands, const Scene& scene,
                       const glm::mat4& viewProjection, uint32_t width, uint32_t height);
-    void drawLabels(SDL_GPUCommandBuffer* commands, SDL_GPUTexture* target, bool hud);
+    void drawLabels(SDL_GPUCommandBuffer* commands, SDL_GPUTexture* target, bool hud,
+                    size_t hudSurface = 0);
 
     // Water (RendererWater.cpp): this frame's squares up to the GPU; the
     // view so far copied for it to show through; drawn into a view.
@@ -563,7 +562,9 @@ private:
     SDL_GPUTransferBuffer* glyphTransfer_ = nullptr;
     FrameBuffer labelBuffer_;
     uint32_t labelVertices_ = 0;
-    uint32_t hudLabelVertices_ = 0;
+    // Each HUD surface's, after the scene's: where they start, how many.
+    std::vector<uint32_t> hudLabelFirst_;
+    std::vector<uint32_t> hudLabelCount_;
     // Panels' images among the labels' vertices (drawn with their own
     // pipeline and texture, in order).
     struct LabelImage
@@ -584,10 +585,16 @@ private:
     SDL_GPUGraphicsPipeline* eyeCopyPipeline(SDL_GPUTextureFormat format);
     bool extendedDevice_ = false;
 
-    SDL_GPUTexture* hudImage_ = nullptr;
-    SDL_GPUTexture* hudDepth_ = nullptr;
-    uint32_t hudWidth_ = 0;
-    uint32_t hudHeight_ = 0;
+    // Each HUD surface's image (premultiplied, sRGB-encoded values) and
+    // depth, made or remade at their size when it's drawn.
+    struct HudImage
+    {
+        SDL_GPUTexture* image = nullptr;
+        SDL_GPUTexture* depth = nullptr;
+        uint32_t width = 0;
+        uint32_t height = 0;
+    };
+    std::vector<HudImage> hudImages_;
 
     // Reflection probes: the radiance and irradiance cubes (cube arrays, one
     // cube per probe, so far just the default one), the cube being captured

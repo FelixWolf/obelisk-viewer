@@ -15,6 +15,9 @@
 #include <glm/glm.hpp>
 #include <glm/gtc/quaternion.hpp>
 
+#include <algorithm>
+#include <array>
+#include <cmath>
 #include <cstdint>
 #include <memory>
 #include <optional>
@@ -150,8 +153,10 @@ struct ObjectDraw
     // Not drawn into shadow maps (a shadowOnly draw casts its shadow
     // instead: our avatar in first person, its head shrunk in view only).
     bool castsShadow = true;
-    // A HUD attachment: in HUD space (render::Hud), drawn only into the HUD.
+    // A HUD attachment: in HUD space (render::Hud), drawn only into its
+    // surface's HUD image.
     bool hud = false;
+    uint16_t hudSurface = 0; // the first: the main one
     // Worn by an avatar (a HUD attachment too).
     bool worn = false;
     // Picking (Scene::pick): what the pick reports for this draw; 0: rays
@@ -221,6 +226,7 @@ struct PickRequest
     glm::vec3 direction{1.0f, 0.0f, 0.0f}; // unit length
     float maxDistance = 256.0f;
     std::optional<glm::vec2> hudPoint; // HUD space Y and Z (render::Hud)
+    uint16_t hudSurface = 0;           // only that surface's HUDs (Hud::surfaces) count
 };
 
 struct PickHit
@@ -279,29 +285,83 @@ struct Reflections
     std::optional<Frustum> probeFace;
 };
 
-// HUD attachments: drawn into an image of their own (as the official
-// viewer draws them, unlit and alpha blended, through an orthographic
-// camera), which is then shown where `placement` says: over the screen, or
-// on a panel in the world (a wrist, say, or in front of a VR headset).
+// HUD attachments: drawn into images of their own (as the official viewer
+// draws them, unlit and alpha blended, through an orthographic camera), one
+// for each surface they're shown on (ObjectDraw::hudSurface): over the
+// screen, or on a panel in the world (in a headset, each HUD on a panel of
+// its own). A surface sees all of HUD space, or only a rectangle of it
+// (`crop`: a HUD's part of the screen), with only its own HUDs in it.
 //
 // HUD space is the official one: the camera looks along +X (nearer is
-// smaller X), +Y is left and +Z up; the image is 1 unit tall and `aspect`
+// smaller X), +Y is left and +Z up; the screen is 1 unit tall and `aspect`
 // wide at zoom 1, centered on the origin.
-struct Hud
+struct HudSurface
 {
-    float aspect = 1.0f; // width over height of the HUD image
-    float zoom = 1.0f;
-    float pixelHeight = 1080.0f; // the image's height in pixels (for texture sizes)
     enum class Placement : uint8_t
     {
         Screen, // over the view, as the official viewer
         World,  // on a panel in the scene
+        Hidden, // not drawn (nor pointed at)
     };
-    Placement placement = Placement::Screen;
+    Placement placement = Placement::Hidden;
+    // The rectangle of HUD space it sees (Y and Z, low to high; nothing:
+    // the whole screen).
+    struct Rect
+    {
+        glm::vec2 min{0.0f};
+        glm::vec2 max{0.0f};
+        glm::vec2 center() const { return (min + max) * 0.5f; }
+        glm::vec2 extent() const { return max - min; }
+    };
+    std::optional<Rect> crop;
     // Placement::World: the panel's frame (its center; +Y left, +Z up, faced
-    // from -X, as HUD space) and its height in meters.
+    // from -X, as HUD space) and its height in meters (as wide as what it
+    // sees is, for that).
     glm::mat4 panel{1.0f};
     float panelHeight = 0.3f;
+};
+
+struct Hud
+{
+    float aspect = 1.0f; // width over height of the screen
+    float zoom = 1.0f;
+    float pixelHeight = 1080.0f; // the screen's height in pixels (for texture sizes)
+    // The first is the main one (over the screen on the desktop).
+    std::vector<HudSurface> surfaces{
+        HudSurface{HudSurface::Placement::Screen, std::nullopt, glm::mat4(1.0f), 0.3f}};
+
+    // The screen in HUD space (Y and Z, low to high).
+    HudSurface::Rect screen() const
+    {
+        const float half = 0.5f / std::max(zoom, 0.01f);
+        return {{-half * aspect, -half}, {half * aspect, half}};
+    }
+    // What a surface sees (its crop, or the screen).
+    HudSurface::Rect seen(const HudSurface& surface) const
+    {
+        return surface.crop ? *surface.crop : screen();
+    }
+    // The screen's size in pixels: `pixelHeight` tall, `aspect` wide. Over
+    // the window, the view's; elsewhere, a virtual screen's (so HUDs lay
+    // out, and are cut off at its edges, as on a monitor that size).
+    glm::uvec2 imageSize() const
+    {
+        const float height = std::max(pixelHeight, 1.0f);
+        return {static_cast<uint32_t>(std::max(std::round(height * aspect), 1.0f)),
+                static_cast<uint32_t>(std::round(height))};
+    }
+    // A surface's image: what it sees at the screen's pixels.
+    glm::uvec2 imageSize(const HudSurface& surface) const
+    {
+        if(!surface.crop)
+        {
+            return imageSize();
+        }
+        const glm::vec2 pixels =
+            surface.crop->extent() / screen().extent().y * std::max(pixelHeight, 1.0f);
+        return {static_cast<uint32_t>(std::clamp(std::round(pixels.x), 1.0f, 8192.0f)),
+                static_cast<uint32_t>(std::clamp(std::round(pixels.y), 1.0f, 8192.0f))};
+    }
 };
 
 // A local reflection probe: inside its sphere (or box), surfaces reflect
@@ -468,6 +528,7 @@ struct Label
     float raise = 0.0f;
     std::optional<VoiceMark> voice{}; // NameTag
     bool hud = false;
+    uint16_t hudSurface = 0; // a HUD label: into that surface's image (Hud::surfaces)
     // Over everything, the other labels too (a tooltip): not hidden by
     // what's in front of its point.
     bool overAll = false;

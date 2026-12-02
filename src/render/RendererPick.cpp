@@ -136,7 +136,8 @@ void Renderer::drawPick(SDL_GPUCommandBuffer* commands, const Scene& scene, bool
         pushVertexUniforms(commands, 0, FrameVS{viewProjection, glm::vec4(0.0f)});
         for(const ObjectDraw& draw : scene.objects)
         {
-            if(draw.pickId == 0 || draw.hud != hud || draw.impostor >= 0 || !draw.mesh ||
+            if(draw.pickId == 0 || draw.hud != hud ||
+               (hud && draw.hudSurface != request.hudSurface) || draw.impostor >= 0 || !draw.mesh ||
                !*draw.mesh || (draw.pickTransparentOnly && !transparent))
             {
                 continue;

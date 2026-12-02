@@ -97,7 +97,8 @@ void Renderer::uploadLabels(SDL_GPUCommandBuffer* commands, const Scene& scene,
                             const glm::mat4& viewProjection, uint32_t width, uint32_t height)
 {
     labelVertices_ = 0;
-    hudLabelVertices_ = 0;
+    hudLabelFirst_.assign(scene.hud.surfaces.size(), 0);
+    hudLabelCount_.assign(scene.hud.surfaces.size(), 0);
     labelImages_.clear();
     labelPicks_.clear();
     labelViewProjection_ = viewProjection;
@@ -145,18 +146,30 @@ void Renderer::uploadLabels(SDL_GPUCommandBuffer* commands, const Scene& scene,
 
     // Where each label is on screen: scene ones in front of the camera,
     // far ones first; then the HUD's.
-    const glm::vec2 size(static_cast<float>(width), static_cast<float>(height));
-    const glm::mat4 hudViewProjection = Renderer::hudViewProjection(scene.hud);
+    // In pixels of the view, or of the HUD image for the HUD's labels (its
+    // own size: Hud::imageSize).
+    const glm::vec2 viewSize(static_cast<float>(width), static_cast<float>(height));
+    // Each HUD surface's: its image's size, and HUD space to it.
+    const size_t hudSurfaces = scene.hud.surfaces.size();
+    std::vector<glm::vec2> hudSizes(hudSurfaces);
+    std::vector<glm::mat4> hudViewProjections(hudSurfaces);
+    for(size_t h = 0; h < hudSurfaces; h++)
+    {
+        hudSizes[h] = glm::vec2(scene.hud.imageSize(scene.hud.surfaces[h]));
+        hudViewProjections[h] = Renderer::hudViewProjection(scene.hud, scene.hud.surfaces[h]);
+    }
+    glm::vec2 size = viewSize;
     std::vector<Placed> world;
     std::vector<Placed> hud;
     for(const Label& label : scene.labels)
     {
-        if(label.lines.empty())
+        if(label.lines.empty() || (label.hud && label.hudSurface >= hudSurfaces))
         {
             continue;
         }
         const glm::vec4 clip =
-            (label.hud ? hudViewProjection : viewProjection) * glm::vec4(label.position, 1.0f);
+            (label.hud ? hudViewProjections[label.hudSurface] : viewProjection) *
+            glm::vec4(label.position, 1.0f);
         if(clip.w <= 1e-6f)
         {
             continue;
@@ -168,7 +181,8 @@ void Renderer::uploadLabels(SDL_GPUCommandBuffer* commands, const Scene& scene,
         }
         Placed p;
         p.label = &label;
-        p.pixel = glm::round(glm::vec2(ndc.x * 0.5f + 0.5f, 0.5f - ndc.y * 0.5f) * size);
+        p.pixel = glm::round(glm::vec2(ndc.x * 0.5f + 0.5f, 0.5f - ndc.y * 0.5f) *
+                             (label.hud ? hudSizes[label.hudSurface] : viewSize));
         p.depth = label.hud || label.overAll ? 0.0f : ndc.z;
         // The HUD looks along +X; those over all are drawn last.
         p.distance = label.overAll ? 0.0f : label.hud ? label.position.x : clip.w;
@@ -176,7 +190,15 @@ void Renderer::uploadLabels(SDL_GPUCommandBuffer* commands, const Scene& scene,
     }
     auto farFirst = [](const Placed& a, const Placed& b) { return a.distance > b.distance; };
     std::sort(world.begin(), world.end(), farFirst);
-    std::sort(hud.begin(), hud.end(), farFirst);
+    // The HUD's by surface (each one's drawn into its own image), then
+    // far first.
+    std::sort(hud.begin(), hud.end(),
+              [&](const Placed& a, const Placed& b)
+              {
+                  return a.label->hudSurface != b.label->hudSurface
+                             ? a.label->hudSurface < b.label->hudSurface
+                             : farFirst(a, b);
+              });
 
     // Quads (bubbles, then for each glyph a shadow quad and its own), from
     // pixels to clip space. Should the atlas fill up, it's cleared and every
@@ -608,12 +630,24 @@ void Renderer::uploadLabels(SDL_GPUCommandBuffer* commands, const Scene& scene,
         vertices.clear();
         labelPicks_.clear();
         labelImages_.clear();
+        std::vector<bool> hudSeen(hudSurfaces, false);
         complete = true;
         for(const auto* list : {&world, &hud})
         {
+            size = viewSize;
             for(const Placed& p : *list)
             {
                 const Label& label = *p.label;
+                if(list == &hud)
+                {
+                    const uint16_t h = label.hudSurface;
+                    size = hudSizes[h]; // laid out in its surface's pixels
+                    if(!hudSeen[h])
+                    {
+                        hudSeen[h] = true;
+                        hudLabelFirst_[h] = static_cast<uint32_t>(vertices.size());
+                    }
+                }
                 const bool tag = label.style == Label::Style::NameTag;
                 laid.clear();
                 for(const LabelLine& line : label.lines)
@@ -653,6 +687,11 @@ void Renderer::uploadLabels(SDL_GPUCommandBuffer* commands, const Scene& scene,
                 {
                     floatingText(p);
                 }
+                if(list == &hud)
+                {
+                    hudLabelCount_[label.hudSurface] =
+                        static_cast<uint32_t>(vertices.size()) - hudLabelFirst_[label.hudSurface];
+                }
             }
             if(list == &world)
             {
@@ -667,7 +706,6 @@ void Renderer::uploadLabels(SDL_GPUCommandBuffer* commands, const Scene& scene,
         glyphs_->clear();
         build();
     }
-    hudLabelVertices_ = static_cast<uint32_t>(vertices.size()) - labelVertices_;
     if(vertices.empty())
     {
         return;
@@ -676,7 +714,9 @@ void Renderer::uploadLabels(SDL_GPUCommandBuffer* commands, const Scene& scene,
     const auto bytes = static_cast<uint32_t>(vertices.size() * sizeof(LabelVertex));
     if(!reserve(labelBuffer_, bytes, SDL_GPU_BUFFERUSAGE_VERTEX))
     {
-        labelVertices_ = hudLabelVertices_ = 0;
+        labelVertices_ = 0;
+        std::ranges::fill(hudLabelFirst_, 0u);
+        std::ranges::fill(hudLabelCount_, 0u);
         return;
     }
     void* mapped = SDL_MapGPUTransferBuffer(device_, labelBuffer_.transfer, true);
@@ -711,9 +751,14 @@ void Renderer::uploadLabels(SDL_GPUCommandBuffer* commands, const Scene& scene,
     SDL_EndGPUCopyPass(copy);
 }
 
-void Renderer::drawLabels(SDL_GPUCommandBuffer* commands, SDL_GPUTexture* target, bool hud)
+void Renderer::drawLabels(SDL_GPUCommandBuffer* commands, SDL_GPUTexture* target, bool hud,
+                          size_t hudSurface)
 {
-    const uint32_t count = hud ? hudLabelVertices_ : labelVertices_;
+    if(hud && hudSurface >= hudLabelCount_.size())
+    {
+        return;
+    }
+    const uint32_t count = hud ? hudLabelCount_[hudSurface] : labelVertices_;
     if(count == 0 || !target || !glyphTexture_)
     {
         return;
@@ -743,7 +788,7 @@ void Renderer::drawLabels(SDL_GPUCommandBuffer* commands, SDL_GPUTexture* target
         SDL_BindGPUFragmentSamplers(pass, 0, &glyphs, 1);
         SDL_DrawGPUPrimitives(pass, end - first, 1, first, 0);
     };
-    const uint32_t start = hud ? labelVertices_ : 0;
+    const uint32_t start = hud ? hudLabelFirst_[hudSurface] : 0;
     uint32_t at = start;
     if(!hud)
     {

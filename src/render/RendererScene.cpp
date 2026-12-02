@@ -1417,13 +1417,29 @@ void Renderer::drawViews(SDL_GPUCommandBuffer* commands, const Scene& scene,
     waterMaskBinding_ = {white_.get(), p.clampSampler};
     uploadParticles(commands, scene, first.position);
     uploadWater(commands, scene);
-    // HUD attachments into their own image, as big as the view, with their
-    // labels.
-    const bool hud = drawHud(commands, scene, width, height, drawsReady);
-    if(hud)
+    // HUD attachments into their own image (as big as the view over the
+    // screen, a virtual screen's elsewhere), with their labels.
+    const size_t hudSurfaces = scene.hud.surfaces.size();
+    std::vector<bool> hud(hudSurfaces, false);
+    for(size_t h = 0; h < hudSurfaces; h++)
     {
-        drawLabels(commands, hudImage_, true);
+        hud[h] = drawHud(commands, scene, h, drawsReady);
+        if(hud[h])
+        {
+            drawLabels(commands, hudImages_[h].image, true, h);
+        }
     }
+    // The HUDs over the view (each surface placed there) on `onto`.
+    auto compositeHuds = [&](SDL_GPUTexture* onto)
+    {
+        for(size_t h = 0; h < hudSurfaces; h++)
+        {
+            if(hud[h] && scene.hud.surfaces[h].placement == HudSurface::Placement::Screen)
+            {
+                compositeHud(commands, onto, h);
+            }
+        }
+    };
 
     for(size_t v = 0; v < views.size(); v++)
     {
@@ -1722,9 +1738,12 @@ void Renderer::drawViews(SDL_GPUCommandBuffer* commands, const Scene& scene,
         ScenePass& over = second ? *second : scenePass;
         drawObjects(over, scene, all.subspan(opaqueCount), blendedBase);
         drawParticles(over);
-        if(hud && scene.hud.placement == Hud::Placement::World)
+        for(size_t h = 0; h < hudSurfaces; h++)
         {
-            drawHudPanel(over, scene.hud, projection * view);
+            if(hud[h] && scene.hud.surfaces[h].placement == HudSurface::Placement::World)
+            {
+                drawHudPanel(over, scene.hud, h, projection * view);
+            }
         }
         SDL_EndGPURenderPass(blendPass);
         resolveDepth(commands);
@@ -1747,10 +1766,7 @@ void Renderer::drawViews(SDL_GPUCommandBuffer* commands, const Scene& scene,
                     scene.resolutionDivisor, true);
         drawOutline(commands, scene, target, width, height, frameVs);
         drawLabels(commands, target, false);
-        if(hud && scene.hud.placement == Hud::Placement::Screen)
-        {
-            compositeHud(commands, target);
-        }
+        compositeHuds(target);
 
         if(v == 0 && screenshotRequested_)
         {
@@ -1786,10 +1802,7 @@ void Renderer::drawViews(SDL_GPUCommandBuffer* commands, const Scene& scene,
                             glm::inverse(projection * view), scene.resolutionDivisor, true);
                 drawOutline(commands, scene, screenshotTexture_, width, height, frameVs);
                 drawLabels(commands, screenshotTexture_, false);
-                if(hud && scene.hud.placement == Hud::Placement::Screen)
-                {
-                    compositeHud(commands, screenshotTexture_);
-                }
+                compositeHuds(screenshotTexture_);
                 // Read back at the frame's end (endFrame), after what's
                 // drawn over the window is drawn over it too.
                 screenshotDrawn_ = true;

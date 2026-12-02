@@ -526,6 +526,12 @@ bool AvatarView::isHudPoint(int point) const
     return it != base_.attachmentPoints.end() && it->second.hud;
 }
 
+std::string AvatarView::attachmentPointName(int point) const
+{
+    const auto it = base_.attachmentPoints.find(point);
+    return it != base_.attachmentPoints.end() ? it->second.name : std::string();
+}
+
 std::optional<glm::mat4> AvatarView::attachmentFrame(const world::Object& avatar,
                                                      const world::World& world, int point,
                                                      uint64_t originHandle) const

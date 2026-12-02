@@ -1,6 +1,6 @@
-// HUD attachments: drawn into an image of their own through an orthographic
-// camera in HUD space, then shown over the view or on a panel in the scene
-// (render::Hud).
+// HUD attachments: drawn into an image for each surface they're on, through
+// an orthographic camera in HUD space, then shown over the view or on a
+// panel in the scene (render::Hud).
 
 #include "RendererPasses.hpp"
 #include "RendererPipelines.hpp"
@@ -34,29 +34,35 @@ struct PanelVS
 
 } // namespace
 
-glm::mat4 Renderer::hudViewProjection(const Hud& hud)
+glm::mat4 Renderer::hudViewProjection(const Hud& hud, const HudSurface& surface)
 {
-    // Looking along +X with +Z up: +Y is left, as HUD space has it.
+    // Looking along +X with +Z up: +Y is left, as HUD space has it (the
+    // view's X is -Y, its Y is Z).
     const glm::mat4 view =
         glm::lookAt(glm::vec3(0.0f), glm::vec3(1.0f, 0.0f, 0.0f), glm::vec3(0.0f, 0.0f, 1.0f));
-    const float half = 0.5f / std::max(hud.zoom, 0.01f);
-    return glm::ortho(-half * hud.aspect, half * hud.aspect, -half, half, -kHudDepth, kHudDepth) *
+    const HudSurface::Rect seen = hud.seen(surface);
+    return glm::ortho(-seen.max.x, -seen.min.x, seen.min.y, seen.max.y, -kHudDepth, kHudDepth) *
            view;
 }
 
-bool Renderer::drawHud(SDL_GPUCommandBuffer* commands, const Scene& scene, uint32_t width,
-                       uint32_t height, bool drawsReady)
+bool Renderer::drawHud(SDL_GPUCommandBuffer* commands, const Scene& scene, size_t surface,
+                       bool drawsReady)
 {
-    if(!drawsReady || width == 0 || height == 0)
+    if(!drawsReady || surface >= scene.hud.surfaces.size() ||
+       scene.hud.surfaces[surface].placement == HudSurface::Placement::Hidden)
     {
         return false;
     }
+    const HudSurface& on = scene.hud.surfaces[surface];
+    const glm::uvec2 size = scene.hud.imageSize(on);
+    const uint32_t width = size.x;
+    const uint32_t height = size.y;
     // Opaque first, then blended ones from far (larger X) to near.
     std::vector<const ObjectDraw*> order;
     std::vector<const ObjectDraw*> blended;
     for(const ObjectDraw& draw : scene.objects)
     {
-        if(!draw.hud || draw.pickOnly || draw.impostor >= 0 || !draw.mesh || !*draw.mesh ||
+        if(!draw.hud || draw.hudSurface != surface || draw.pickOnly || draw.impostor >= 0 || !draw.mesh || !*draw.mesh ||
            draw.mesh->layout != VertexLayout::Object)
         {
             continue;
@@ -74,9 +80,14 @@ bool Renderer::drawHud(SDL_GPUCommandBuffer* commands, const Scene& scene, uint3
     const size_t opaqueCount = order.size();
     order.insert(order.end(), blended.begin(), blended.end());
 
-    if(!hudImage_ || hudWidth_ != width || hudHeight_ != height)
+    if(hudImages_.size() <= surface)
     {
-        for(SDL_GPUTexture* t : {hudImage_, hudDepth_})
+        hudImages_.resize(surface + 1);
+    }
+    HudImage& target = hudImages_[surface];
+    if(!target.image || target.width != width || target.height != height)
+    {
+        for(SDL_GPUTexture* t : {target.image, target.depth})
         {
             if(t)
             {
@@ -91,13 +102,13 @@ bool Renderer::drawHud(SDL_GPUCommandBuffer* commands, const Scene& scene, uint3
         info.num_levels = 1;
         info.format = kHudFormat;
         info.usage = SDL_GPU_TEXTUREUSAGE_COLOR_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER;
-        hudImage_ = SDL_CreateGPUTexture(device_, &info);
+        target.image = SDL_CreateGPUTexture(device_, &info);
         info.format = depthFormat_;
         info.usage = SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET;
-        hudDepth_ = SDL_CreateGPUTexture(device_, &info);
-        hudWidth_ = width;
-        hudHeight_ = height;
-        if(!hudImage_ || !hudDepth_)
+        target.depth = SDL_CreateGPUTexture(device_, &info);
+        target.width = width;
+        target.height = height;
+        if(!target.image || !target.depth)
         {
             log::error("creating the {}x{} HUD image failed: {}", width, height, SDL_GetError());
             return false;
@@ -105,12 +116,12 @@ bool Renderer::drawHud(SDL_GPUCommandBuffer* commands, const Scene& scene, uint3
     }
 
     SDL_GPUColorTargetInfo color = {};
-    color.texture = hudImage_;
+    color.texture = target.image;
     color.clear_color = SDL_FColor{0.0f, 0.0f, 0.0f, 0.0f};
     color.load_op = SDL_GPU_LOADOP_CLEAR;
     color.store_op = SDL_GPU_STOREOP_STORE;
     SDL_GPUDepthStencilTargetInfo depth = {};
-    depth.texture = hudDepth_;
+    depth.texture = target.depth;
     depth.clear_depth = 1.0f;
     depth.load_op = SDL_GPU_LOADOP_CLEAR;
     depth.store_op = SDL_GPU_STOREOP_DONT_CARE;
@@ -119,7 +130,7 @@ bool Renderer::drawHud(SDL_GPUCommandBuffer* commands, const Scene& scene, uint3
     SDL_GPURenderPass* pass = SDL_BeginGPURenderPass(commands, &color, 1, &depth);
 
     const Pipelines& p = *pipelines_;
-    const FrameVS vs{hudViewProjection(scene.hud), glm::vec4(0.0f)};
+    const FrameVS vs{hudViewProjection(scene.hud, on), glm::vec4(0.0f)};
     auto texture = [](const GpuTexture* t, const GpuTexture& fallback)
     { return t && *t ? t->get() : fallback.get(); };
     SDL_GPUGraphicsPipeline* bound = nullptr;
@@ -173,7 +184,8 @@ bool Renderer::drawHud(SDL_GPUCommandBuffer* commands, const Scene& scene, uint3
     return true;
 }
 
-void Renderer::compositeHud(SDL_GPUCommandBuffer* commands, SDL_GPUTexture* target)
+void Renderer::compositeHud(SDL_GPUCommandBuffer* commands, SDL_GPUTexture* target,
+                            size_t surface)
 {
     SDL_GPUColorTargetInfo color = {};
     color.texture = target;
@@ -181,22 +193,28 @@ void Renderer::compositeHud(SDL_GPUCommandBuffer* commands, SDL_GPUTexture* targ
     color.store_op = SDL_GPU_STOREOP_STORE;
     SDL_GPURenderPass* pass = SDL_BeginGPURenderPass(commands, &color, 1, nullptr);
     SDL_BindGPUGraphicsPipeline(pass, pipelines_->hudComposite);
-    const SDL_GPUTextureSamplerBinding hud = {hudImage_, pipelines_->clampSampler};
+    const SDL_GPUTextureSamplerBinding hud = {hudImages_[surface].image,
+                                              pipelines_->clampSampler};
     SDL_BindGPUFragmentSamplers(pass, 0, &hud, 1);
     SDL_DrawGPUPrimitives(pass, 3, 1, 0, 0);
     SDL_EndGPURenderPass(pass);
 }
 
-void Renderer::drawHudPanel(ScenePass& pass, const Hud& hud, const glm::mat4& viewProjection)
+void Renderer::drawHudPanel(ScenePass& pass, const Hud& hud, size_t surface,
+                            const glm::mat4& viewProjection)
 {
+    const HudSurface& on = hud.surfaces[surface];
+    const glm::vec2 seen = hud.seen(on).extent();
     SDL_BindGPUGraphicsPipeline(pass.pass(), pass.pipelines().hudPanel);
     pass.forgetPipeline();
-    const SDL_GPUTextureSamplerBinding image[] = {{hudImage_, pipelines_->clampSampler}};
+    const SDL_GPUTextureSamplerBinding image[] = {
+        {hudImages_[surface].image, pipelines_->clampSampler}};
     pass.bindSamplers(image);
     pushVertexUniforms(
         pass.commands(), 0,
-        PanelVS{viewProjection, hud.panel,
-                glm::vec4(hud.panelHeight * hud.aspect, hud.panelHeight, 0.0f, 0.0f)});
+        PanelVS{viewProjection, on.panel,
+                glm::vec4(on.panelHeight * seen.x / std::max(seen.y, 1e-6f), on.panelHeight,
+                          0.0f, 0.0f)});
     SDL_DrawGPUPrimitives(pass.pass(), 6, 1, 0, 0);
 }
 

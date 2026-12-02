@@ -1135,6 +1135,31 @@ void ObjectView::addTo(render::Scene& scene, const world::World& world, uint64_t
             }
         }
         const bool hud = record.onHud;
+        // A HUD's draws: on its surface (all of them, however this returns),
+        // or none if it's hidden.
+        uint16_t surface = 0;
+        if(hud)
+        {
+            const auto on = hudSurface(object, world);
+            if(!on)
+            {
+                return;
+            }
+            surface = *on;
+        }
+        struct OnSurface
+        {
+            std::vector<render::ObjectDraw>& draws;
+            size_t from;
+            uint16_t surface;
+            ~OnSurface()
+            {
+                for(size_t i = from; i < draws.size(); i++)
+                {
+                    draws[i].hudSurface = surface;
+                }
+            }
+        } onSurface{scene.objects, scene.objects.size(), surface};
         const uint8_t sculpt = object.sculptType & world::SculptType::Mask;
         const bool isMesh = sculpt == world::SculptType::Mesh;
         // Sculpted prims: shaped by their sculpt map, read on the CPU; not

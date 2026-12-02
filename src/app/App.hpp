@@ -14,6 +14,8 @@
 #include "EnvironmentManager.hpp"
 #include "FrameProfile.hpp"
 #include "Gestures.hpp"
+#include "HudFollow.hpp"
+#include "HudLayout.hpp"
 #include "ImpostorPlanner.hpp"
 #include "InstantMessages.hpp"
 #include "LegacyMaterialManager.hpp"
@@ -988,17 +990,148 @@ private:
     render::Scene scene_; // this frame's, kept for its lists' capacity
     bool showFps_ = true;
     bool shadows_ = true;
-    // Where HUD attachments show (render::Hud): over the screen, on the
-    // left forearm, or floating in front of the camera.
-    enum class HudPlacement : int
+    // HUD attachments in a headset (AppHud.cpp; render::Hud, HudLayout,
+    // vr.hud_*): each HUD on a panel of its own, showing its part of a
+    // virtual screen, where its attachment (HudLayout) says; dragged by its
+    // title bar, shown while the main menu's open. On the desktop, all over
+    // the screen (unless the developer settings try the headset's on it:
+    // hudAsInVr_).
+    HudAttachment hudDefault_ = HudAttachment::Always; // vr.hud_default
+    HudLayout hudLayout_;
+    std::string hudLayoutFile_; // the file hudLayout_ is open on (empty: none)
+    // Temporary attachments' places: never kept (they won't be seen again).
+    std::unordered_map<Uuid, HudPlace> hudTemporary_;
+    bool hudAsInVr_ = false;
+    // The virtual screen HUDs lay out on off the window (pixels), and the
+    // panel in front's distance ahead and height (m).
+    glm::ivec2 hudScreen_{1920, 1080};
+    float hudDistance_ = 1.2f;
+    float hudHeight_ = 0.6f;
+    // HUDs snapped to the main menu's sides: turned in toward the eyes this
+    // much (radians, vr.hud_menu_fold), about its edges.
+    float hudMenuFold_ = 0.0f;
+    HudFollow hudFollow_;
+    // This frame's: whether the title bars show (the main menu's open), and
+    // the HUDs shown, each on its own surface (the first surface is the
+    // desktop's).
+    bool hudBars_ = false;
+    std::unordered_map<Uuid, uint16_t> hudSurfaceIndex_;
+    struct HudShown
     {
-        Screen,
-        Forearm,
-        Floating,
+        Uuid id;                            // its root's
+        Uuid key;                           // hudKey()
+        const world::Object* root = nullptr; // this frame's only
+        bool temporary = false;             // a temporary attachment
+        HudPlace place;
+        std::string name;
+        // Its root's point in the scene (HUD space's frame there) and
+        // meters a unit of HUD space is; nothing while it's off the screen.
+        std::optional<glm::mat4> frame;
+        float scale = 1.0f;
+        // Its part of the screen: its middle from its root's point, and its
+        // size (units of HUD space).
+        glm::vec2 offset{0.0f};
+        glm::vec2 extent{0.0f};
+        // Its title bar (panelFacing's frame), and its size in pixels.
+        glm::mat4 bar{1.0f};
+        glm::vec2 barSize{0.0f};
     };
-    HudPlacement hudPlacement_ = HudPlacement::Screen;
-    // The HUD panel's frame for the placements in the scene.
+    std::vector<HudShown> hudShown_;
+    // Last frame's (as their title bars were then: what presses are on;
+    // their roots aren't kept).
+    std::vector<HudShown> hudLastShown_;
+    // When each HUD (by its root) was last pointed at (it or its title
+    // bar; seconds): its title bar shows until a while after.
+    std::unordered_map<Uuid, double> hudPointedAt_;
+    // Where a dragged HUD snaps to if it's let go now: what to (and that
+    // one's frame), where its middle goes (HUD space's frame) and meters a
+    // unit of HUD space is there; what to call it.
+    struct HudSnap
+    {
+        HudAttachment attachment = HudAttachment::AvatarSpace;
+        glm::mat4 anchor{1.0f};
+        glm::mat4 slot{1.0f};
+        float scale = 1.0f;
+        const char* name = "";
+        // An edge of the main menu: which, and where its middle is along it.
+        HudEdge edge = HudEdge::None;
+        float along = 0.0f;
+    };
+    // A HUD being dragged by its title bar: by which pointer, where on it
+    // (in its frame, unscaled meters) and how far along the ray; where it
+    // is now (as shown when picked up: its place, its part of the screen);
+    // where it'd snap to.
+    struct HudDrag
+    {
+        Uuid root;
+        Uuid key; // hudKey()
+        bool temporary = false;
+        int pointer = 0;
+        glm::vec3 grab{0.0f};
+        float distance = 1.0f;
+        float scale = 1.0f;
+        glm::mat4 frame{1.0f};
+        HudPlace place;
+        glm::vec2 offset{0.0f};
+        glm::vec2 extent{0.0f};
+        std::optional<HudSnap> snap;
+    };
+    std::optional<HudDrag> hudDrag_;
+    // What HUDs are attached to (HudAttachment), in the scene, this frame
+    // (HUD space's frames: faced from -X, +Y left, +Z up): the panel in
+    // front (its middle) and meters a unit of HUD space is there; the main
+    // menu (its middle, and its size; nothing: closed) and meters a unit is
+    // on it; the avatar's center (not turning); the wrists and the hands
+    // (left, right: the controllers', else the avatar's; nothing: not
+    // there), and meters a unit is on them.
+    glm::mat4 hudFront_{1.0f};
+    float hudFrontScale_ = 1.0f;
+    std::optional<glm::mat4> hudMenu_;
+    glm::vec2 hudMenuSize_{0.0f};
+    float hudMenuScale_ = 1.0f;
+    glm::mat4 hudAvatar_{1.0f};
+    std::array<std::optional<glm::mat4>, 2> hudWrists_{};
+    std::array<std::optional<glm::mat4>, 2> hudHands_{};
+    float hudHandScale_ = 1.0f;
+    // Meters a unit of HUD space is on what `attachment` is, at size 1.
+    float hudBaseScale(HudAttachment attachment) const;
+    // What a HUD placed with `attachment` is relative to (nothing: not
+    // there this frame).
+    std::optional<glm::mat4> hudAnchor(HudAttachment attachment) const;
+    // Where the dragged HUD would snap to if let go now (nothing: where
+    // it is), by its pointer's ray.
+    std::optional<HudSnap> hudSnapOf(const HudDrag& drag) const;
+    // While a HUD's dragged: where it can snap to, and where it will.
+    void showHudSnaps(render::Scene& scene) const;
+    // HUDs are shown somewhere other than over the window (a headset's).
+    bool hudOffWindow() const;
+    // How a HUD (by its root) is shown (its place, or the default); placed
+    // (nothing: back to the default), kept unless it's temporary.
+    // By hudKey().
+    HudPlace hudPlaceOf(const Uuid& key) const;
+    void setHudPlace(const Uuid& key, bool temporary, std::optional<HudPlace> place);
+    // What a HUD's place is kept by: the inventory item it's worn from (an
+    // attachment's own id changes each time it's rezzed: every login);
+    // a temporary attachment's own id (it has no item, and its place
+    // lasts the session only).
+    static Uuid hudKey(const world::Object& root);
+    // Our HUD attachments (their roots), this frame; and whether one's a
+    // temporary attachment (llAttachToAvatarTemp: not in our inventory, so
+    // its place isn't kept).
+    std::vector<const world::Object*> ownHuds() const;
+    static bool hudIsTemporary(const world::Object& root);
+    // Which surface a HUD (by its root) goes on now, or nothing (not shown).
+    std::optional<uint16_t> hudSurfaceOf(const world::Object& root);
+    // hudLayout_ on our account's file once we're logged in; closed out.
+    // And this frame's HUDs forgotten.
+    void beginHuds();
+    // Where they show this frame (render::Hud's surfaces and panels), and
+    // their title bars.
     void placeHud(render::Scene& scene);
+    // Title bars pressed (their keys; else dragging begins), and drags
+    // followed and let go (after the VR controls' update).
+    void updateHudDrag(double now);
+    double hudDragAt_ = 0.0;
     float bandwidth_ = session::kDefaultBandwidthKbps; // kbps, for each new session
     ShutdownMark destroying_{"destroying the app"}; // last: the first to go
 };

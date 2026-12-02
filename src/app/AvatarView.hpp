@@ -217,6 +217,9 @@ public:
     std::optional<glm::mat4> attachmentFrame(const world::Object& avatar, const world::World& world,
                                              int point, uint64_t originHandle) const;
     bool isHudPoint(int point) const;
+    // An attachment point's name (avatar_lad.xml's: "Top Right"; empty if
+    // there's no such point).
+    std::string attachmentPointName(int point) const;
     // HUD points spread sideways with the HUD's width over its height, as
     // the official mScreen joint is scaled (1, aspect, 1).
     void setHudAspect(float aspect) { hudAspect_ = aspect; }
