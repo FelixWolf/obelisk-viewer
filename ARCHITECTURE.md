@@ -969,10 +969,13 @@ viewer runs.
 - Every colour on the pages is a variable (RCSS custom properties, RmlUi
   6.3) from the palette `theme.rcss` sets on `body`, named for its role
   (`--key-face` a key's gradient stops, `--sunk-edges` a sunk border's four
-  colours). A theme is a `@media (theme: NAME)` block in `themes.rcss`
-  (linked after `theme.rcss`) setting the palette again; the
-  `interface.theme` setting picks one (`Gui::setTheme`: every page's
-  context, at once, and pages made later). Only built-in themes. One is
+  colours). A theme is a class `.theme-NAME` in `themes.rcss` (the
+  default's in `theme.rcss`, with `body`) setting the palette again; the
+  `interface.theme` setting picks one (`Gui::setTheme`: the class on every
+  page's body, at once, and on pages loaded later). The colours being
+  inherited, anything with a theme's class is drawn in it, whatever the
+  page's: the Settings tab shows the themes as samples of themselves (a
+  setting's `themed` choices). Only built-in themes. One is
   an easter egg: Empyrean isn't on the Settings tab (`shownThemes`, by
   `SettingsView::setList`) until "Let there be light" is said in nearby
   chat (`findsEmpyrean`, in `App::say`; it's still said), which switches
@@ -1064,7 +1067,7 @@ text by cmake/Licenses.cmake). A library added to the viewer gets a
 `viewer_license` line. Escape opens and closes it on the desktop (over the middle of
 the window), as does a quick press of the menu button in first person and
 VR (on a panel ahead, moving with the avatar). `--main-menu [TAB]` opens it at
-the start (on that tab).
+the start (on that tab; `settings/PAGE` on one of the Settings tab's pages).
 
 ### Script dialogs and permissions
 

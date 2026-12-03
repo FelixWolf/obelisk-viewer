@@ -16,8 +16,10 @@
    top right bottom left (lit then shaded for raised, the other way round
    for sunk); "emboss" is the shadow under text standing up from a face;
    a "shadow" is a whole box-shadow (none for none: a clear one's colour
-   trips an assertion in RmlUi 6.3). */
-body
+   trips an assertion in RmlUi 6.3). Also .theme-default: the default
+   theme's class (themes.rcss has the others'), for what shows it on a page
+   in another (the Settings tab's samples). */
+body, .theme-default
 {
     --text: #e8ecf4;
     --text-muted: #c0cae8;

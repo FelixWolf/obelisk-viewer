@@ -327,11 +327,15 @@ void Gui::setTheme(const std::string& name)
     for(int i = 0; i < Rml::GetNumContexts(); ++i)
     {
         Rml::Context* context = Rml::GetContext(i);
-        if(!theme_.empty())
+        for(int d = 0; d < context->GetNumDocuments(); ++d)
         {
-            context->ActivateTheme(theme_, false);
+            Rml::ElementDocument* document = context->GetDocument(d);
+            if(!theme_.empty())
+            {
+                document->SetClass("theme-" + theme_, false);
+            }
+            document->SetClass("theme-" + name, true);
         }
-        context->ActivateTheme(name, true);
     }
     theme_ = name;
 }
@@ -351,10 +355,6 @@ std::unique_ptr<Surface> Gui::createSurface(const std::string& name, glm::ivec2 
     {
         log::error("the interface page {} couldn't be made", name);
         return nullptr;
-    }
-    if(!theme_.empty())
-    {
-        context->ActivateTheme(theme_, true);
     }
     SDL_GPUTexture* texture = SDL_CreateGPUTexture(renderer_->device(), &info);
     if(!texture)
@@ -430,6 +430,10 @@ Rml::ElementDocument* Surface::load(const std::string& path)
     path_ = path;
     const std::filesystem::path full = gui_.documents() / path;
     document_ = context_->LoadDocument(full.string());
+    if(document_ && !gui_.theme_.empty())
+    {
+        document_->SetClass("theme-" + gui_.theme_, true);
+    }
     if(document_)
     {
         document_->AddEventListener(Rml::EventId::Click, clicks_.get());

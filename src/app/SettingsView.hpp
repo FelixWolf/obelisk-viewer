@@ -38,6 +38,8 @@ public:
     void bind(Rml::DataModelConstructor& model);
     void setHandle(Rml::DataModelHandle handle) { model_ = handle; }
 
+    // Shows the page named `name` (nothing if there's none).
+    void showPage(const std::string& name);
     // What a listed setting's chosen from now (shown again if it changed).
     void setList(const std::string& name, const std::vector<SettingChoice>& choices);
     // The page shown.
@@ -67,6 +69,8 @@ public:
         bool on = false;  // a check box's
         Rml::String chosen;
         std::vector<Choice> choices;
+        bool wide = false;   // its choices too many or long to sit beside it: below
+        bool themed = false; // its choices samples of themes (below)
         Rml::String unit;
         Rml::String placeholder; // shown for an empty field
         Rml::String error;       // what's wrong with what's typed
