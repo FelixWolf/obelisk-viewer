@@ -8,6 +8,16 @@
 namespace viewer
 {
 
+namespace
+{
+
+// A choice's keys sit beside its label up to this many, with labels this
+// long together; more go on a line of their own below (wrapping).
+constexpr size_t kInlineChoices = 3;
+constexpr size_t kInlineLetters = 18;
+
+} // namespace
+
 SettingsView::SettingsView(Settings& settings) : settings_(settings)
 {
     for(const SettingDefinition& d : settings_.definitions())
@@ -38,6 +48,8 @@ void SettingsView::bind(Rml::DataModelConstructor& model)
         row.RegisterMember("on", &Row::on);
         row.RegisterMember("chosen", &Row::chosen);
         row.RegisterMember("choices", &Row::choices);
+        row.RegisterMember("wide", &Row::wide);
+        row.RegisterMember("themed", &Row::themed);
         row.RegisterMember("unit", &Row::unit);
         row.RegisterMember("placeholder", &Row::placeholder);
         row.RegisterMember("error", &Row::error);
@@ -196,6 +208,16 @@ void SettingsView::build()
         {
             row.choices = list->second;
         }
+        if(row.kind == "choice")
+        {
+            size_t letters = 0;
+            for(const Choice& c : row.choices)
+            {
+                letters += c.label.size();
+            }
+            row.themed = d.themed;
+            row.wide = d.themed || row.choices.size() > kInlineChoices || letters > kInlineLetters;
+        }
         row.unit = d.unit;
         row.placeholder = d.type == SettingType::Uuid ? "None" : "";
         row.restart = d.restart;
@@ -206,6 +228,15 @@ void SettingsView::build()
     version_ = settings_.version();
     model_.DirtyVariable("settingPageName");
     model_.DirtyVariable("settingRows");
+}
+
+void SettingsView::showPage(const std::string& name)
+{
+    if(const auto it = std::ranges::find(pages_, name); it != pages_.end())
+    {
+        page_ = static_cast<int>(it - pages_.begin());
+        model_.DirtyVariable("settingPage");
+    }
 }
 
 void SettingsView::setList(const std::string& name, const std::vector<SettingChoice>& choices)

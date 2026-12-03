@@ -120,9 +120,9 @@ public:
     // this read them again (Surface::reload).
     void forgetStyles();
 
-    // The theme the pages are in, by name: a block of themes.rcss (@media
-    // (theme: NAME)) setting theme.rcss's palette again. One with no block
-    // is theme.rcss's own colours ("default"). Pages made later get it too.
+    // The theme the pages are in, by name: the class theme-NAME on every
+    // page's body, which themes.rcss's .theme-NAME (theme.rcss's for
+    // "default") sets the palette for. Pages loaded later get it too.
     void setTheme(const std::string& name);
 
     // A surface's image over a window's image (`target`, `targetSize`
@@ -140,8 +140,8 @@ private:
     void addSystemFonts();
 
     std::filesystem::path documents_;
-    size_t systemFonts_ = 0;  // how many RmlUi has
-    std::string theme_;       // setTheme's
+    size_t systemFonts_ = 0; // how many RmlUi has
+    std::string theme_;      // setTheme's
     std::function<void()> click_;
     std::jthread fontFinder_; // finding them for the scripts (create)
     std::unique_ptr<System> system_;

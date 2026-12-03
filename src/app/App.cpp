@@ -106,7 +106,7 @@ void printUsage()
 #if defined(VIEWER_TEST_OPTIONS)
     std::println(
         stderr,
-        "  testing: [--login-file PATH] [--import-textures DIR] [--main-menu [TAB]] "
+        "  testing: [--login-file PATH] [--import-textures DIR] [--main-menu [TAB[/PAGE]]] "
         "[--screenshot OUT.png [--screenshot-delay S]] [--camera \"X Y Z DISTANCE YAW PITCH\"] "
         "[--teleport LOCATION] [--walk DEGREES] [--pointer X,Y] [--point-at UUID] "
         "[--click-at SECONDS] [--say TEXT] [--say-at SECONDS] [--dump-avatar NAME|self|UUID] "
@@ -715,9 +715,16 @@ std::unique_ptr<App> App::create(const AppOptions& options, std::unique_ptr<Sett
         if(app->mainMenu_ && test.mainMenu)
         {
             app->mainMenu_->setOpen(true);
-            if(!test.mainMenuTab.empty())
+            // "settings/PAGE": the Settings tab on one of its pages.
+            const std::string_view tab = test.mainMenuTab;
+            const size_t slash = tab.find('/');
+            if(!tab.empty())
             {
-                app->mainMenu_->showTab(test.mainMenuTab);
+                app->mainMenu_->showTab(std::string(tab.substr(0, slash)));
+            }
+            if(slash != std::string_view::npos)
+            {
+                app->mainMenu_->settings().showPage(std::string(tab.substr(slash + 1)));
             }
         }
 #endif

@@ -1,546 +1,533 @@
 /* The interface's themes besides the default (theme.rcss's own colours).
-   Each is a block that sets theme.rcss's palette again, all of it or only
-   what it changes, and is shown when the Theme setting names it
-   (interface.theme; its choices are in ViewerSettings.cpp):
+   Each is a class setting theme.rcss's palette again, all of it or only
+   what it changes. The Theme setting (interface.theme; its choices are in
+   ViewerSettings.cpp) puts its class on every page's body (Gui::setTheme);
+   anything else with the class is drawn in it too (the colours are
+   inherited), as the Settings tab's samples of the themes are:
 
-   @media (theme: NAME)
+   .theme-NAME
    {
-       body
-       {
-           --frame-bg: #...;
-           ...
-       }
+       --frame-bg: #...;
+       ...
    }
 
-   Linked right after theme.rcss, so its body wins over theme.rcss's. */
+   The default's is .theme-default, with body, in theme.rcss. */
 
 /* Vintage: flat charcoal, outlined in slate blue; its keys periwinkle pills
    in dark grooves, the chosen one ringed in gold. */
-@media (theme: vintage)
+.theme-vintage
 {
-    body
-    {
-        --text: #f2f2f2;
-        --text-muted: #c2c6d0;
-        --text-label: #93a9d5;
-        --text-title: #93a9d5;
+    --text: #f2f2f2;
+    --text-muted: #c2c6d0;
+    --text-label: #93a9d5;
+    --text-title: #93a9d5;
 
-        --frame-bg: #3e3e3e;
-        --frame-face: #3e3e3e 0%, #3e3e3e 100%;
-        --frame-edges: #73849b #73849b #73849b #73849b;
-        --frame-emboss: #1a1d24;
+    --frame-bg: #3e3e3e;
+    --frame-face: #3e3e3e 0%, #3e3e3e 100%;
+    --frame-edges: #73849b #73849b #73849b #73849b;
+    --frame-emboss: #1a1d24;
 
-        --inset-bg: #3e3e3e;
-        --inset-face: #3e3e3e 0%, #3e3e3e 100%;
-        --inset-edges: #73849b #73849b #73849b #73849b;
-        --inset-shadow: none;
+    --inset-bg: #3e3e3e;
+    --inset-face: #3e3e3e 0%, #3e3e3e 100%;
+    --inset-edges: #73849b #73849b #73849b #73849b;
+    --inset-shadow: none;
 
-        --card-bg: #474747;
-        --card-edges: #5a5a5a #2e2e2e #2a2a2a #565656;
-        --card-shadow: #00000060 0 3dp 8dp 0;
+    --card-bg: #474747;
+    --card-edges: #5a5a5a #2e2e2e #2a2a2a #565656;
+    --card-shadow: #00000060 0 3dp 8dp 0;
 
-        --well-bg: #333333;
-        --well-face: #2e2e2e, #383838;
-        --well-edges: #1e1e1e #4a4a4a #5a5a5a #222222;
-        --well-shadow: #000000a0 0 2dp 4dp 0 inset;
+    --well-bg: #333333;
+    --well-face: #2e2e2e, #383838;
+    --well-edges: #1e1e1e #4a4a4a #5a5a5a #222222;
+    --well-shadow: #000000a0 0 2dp 4dp 0 inset;
 
-        --sunk-bg: #333333c0;
-        --sunk-edges: #222222 #555555 #5c5c5c #262626;
-        --sunk-shadow: #00000080 0 3dp 6dp 0 inset;
+    --sunk-bg: #333333c0;
+    --sunk-edges: #222222 #555555 #5c5c5c #262626;
+    --sunk-shadow: #00000080 0 3dp 6dp 0 inset;
 
-        --key-text: #ffffff;
-        --key-text-on: #fbd492;
-        --key-emboss: #1e2028;
-        --key-bg: #6e727c;
-        --key-face: #8a8e98 0%, #6e727c 50%, #5a5e68 100%;
-        --key-face-hover: #9a9ea8 0%, #7e828c 50%, #6a6e78 100%;
-        --key-face-pressed: #4a4e58 0%, #5a5e68 55%, #646872 100%;
-        --key-edges: #2c2a30 #2a2a2e #26262a #2c2a30;
-        --key-edges-pressed: #edca92 #f2cc90 #fbd492 #e3c086;
-        --key-shadow: #ffffff22 0 2dp 3dp 0;
+    --key-text: #ffffff;
+    --key-text-on: #fbd492;
+    --key-emboss: #1e2028;
+    --key-bg: #6e727c;
+    --key-face: #8a8e98 0%, #6e727c 50%, #5a5e68 100%;
+    --key-face-hover: #9a9ea8 0%, #7e828c 50%, #6a6e78 100%;
+    --key-face-pressed: #4a4e58 0%, #5a5e68 55%, #646872 100%;
+    --key-edges: #2c2a30 #2a2a2e #26262a #2c2a30;
+    --key-edges-pressed: #edca92 #f2cc90 #fbd492 #e3c086;
+    --key-shadow: #ffffff22 0 2dp 3dp 0;
 
-        --key-off-text: #9a9ea8;
-        --key-off-bg: #4a4a4a;
-        --key-off-edge: #555555;
+    --key-off-text: #9a9ea8;
+    --key-off-bg: #4a4a4a;
+    --key-off-edge: #555555;
 
-        --accent-emboss: #1e2340;
-        --accent-bg: #5e6dbb;
-        --accent-face: #6a78c0 0%, #6d7bc1 25%, #5263b6 75%, #3a4789 100%;
-        --accent-face-hover: #7a88cc 0%, #7d8bcf 25%, #6273c2 75%, #4a5799 100%;
-        --accent-face-pressed: #4b5896 0%, #59649d 35%, #364586 100%;
-        --accent-edges: #2c2a30 #2c2e48 #2e365d #2a2630;
-        --accent-edges-pressed: #edca92 #f2cc90 #fbd492 #e3c086;
-        --accent-text-pressed: #ffffff;
+    --accent-emboss: #1e2340;
+    --accent-bg: #5e6dbb;
+    --accent-face: #6a78c0 0%, #6d7bc1 25%, #5263b6 75%, #3a4789 100%;
+    --accent-face-hover: #7a88cc 0%, #7d8bcf 25%, #6273c2 75%, #4a5799 100%;
+    --accent-face-pressed: #4b5896 0%, #59649d 35%, #364586 100%;
+    --accent-edges: #2c2a30 #2c2e48 #2e365d #2a2630;
+    --accent-edges-pressed: #edca92 #f2cc90 #fbd492 #e3c086;
+    --accent-text-pressed: #ffffff;
 
-        --field-text: #ffffff;
-        --field-bg: #2e2e2e;
-        --field-shadow: #00000090 0 2dp 5dp 0 inset;
-        --highlight: #edca92;
-        --selection-text: #ffffff;
-        --selection-bg: #5e6dbb;
+    --field-text: #ffffff;
+    --field-bg: #2e2e2e;
+    --field-shadow: #00000090 0 2dp 5dp 0 inset;
+    --highlight: #edca92;
+    --selection-text: #ffffff;
+    --selection-bg: #5e6dbb;
 
-        --badge-face: #6d7bc1, #3a4789;
+    --badge-face: #6d7bc1, #3a4789;
 
-        --scroll-track: #2a2a2a80;
-        --scroll-bar: #ffffff40;
-        --scroll-bar-hover: #ffffff60;
-        --scroll-bar-pressed: #edca92;
+    --scroll-track: #2a2a2a80;
+    --scroll-bar: #ffffff40;
+    --scroll-bar-hover: #ffffff60;
+    --scroll-bar-pressed: #edca92;
 
-        --rim: #1a1a1a;
-        --rim-bg: #f2f2f2;
-        --rim-shadow: #00000060 0 3dp 6dp 0;
+    --rim: #1a1a1a;
+    --rim-bg: #f2f2f2;
+    --rim-shadow: #00000060 0 3dp 6dp 0;
 
-        --text-bright: #ffffff;
-        --text-reading: #f0f0f2;
-        --text-readout: #93a9d5;
-        --text-entry: #e0e2e8;
-        --text-soft: #e0e2e8;
-        --text-profile-line: #d8dbe2;
-        --text-dialog-detail: #d2d5dc;
-        --text-count: #b8c6ea;
-        --text-detail: #cfd2d8;
-        --text-subtitle: #8fa2cc;
-        --text-dim: #a4a8b2;
-        --text-faint: #8e929c;
-        --text-warm: #f2dcb0;
+    --text-bright: #ffffff;
+    --text-reading: #f0f0f2;
+    --text-readout: #93a9d5;
+    --text-entry: #e0e2e8;
+    --text-soft: #e0e2e8;
+    --text-profile-line: #d8dbe2;
+    --text-dialog-detail: #d2d5dc;
+    --text-count: #b8c6ea;
+    --text-detail: #cfd2d8;
+    --text-subtitle: #8fa2cc;
+    --text-dim: #a4a8b2;
+    --text-faint: #8e929c;
+    --text-warm: #f2dcb0;
 
-        --accent-fill: #5e6dbb;
-        --live: #00ff00;
+    --accent-fill: #5e6dbb;
+    --live: #00ff00;
 
-        --tile-bg: #4a4a4ad0;
-        --row-hover-bg: #545454d8;
-        --selected-bg: #ffffff20;
+    --tile-bg: #4a4a4ad0;
+    --row-hover-bg: #545454d8;
+    --selected-bg: #ffffff20;
 
-        --picture-bg: #2e2e2e;
-        --empty-face: #4a4a4a, #333333;
-        --placeholder-image: #777777;
+    --picture-bg: #2e2e2e;
+    --empty-face: #4a4a4a, #333333;
+    --placeholder-image: #777777;
 
-        --caution-bg: #2e2e2e80;
+    --caution-bg: #2e2e2e80;
 
-        --foot-bg: #3e3e3e;
-        --foot-edge: #455198;
-        --banner-face: #6d7bc1, #3a4789;
-        --banner-edges: #8a96d0 #2e365d #2a2630 #7a86c4;
+    --foot-bg: #3e3e3e;
+    --foot-edge: #455198;
+    --banner-face: #6d7bc1, #3a4789;
+    --banner-edges: #8a96d0 #2e365d #2a2630 #7a86c4;
 
-        --chat-bg: #333333a0;
-        --pinned-edges: #edca9290 #2e2e2e80 #2a2a2a90 #edca9270;
-    }
+    --chat-bg: #333333a0;
+    --pinned-edges: #edca9290 #2e2e2e80 #2a2a2a90 #edca9270;
 }
 
 /* Retro: flat grey-green outlined in pale sage; its keys green slabs edged
    in near-black, the foot charcoal, and logging out a plain red key. */
-@media (theme: retro)
+.theme-retro
 {
-    body
-    {
-        --text: #f0f2f0;
-        --text-muted: #c8d4cc;
-        --text-label: #d4e0d8;
-        --text-title: #ffffff;
+    --text: #f0f2f0;
+    --text-muted: #c8d4cc;
+    --text-label: #d4e0d8;
+    --text-title: #ffffff;
 
-        --frame-bg: #496856;
-        --frame-face: #496856 0%, #496856 100%;
-        --frame-edges: #9baca2 #9baca2 #9baca2 #9baca2;
-        --frame-emboss: #2e4436;
+    --frame-bg: #496856;
+    --frame-face: #496856 0%, #496856 100%;
+    --frame-edges: #9baca2 #9baca2 #9baca2 #9baca2;
+    --frame-emboss: #2e4436;
 
-        --inset-bg: #496856;
-        --inset-face: #496856 0%, #496856 100%;
-        --inset-edges: #9baca2 #9baca2 #9baca2 #9baca2;
-        --inset-shadow: none;
+    --inset-bg: #496856;
+    --inset-face: #496856 0%, #496856 100%;
+    --inset-edges: #9baca2 #9baca2 #9baca2 #9baca2;
+    --inset-shadow: none;
 
-        --card-bg: #42604e;
-        --card-edges: #5e786a #5e786a #5e786a #5e786a;
-        --card-shadow: none;
+    --card-bg: #42604e;
+    --card-edges: #5e786a #5e786a #5e786a #5e786a;
+    --card-shadow: none;
 
-        --well-bg: #496856;
-        --well-face: #496856, #496856;
-        --well-edges: #496856 #496856 #496856 #496856;
-        --well-shadow: none;
+    --well-bg: #496856;
+    --well-face: #496856, #496856;
+    --well-edges: #496856 #496856 #496856 #496856;
+    --well-shadow: none;
 
-        --sunk-bg: #3a5345c0;
-        --sunk-edges: #2a3c32 #7f9488 #8b9f93 #2a3c32;
-        --sunk-shadow: #00000060 0 2dp 4dp 0 inset;
+    --sunk-bg: #3a5345c0;
+    --sunk-edges: #2a3c32 #7f9488 #8b9f93 #2a3c32;
+    --sunk-shadow: #00000060 0 2dp 4dp 0 inset;
 
-        --key-text: #ffffff;
-        --key-text-on: #d4e8b0;
-        --key-emboss: #1e2e22;
-        --key-bg: #5d7769;
-        --key-face: #6a8476 0%, #5d7769 50%, #546d60 100%;
-        --key-face-hover: #7a9486 0%, #6d8779 50%, #647d70 100%;
-        --key-face-pressed: #46594e 0%, #4e6357 55%, #546b5e 100%;
-        --key-edges: #2c3d33 #22302a #26362d #2a3a31;
-        --key-edges-pressed: #d4e8b0 #d4e8b0 #d4e8b0 #d4e8b0;
-        --key-shadow: none;
+    --key-text: #ffffff;
+    --key-text-on: #d4e8b0;
+    --key-emboss: #1e2e22;
+    --key-bg: #5d7769;
+    --key-face: #6a8476 0%, #5d7769 50%, #546d60 100%;
+    --key-face-hover: #7a9486 0%, #6d8779 50%, #647d70 100%;
+    --key-face-pressed: #46594e 0%, #4e6357 55%, #546b5e 100%;
+    --key-edges: #2c3d33 #22302a #26362d #2a3a31;
+    --key-edges-pressed: #d4e8b0 #d4e8b0 #d4e8b0 #d4e8b0;
+    --key-shadow: none;
 
-        --key-off-text: #a8b6ae;
-        --key-off-bg: #55695e;
-        --key-off-edge: #62766b;
+    --key-off-text: #a8b6ae;
+    --key-off-bg: #55695e;
+    --key-off-edge: #62766b;
 
-        --accent-emboss: #1e2e22;
-        --accent-bg: #4a714c;
-        --accent-face: #476d49 0%, #4a714c 40%, #517c53 100%;
-        --accent-face-hover: #537b55 0%, #568058 40%, #5e8c60 100%;
-        --accent-face-pressed: #34523a 0%, #3a5a3e 55%, #406244 100%;
-        --accent-edges: #243725 #182519 #283d29 #19261a;
-        --accent-edges-pressed: #d4e8b0 #d4e8b0 #d4e8b0 #d4e8b0;
-        --accent-text-pressed: #ffffff;
+    --accent-emboss: #1e2e22;
+    --accent-bg: #4a714c;
+    --accent-face: #476d49 0%, #4a714c 40%, #517c53 100%;
+    --accent-face-hover: #537b55 0%, #568058 40%, #5e8c60 100%;
+    --accent-face-pressed: #34523a 0%, #3a5a3e 55%, #406244 100%;
+    --accent-edges: #243725 #182519 #283d29 #19261a;
+    --accent-edges-pressed: #d4e8b0 #d4e8b0 #d4e8b0 #d4e8b0;
+    --accent-text-pressed: #ffffff;
 
-        --danger-text: #ffffff;
-        --danger-emboss: #5a0000;
-        --danger-bg: #e51c1c;
-        --danger-face: #e70202 0%, #e51c1c 50%, #e33b3b 100%;
-        --danger-edges: #6b2d2d #5a2a2a #483d3d #603636;
-        --danger-text-hover: #ffffff;
-        --danger-emboss-hover: #5a0000;
-        --danger-face-hover: #ff2020 0%, #f53030 50%, #f04a4a 100%;
-        --danger-edges-hover: #8a3a3a #6a3030 #584848 #7a4040;
-        --danger-face-pressed: #b00000 0%, #c41414 55%, #d02a2a 100%;
-        --danger-edges-pressed: #4a1a1a #6b2d2d #8a4040 #4a1a1a;
+    --danger-text: #ffffff;
+    --danger-emboss: #5a0000;
+    --danger-bg: #e51c1c;
+    --danger-face: #e70202 0%, #e51c1c 50%, #e33b3b 100%;
+    --danger-edges: #6b2d2d #5a2a2a #483d3d #603636;
+    --danger-text-hover: #ffffff;
+    --danger-emboss-hover: #5a0000;
+    --danger-face-hover: #ff2020 0%, #f53030 50%, #f04a4a 100%;
+    --danger-edges-hover: #8a3a3a #6a3030 #584848 #7a4040;
+    --danger-face-pressed: #b00000 0%, #c41414 55%, #d02a2a 100%;
+    --danger-edges-pressed: #4a1a1a #6b2d2d #8a4040 #4a1a1a;
 
-        --field-text: #ffffff;
-        --field-bg: #3a5345;
-        --field-shadow: #00000060 0 2dp 4dp 0 inset;
-        --highlight: #d4e8b0;
-        --selection-text: #ffffff;
-        --selection-bg: #6b9a6e;
+    --field-text: #ffffff;
+    --field-bg: #3a5345;
+    --field-shadow: #00000060 0 2dp 4dp 0 inset;
+    --highlight: #d4e8b0;
+    --selection-text: #ffffff;
+    --selection-bg: #6b9a6e;
 
-        --badge-face: #72a874, #4e8050;
+    --badge-face: #72a874, #4e8050;
 
-        --scroll-track: #3f5c4b;
-        --scroll-bar: #9baca2;
-        --scroll-bar-hover: #b4c2ba;
-        --scroll-bar-pressed: #d4e8b0;
+    --scroll-track: #3f5c4b;
+    --scroll-bar: #9baca2;
+    --scroll-bar-hover: #b4c2ba;
+    --scroll-bar-pressed: #d4e8b0;
 
-        --rim: #969696;
-        --rim-bg: #f2f2f2;
-        --rim-shadow: none;
+    --rim: #969696;
+    --rim-bg: #f2f2f2;
+    --rim-shadow: none;
 
-        --text-bright: #ffffff;
-        --text-reading: #f2f4f2;
-        --text-readout: #edeeed;
-        --text-entry: #e2e8e4;
-        --text-soft: #e2e8e4;
-        --text-profile-line: #dbe3de;
-        --text-dialog-detail: #d6ded9;
-        --text-count: #cfe0d4;
-        --text-detail: #d4dcd7;
-        --text-subtitle: #c0d0c6;
-        --text-dim: #aebdb4;
-        --text-faint: #9aaaa0;
-        --text-warm: #f0e6b0;
+    --text-bright: #ffffff;
+    --text-reading: #f2f4f2;
+    --text-readout: #edeeed;
+    --text-entry: #e2e8e4;
+    --text-soft: #e2e8e4;
+    --text-profile-line: #dbe3de;
+    --text-dialog-detail: #d6ded9;
+    --text-count: #cfe0d4;
+    --text-detail: #d4dcd7;
+    --text-subtitle: #c0d0c6;
+    --text-dim: #aebdb4;
+    --text-faint: #9aaaa0;
+    --text-warm: #f0e6b0;
 
-        --accent-fill: #6b9a6e;
-        --live: #00ff00;
+    --accent-fill: #6b9a6e;
+    --live: #00ff00;
 
-        --tile-bg: #42604ed0;
-        --row-hover-bg: #557563d8;
+    --tile-bg: #42604ed0;
+    --row-hover-bg: #557563d8;
 
-        --picture-bg: #3a5345;
-        --empty-face: #557563, #3a5345;
-        --placeholder-image: #9baca2;
+    --picture-bg: #3a5345;
+    --empty-face: #557563, #3a5345;
+    --placeholder-image: #9baca2;
 
-        --caution-bg: #3a534580;
+    --caution-bg: #3a534580;
 
-        --foot-bg: #3d3d3d;
-        --foot-edge: #9baca2;
-        --banner-face: #527d54, #3a5a3c;
-        --banner-edges: #9baca2 #243725 #182519 #8b9f93;
+    --foot-bg: #3d3d3d;
+    --foot-edge: #9baca2;
+    --banner-face: #527d54, #3a5a3c;
+    --banner-edges: #9baca2 #243725 #182519 #8b9f93;
 
-        --chat-bg: #3a5345a0;
-        --pinned-edges: #d4e8b090 #2a3c3280 #26362d90 #d4e8b070;
-    }
+    --chat-bg: #3a5345a0;
+    --pinned-edges: #d4e8b090 #2a3c3280 #26362d90 #d4e8b070;
 }
 
 /* Silver: light blue-grey outlined in blue, dark navy text, its keys (the
    main menu's tabs) glossy silver bars edged in deep blue. Light, so it
    sets nearly all of the palette: the default's text is for dark ground. */
-@media (theme: silver)
+.theme-silver
 {
-    body
-    {
-        --text: #0c2440;
-        --text-muted: #3a5070;
-        --text-label: #2a4a70;
-        --text-title: #001e3c;
+    --text: #0c2440;
+    --text-muted: #3a5070;
+    --text-label: #2a4a70;
+    --text-title: #001e3c;
 
-        --frame-bg: #a5b4c8;
-        --frame-face: #a5b4c8 0%, #a5b4c8 100%;
-        --frame-edges: #3273b9 #3273b9 #3273b9 #3273b9;
-        --frame-emboss: #ffffff60;
+    --frame-bg: #a5b4c8;
+    --frame-face: #a5b4c8 0%, #a5b4c8 100%;
+    --frame-edges: #3273b9 #3273b9 #3273b9 #3273b9;
+    --frame-emboss: #ffffff60;
 
-        --inset-bg: #a5b4c8;
-        --inset-face: #a5b4c8 0%, #a5b4c8 100%;
-        --inset-edges: #3273b9 #3273b9 #3273b9 #3273b9;
-        --inset-shadow: none;
+    --inset-bg: #a5b4c8;
+    --inset-face: #a5b4c8 0%, #a5b4c8 100%;
+    --inset-edges: #3273b9 #3273b9 #3273b9 #3273b9;
+    --inset-shadow: none;
 
-        --card-bg: #b8c5d6;
-        --card-edges: #d8e0ea #8090a8 #7888a0 #d0d8e4;
-        --card-shadow: #00204030 0 2dp 6dp 0;
+    --card-bg: #b8c5d6;
+    --card-edges: #d8e0ea #8090a8 #7888a0 #d0d8e4;
+    --card-shadow: #00204030 0 2dp 6dp 0;
 
-        --well-bg: #a5b4c8;
-        --well-face: #a5b4c8, #a5b4c8;
-        --well-edges: #a5b4c8 #a5b4c8 #a5b4c8 #a5b4c8;
-        --well-shadow: none;
+    --well-bg: #a5b4c8;
+    --well-face: #a5b4c8, #a5b4c8;
+    --well-edges: #a5b4c8 #a5b4c8 #a5b4c8 #a5b4c8;
+    --well-shadow: none;
 
-        --sunk-bg: #dfe6efc0;
-        --sunk-edges: #6a7f9a #e8eef6 #f4f7fb #6a7f9a;
-        --sunk-shadow: #00000030 0 2dp 4dp 0 inset;
+    --sunk-bg: #dfe6efc0;
+    --sunk-edges: #6a7f9a #e8eef6 #f4f7fb #6a7f9a;
+    --sunk-shadow: #00000030 0 2dp 4dp 0 inset;
 
-        --key-text: #001e3c;
-        --key-text-on: #1a5ab0;
-        --key-emboss: #ffffff80;
-        --key-bg: #cdd5e0;
-        --key-face: #e8ecf2 0%, #cdd5e0 50%, #b8c2d0 100%;
-        --key-face-hover: #f4f6fa 0%, #dbe2ec 50%, #c6d0de 100%;
-        --key-face-pressed: #a8b4c4 0%, #bac4d2 55%, #c8d0dc 100%;
-        --key-edges: #4a5a70 #3e4c60 #3a4858 #4a5a70;
-        --key-edges-pressed: #1a5ab0 #1a5ab0 #1a5ab0 #1a5ab0;
-        --key-shadow: #00204030 0 1dp 2dp 0;
+    --key-text: #001e3c;
+    --key-text-on: #1a5ab0;
+    --key-emboss: #ffffff80;
+    --key-bg: #cdd5e0;
+    --key-face: #e8ecf2 0%, #cdd5e0 50%, #b8c2d0 100%;
+    --key-face-hover: #f4f6fa 0%, #dbe2ec 50%, #c6d0de 100%;
+    --key-face-pressed: #a8b4c4 0%, #bac4d2 55%, #c8d0dc 100%;
+    --key-edges: #4a5a70 #3e4c60 #3a4858 #4a5a70;
+    --key-edges-pressed: #1a5ab0 #1a5ab0 #1a5ab0 #1a5ab0;
+    --key-shadow: #00204030 0 1dp 2dp 0;
 
-        --key-off-text: #6a7890;
-        --key-off-bg: #b8c2d0;
-        --key-off-edge: #9aa6b8;
+    --key-off-text: #6a7890;
+    --key-off-bg: #b8c2d0;
+    --key-off-edge: #9aa6b8;
 
-        --accent-emboss: #ffffff80;
-        --accent-bg: #b2c2d7;
-        --accent-face: #f4f6fa 0%, #c8d4e4 40%, #b2c2d7 48%, #9cacc1 52%, #b1c3da 90%, #e4eaf3 100%;
-        --accent-face-hover: #ffffff 0%, #d8e2f0 40%, #c4d2e4 48%, #aebdd2 52%, #c2d2e6 90%, #f0f4f8 100%;
-        --accent-face-pressed: #8e9eb4 0%, #a4b4c8 50%, #b8c6d8 100%;
-        --accent-edges: #23588a #0d4d8a #15528c #104e8b;
-        --accent-edges-pressed: #1a5ab0 #1a5ab0 #1a5ab0 #1a5ab0;
-        --accent-text-pressed: #001e3c;
+    --accent-emboss: #ffffff80;
+    --accent-bg: #b2c2d7;
+    --accent-face: #f4f6fa 0%, #c8d4e4 40%, #b2c2d7 48%, #9cacc1 52%, #b1c3da 90%, #e4eaf3 100%;
+    --accent-face-hover: #ffffff 0%, #d8e2f0 40%, #c4d2e4 48%, #aebdd2 52%, #c2d2e6 90%, #f0f4f8 100%;
+    --accent-face-pressed: #8e9eb4 0%, #a4b4c8 50%, #b8c6d8 100%;
+    --accent-edges: #23588a #0d4d8a #15528c #104e8b;
+    --accent-edges-pressed: #1a5ab0 #1a5ab0 #1a5ab0 #1a5ab0;
+    --accent-text-pressed: #001e3c;
 
-        --danger-text: #ffffff;
-        --danger-emboss: #5a0000;
-        --danger-bg: #e51c1c;
-        --danger-face: #e70202 0%, #e51c1c 50%, #e33b3b 100%;
-        --danger-edges: #812525 #6a2020 #a03d3d #812525;
-        --danger-text-hover: #ffffff;
-        --danger-emboss-hover: #5a0000;
-        --danger-face-hover: #ff2020 0%, #f53030 50%, #f04a4a 100%;
-        --danger-edges-hover: #9a3030 #7a2828 #b04848 #9a3030;
-        --danger-face-pressed: #b00000 0%, #c41414 55%, #d02a2a 100%;
-        --danger-edges-pressed: #4a1a1a #6b2d2d #8a4040 #4a1a1a;
+    --danger-text: #ffffff;
+    --danger-emboss: #5a0000;
+    --danger-bg: #e51c1c;
+    --danger-face: #e70202 0%, #e51c1c 50%, #e33b3b 100%;
+    --danger-edges: #812525 #6a2020 #a03d3d #812525;
+    --danger-text-hover: #ffffff;
+    --danger-emboss-hover: #5a0000;
+    --danger-face-hover: #ff2020 0%, #f53030 50%, #f04a4a 100%;
+    --danger-edges-hover: #9a3030 #7a2828 #b04848 #9a3030;
+    --danger-face-pressed: #b00000 0%, #c41414 55%, #d02a2a 100%;
+    --danger-edges-pressed: #4a1a1a #6b2d2d #8a4040 #4a1a1a;
 
-        --field-text: #001e3c;
-        --field-bg: #eef2f7;
-        --field-shadow: #00000030 0 2dp 4dp 0 inset;
-        --highlight: #1a5ab0;
-        --selection-text: #ffffff;
-        --selection-bg: #3273b9;
+    --field-text: #001e3c;
+    --field-bg: #eef2f7;
+    --field-shadow: #00000030 0 2dp 4dp 0 inset;
+    --highlight: #1a5ab0;
+    --selection-text: #ffffff;
+    --selection-bg: #3273b9;
 
-        --badge-face: #a8ccf0, #5a92d0;
+    --badge-face: #a8ccf0, #5a92d0;
 
-        --scroll-track: #8a9ab060;
-        --scroll-bar: #3273b980;
-        --scroll-bar-hover: #3273b9b0;
-        --scroll-bar-pressed: #1a5ab0;
+    --scroll-track: #8a9ab060;
+    --scroll-bar: #3273b980;
+    --scroll-bar-hover: #3273b9b0;
+    --scroll-bar-pressed: #1a5ab0;
 
-        --rim: #3273b9;
-        --rim-bg: #f2f2f2;
-        --rim-shadow: none;
+    --rim: #3273b9;
+    --rim-bg: #f2f2f2;
+    --rim-shadow: none;
 
-        --text-bright: #001e3c;
-        --text-reading: #10263f;
-        --text-readout: #001e3c;
-        --text-entry: #142c48;
-        --text-soft: #142c48;
-        --text-profile-line: #1e3654;
-        --text-dialog-detail: #1e3654;
-        --text-count: #2a4a70;
-        --text-detail: #1e3654;
-        --text-subtitle: #2a4a70;
-        --text-dim: #4a6080;
-        --text-faint: #5a7090;
-        --text-warm: #0a3a80;
+    --text-bright: #001e3c;
+    --text-reading: #10263f;
+    --text-readout: #001e3c;
+    --text-entry: #142c48;
+    --text-soft: #142c48;
+    --text-profile-line: #1e3654;
+    --text-dialog-detail: #1e3654;
+    --text-count: #2a4a70;
+    --text-detail: #1e3654;
+    --text-subtitle: #2a4a70;
+    --text-dim: #4a6080;
+    --text-faint: #5a7090;
+    --text-warm: #0a3a80;
 
-        --accent-fill: #7aa8dc;
-        --badge-text: #ffffff;
-        --good: #1a7a3a;
-        --fair: #8a6a00;
-        --poor: #b02a2a;
-        --neutral-mark: #6a7f9a;
-        --info: #1f4f9a;
-        --warning: #b08a10;
-        --live: #006428;
-        --live-emboss: #ffffff60;
+    --accent-fill: #7aa8dc;
+    --badge-text: #ffffff;
+    --good: #1a7a3a;
+    --fair: #8a6a00;
+    --poor: #b02a2a;
+    --neutral-mark: #6a7f9a;
+    --info: #1f4f9a;
+    --warning: #b08a10;
+    --live: #006428;
+    --live-emboss: #ffffff60;
 
-        --tile-bg: #b8c5d6d0;
-        --hover-bg: #ffffff50;
-        --hover-bg-faint: #ffffff30;
-        --row-hover-bg: #c4d0e0d8;
-        --selected-bg: #ffffff60;
-        --divider: #00204030;
-        --divider-strong: #00204040;
-        --divider-faint: #00204020;
+    --tile-bg: #b8c5d6d0;
+    --hover-bg: #ffffff50;
+    --hover-bg-faint: #ffffff30;
+    --row-hover-bg: #c4d0e0d8;
+    --selected-bg: #ffffff60;
+    --divider: #00204030;
+    --divider-strong: #00204040;
+    --divider-faint: #00204020;
 
-        --picture-bg: #8a9ab0;
-        --empty-face: #c4d0e0, #98a8bf;
-        --placeholder-image: #6a7f9a;
+    --picture-bg: #8a9ab0;
+    --empty-face: #c4d0e0, #98a8bf;
+    --placeholder-image: #6a7f9a;
 
-        --error-text: #b02a2a;
-        --error-soft-bg: #f2d0d0;
-        --error-card-text: #6a1018;
-        --error-card-bg: #f4d4d6;
-        --error-card-edges: #f8e4e4 #c07070 #a85050 #f0dada;
-        --caution-bg: #ffffff60;
+    --error-text: #b02a2a;
+    --error-soft-bg: #f2d0d0;
+    --error-card-text: #6a1018;
+    --error-card-bg: #f4d4d6;
+    --error-card-edges: #f8e4e4 #c07070 #a85050 #f0dada;
+    --caution-bg: #ffffff60;
 
-        --foot-bg: #3d3d3d;
-        --foot-edge: #455198;
-        --banner-face: #dfe7f2, #b2c2d7;
-        --banner-edges: #f4f6fa #3273b9 #23588a #e4eaf3;
-        --sale-bg: #d4ecc8;
-        --sale-text: #1e5a1a;
+    --foot-bg: #3d3d3d;
+    --foot-edge: #455198;
+    --banner-face: #dfe7f2, #b2c2d7;
+    --banner-edges: #f4f6fa #3273b9 #23588a #e4eaf3;
+    --sale-bg: #d4ecc8;
+    --sale-text: #1e5a1a;
 
-        --chat-bg: #e8edf4a0;
-        --chat-name: #1f4f9a;
-        --chat-self-name: #6a3aa8;
-        --chat-object-name: #1a6a5a;
-        --chat-object-text: #3a5550;
-        --chat-owner: #8a6a00;
-        --chat-owner-bg: #f0c04030;
-        --friend: #6a3aa8;
-        --friend-edge: #6a3aa860;
-        --online: #1a8a3a;
-        --offline: #6a7890;
-        --voice-idle: #6a7f9a;
-        --voice-muted: #b02a2a;
+    --chat-bg: #e8edf4a0;
+    --chat-name: #1f4f9a;
+    --chat-self-name: #6a3aa8;
+    --chat-object-name: #1a6a5a;
+    --chat-object-text: #3a5550;
+    --chat-owner: #8a6a00;
+    --chat-owner-bg: #f0c04030;
+    --friend: #6a3aa8;
+    --friend-edge: #6a3aa860;
+    --online: #1a8a3a;
+    --offline: #6a7890;
+    --voice-idle: #6a7f9a;
+    --voice-muted: #b02a2a;
 
-        --critical-bg: #f0c8c8;
-        --notice-mark: #6a7f9a;
-        --pinned-edges: #3273b990 #00204040 #00204050 #3273b970;
-    }
+    --critical-bg: #f0c8c8;
+    --notice-mark: #6a7f9a;
+    --pinned-edges: #3273b990 #00204040 #00204050 #3273b970;
 }
 
 /* Flat: charcoal outlined in grey, no gradients, bevels or shadows; its
    keys plain grey slabs, the chosen one lighter; links in soft blue. */
-@media (theme: flat)
+.theme-flat
 {
-    body
-    {
-        --text: #e6e6e6;
-        --text-muted: #a8a8a8;
-        --text-label: #bfbfbf;
-        --text-title: #bfbfbf;
+    --text: #e6e6e6;
+    --text-muted: #a8a8a8;
+    --text-label: #bfbfbf;
+    --text-title: #bfbfbf;
 
-        --frame-bg: #2b2b2b;
-        --frame-face: #2b2b2b 0%, #2b2b2b 100%;
-        --frame-edges: #5f5f5f #5f5f5f #5f5f5f #5f5f5f;
-        --frame-emboss: #00000000;
+    --frame-bg: #2b2b2b;
+    --frame-face: #2b2b2b 0%, #2b2b2b 100%;
+    --frame-edges: #5f5f5f #5f5f5f #5f5f5f #5f5f5f;
+    --frame-emboss: #00000000;
 
-        --inset-bg: #2b2b2b;
-        --inset-face: #2b2b2b 0%, #2b2b2b 100%;
-        --inset-edges: #5f5f5f #5f5f5f #5f5f5f #5f5f5f;
-        --inset-shadow: none;
+    --inset-bg: #2b2b2b;
+    --inset-face: #2b2b2b 0%, #2b2b2b 100%;
+    --inset-edges: #5f5f5f #5f5f5f #5f5f5f #5f5f5f;
+    --inset-shadow: none;
 
-        --card-bg: #353535;
-        --card-edges: #3f3f3f #3f3f3f #3f3f3f #3f3f3f;
-        --card-shadow: none;
+    --card-bg: #353535;
+    --card-edges: #3f3f3f #3f3f3f #3f3f3f #3f3f3f;
+    --card-shadow: none;
 
-        --well-bg: #2b2b2b;
-        --well-face: #2b2b2b, #2b2b2b;
-        --well-edges: #2b2b2b #2b2b2b #2b2b2b #2b2b2b;
-        --well-shadow: none;
+    --well-bg: #2b2b2b;
+    --well-face: #2b2b2b, #2b2b2b;
+    --well-edges: #2b2b2b #2b2b2b #2b2b2b #2b2b2b;
+    --well-shadow: none;
 
-        --sunk-bg: #222222c0;
-        --sunk-edges: #3a3a3a #3a3a3a #3a3a3a #3a3a3a;
-        --sunk-shadow: none;
+    --sunk-bg: #222222c0;
+    --sunk-edges: #3a3a3a #3a3a3a #3a3a3a #3a3a3a;
+    --sunk-shadow: none;
 
-        --key-text: #e6e6e6;
-        --key-text-on: #ffffff;
-        --key-emboss: #00000000;
-        --key-bg: #424242;
-        --key-face: #424242 0%, #424242 100%;
-        --key-face-hover: #4e4e4e 0%, #4e4e4e 100%;
-        --key-face-pressed: #5a5a5a 0%, #5a5a5a 100%;
-        --key-edges: #424242 #424242 #424242 #424242;
-        --key-edges-pressed: #5a5a5a #5a5a5a #5a5a5a #5a5a5a;
-        --key-shadow: none;
+    --key-text: #e6e6e6;
+    --key-text-on: #ffffff;
+    --key-emboss: #00000000;
+    --key-bg: #424242;
+    --key-face: #424242 0%, #424242 100%;
+    --key-face-hover: #4e4e4e 0%, #4e4e4e 100%;
+    --key-face-pressed: #5a5a5a 0%, #5a5a5a 100%;
+    --key-edges: #424242 #424242 #424242 #424242;
+    --key-edges-pressed: #5a5a5a #5a5a5a #5a5a5a #5a5a5a;
+    --key-shadow: none;
 
-        --key-off-text: #707070;
-        --key-off-bg: #333333;
-        --key-off-edge: #333333;
+    --key-off-text: #707070;
+    --key-off-bg: #333333;
+    --key-off-edge: #333333;
 
-        --accent-emboss: #00000000;
-        --accent-bg: #424242;
-        --accent-face: #424242 0%, #424242 100%;
-        --accent-face-hover: #4e4e4e 0%, #4e4e4e 100%;
-        --accent-face-pressed: #5a5a5a 0%, #5a5a5a 100%;
-        --accent-edges: #424242 #424242 #424242 #424242;
-        --accent-edges-pressed: #5a5a5a #5a5a5a #5a5a5a #5a5a5a;
-        --accent-text-pressed: #ffffff;
+    --accent-emboss: #00000000;
+    --accent-bg: #424242;
+    --accent-face: #424242 0%, #424242 100%;
+    --accent-face-hover: #4e4e4e 0%, #4e4e4e 100%;
+    --accent-face-pressed: #5a5a5a 0%, #5a5a5a 100%;
+    --accent-edges: #424242 #424242 #424242 #424242;
+    --accent-edges-pressed: #5a5a5a #5a5a5a #5a5a5a #5a5a5a;
+    --accent-text-pressed: #ffffff;
 
-        --danger-text: #ffffff;
-        --danger-emboss: #00000000;
-        --danger-bg: #e51d1d;
-        --danger-face: #e70101 0%, #e51d1d 50%, #e33c3c 100%;
-        --danger-edges: #e70101 #e51d1d #e33c3c #e51d1d;
-        --danger-text-hover: #ffffff;
-        --danger-emboss-hover: #00000000;
-        --danger-face-hover: #ff2020 0%, #f53030 50%, #f04a4a 100%;
-        --danger-edges-hover: #ff2020 #f53030 #f04a4a #f53030;
-        --danger-face-pressed: #b00000 0%, #c41414 55%, #d02a2a 100%;
-        --danger-edges-pressed: #b00000 #c41414 #d02a2a #c41414;
+    --danger-text: #ffffff;
+    --danger-emboss: #00000000;
+    --danger-bg: #e51d1d;
+    --danger-face: #e70101 0%, #e51d1d 50%, #e33c3c 100%;
+    --danger-edges: #e70101 #e51d1d #e33c3c #e51d1d;
+    --danger-text-hover: #ffffff;
+    --danger-emboss-hover: #00000000;
+    --danger-face-hover: #ff2020 0%, #f53030 50%, #f04a4a 100%;
+    --danger-edges-hover: #ff2020 #f53030 #f04a4a #f53030;
+    --danger-face-pressed: #b00000 0%, #c41414 55%, #d02a2a 100%;
+    --danger-edges-pressed: #b00000 #c41414 #d02a2a #c41414;
 
-        --field-text: #ffffff;
-        --field-bg: #1f1f1f;
-        --field-shadow: none;
-        --highlight: #8ab4f8;
-        --selection-text: #ffffff;
-        --selection-bg: #4a6a9a;
+    --field-text: #ffffff;
+    --field-bg: #1f1f1f;
+    --field-shadow: none;
+    --highlight: #8ab4f8;
+    --selection-text: #ffffff;
+    --selection-bg: #4a6a9a;
 
-        --badge-face: #4a4a4a, #4a4a4a;
+    --badge-face: #4a4a4a, #4a4a4a;
 
-        --scroll-track: #1f1f1f;
-        --scroll-bar: #5f5f5f;
-        --scroll-bar-hover: #7a7a7a;
-        --scroll-bar-pressed: #9a9a9a;
+    --scroll-track: #1f1f1f;
+    --scroll-bar: #5f5f5f;
+    --scroll-bar-hover: #7a7a7a;
+    --scroll-bar-pressed: #9a9a9a;
 
-        --rim: #010101;
-        --rim-bg: #f2f2f2;
-        --rim-shadow: none;
+    --rim: #010101;
+    --rim-bg: #f2f2f2;
+    --rim-shadow: none;
 
-        --text-bright: #ffffff;
-        --text-reading: #e8e8e8;
-        --text-readout: #bfbfbf;
-        --text-entry: #d8d8d8;
-        --text-soft: #d8d8d8;
-        --text-profile-line: #cfcfcf;
-        --text-dialog-detail: #cccccc;
-        --text-count: #b0b0b0;
-        --text-detail: #c8c8c8;
-        --text-subtitle: #a8a8a8;
-        --text-dim: #9a9a9a;
-        --text-faint: #858585;
-        --text-warm: #b4d0fb;
+    --text-bright: #ffffff;
+    --text-reading: #e8e8e8;
+    --text-readout: #bfbfbf;
+    --text-entry: #d8d8d8;
+    --text-soft: #d8d8d8;
+    --text-profile-line: #cfcfcf;
+    --text-dialog-detail: #cccccc;
+    --text-count: #b0b0b0;
+    --text-detail: #c8c8c8;
+    --text-subtitle: #a8a8a8;
+    --text-dim: #9a9a9a;
+    --text-faint: #858585;
+    --text-warm: #b4d0fb;
 
-        --accent-fill: #4a6a9a;
-        --live: #00ff00;
-        --live-emboss: #00000000;
+    --accent-fill: #4a6a9a;
+    --live: #00ff00;
+    --live-emboss: #00000000;
 
-        --tile-bg: #353535;
-        --hover-bg: #ffffff10;
-        --hover-bg-faint: #ffffff08;
-        --row-hover-bg: #3d3d3d;
-        --selected-bg: #ffffff1a;
+    --tile-bg: #353535;
+    --hover-bg: #ffffff10;
+    --hover-bg-faint: #ffffff08;
+    --row-hover-bg: #3d3d3d;
+    --selected-bg: #ffffff1a;
 
-        --picture-bg: #1f1f1f;
-        --empty-face: #3a3a3a, #2b2b2b;
-        --placeholder-image: #707070;
+    --picture-bg: #1f1f1f;
+    --empty-face: #3a3a3a, #2b2b2b;
+    --placeholder-image: #707070;
 
-        --error-soft-bg: #3a2424;
-        --caution-bg: #1f1f1f80;
+    --error-soft-bg: #3a2424;
+    --caution-bg: #1f1f1f80;
 
-        --foot-bg: #3d3d3d;
-        --foot-edge: #5f5f5f;
-        --banner-face: #424242, #424242;
-        --banner-edges: #5f5f5f #5f5f5f #5f5f5f #5f5f5f;
-        --sale-bg: #2a3426;
+    --foot-bg: #3d3d3d;
+    --foot-edge: #5f5f5f;
+    --banner-face: #424242, #424242;
+    --banner-edges: #5f5f5f #5f5f5f #5f5f5f #5f5f5f;
+    --sale-bg: #2a3426;
 
-        --chat-bg: #222222a0;
-        --critical-bg: #4a2020c8;
-        --pinned-edges: #8ab4f890 #3f3f3f #3f3f3f #8ab4f870;
-    }
+    --chat-bg: #222222a0;
+    --critical-bg: #4a2020c8;
+    --pinned-edges: #8ab4f890 #3f3f3f #3f3f3f #8ab4f870;
 }
 
 /* Empyrean: the highest heaven. A violet-to-midnight nebula gilded along
@@ -548,169 +535,166 @@
    in from its rim; keys of gold leaf (the main menu's tabs) and pearl;
    violet glass cards with gold hairlines; starlight text, gold headings,
    links in celestial cyan, and a gold halo around every picture. */
-@media (theme: empyrean)
+.theme-empyrean
 {
-    body
-    {
-        --text: #f3eeff;
-        --text-muted: #b9aedc;
-        --text-label: #e9c77b;
-        --text-title: #ffe9b0;
+    --text: #f3eeff;
+    --text-muted: #b9aedc;
+    --text-label: #e9c77b;
+    --text-title: #ffe9b0;
 
-        --frame-bg: #150b38;
-        --frame-face: #4a2296 0%, #2a1366 25%, #120a36 60%, #2a0f52 85%, #4a1a6a 100%;
-        --frame-edges: #f3d58a #6a4bc4 #3a2280 #e0b860;
-        --frame-emboss: #8a5cff;
+    --frame-bg: #150b38;
+    --frame-face: #4a2296 0%, #2a1366 25%, #120a36 60%, #2a0f52 85%, #4a1a6a 100%;
+    --frame-edges: #f3d58a #6a4bc4 #3a2280 #e0b860;
+    --frame-emboss: #8a5cff;
 
-        --inset-bg: #120a33;
-        --inset-face: #08051e 0%, #120b3a 40%, #26126a 75%, #52287e 100%;
-        --inset-edges: #07041a #b48cff #f0cf80 #0a0622;
-        --inset-shadow: #7ff0ff30 0 24dp 48dp -12dp inset, #b48cff48 0 0 26dp 4dp inset;
+    --inset-bg: #120a33;
+    --inset-face: #08051e 0%, #120b3a 40%, #26126a 75%, #52287e 100%;
+    --inset-edges: #07041a #b48cff #f0cf80 #0a0622;
+    --inset-shadow: #7ff0ff30 0 24dp 48dp -12dp inset, #b48cff48 0 0 26dp 4dp inset;
 
-        --card-bg: #2a1a62b8;
-        --card-edges: #f3d58aa0 #3a2280a0 #2a1866b0 #d9b46690;
-        --card-shadow: #b48cff55 0 0 18dp 2dp, #f6d77a22 0 0 4dp 0;
+    --card-bg: #2a1a62b8;
+    --card-edges: #f3d58aa0 #3a2280a0 #2a1866b0 #d9b46690;
+    --card-shadow: #b48cff55 0 0 18dp 2dp, #f6d77a22 0 0 4dp 0;
 
-        --well-bg: #07041a;
-        --well-face: #050314, #140b38;
-        --well-edges: #030210 #7a5ad8 #c9a8ff #05031a;
-        --well-shadow: #7f5cff50 0 0 8dp 1dp inset;
+    --well-bg: #07041a;
+    --well-face: #050314, #140b38;
+    --well-edges: #030210 #7a5ad8 #c9a8ff #05031a;
+    --well-shadow: #7f5cff50 0 0 8dp 1dp inset;
 
-        --sunk-bg: #0b0626c8;
-        --sunk-edges: #05031a #7a5ad8 #b896ff #08051f;
-        --sunk-shadow: #00000090 0 3dp 8dp 0 inset;
+    --sunk-bg: #0b0626c8;
+    --sunk-edges: #05031a #7a5ad8 #b896ff #08051f;
+    --sunk-shadow: #00000090 0 3dp 8dp 0 inset;
 
-        --key-text: #2a1660;
-        --key-text-on: #6a2fd8;
-        --key-emboss: #ffffffa0;
-        --key-bg: #e4dcff;
-        --key-face: #ffffff 0%, #ece4ff 30%, #d4c8f8 60%, #bfe9f4 100%;
-        --key-face-hover: #ffffff 0%, #f6f0ff 30%, #e2d8ff 60%, #cff4ff 100%;
-        --key-face-pressed: #b6a6e8 0%, #ccc0f4 55%, #e0d8ff 100%;
-        --key-edges: #ffffff #8a74d0 #6a54b8 #f4eeff;
-        --key-edges-pressed: #6a54b8 #e4dcff #ffffff #7a64c4;
-        --key-shadow: #c9b6ff60 0 0 10dp 1dp;
+    --key-text: #2a1660;
+    --key-text-on: #6a2fd8;
+    --key-emboss: #ffffffa0;
+    --key-bg: #e4dcff;
+    --key-face: #ffffff 0%, #ece4ff 30%, #d4c8f8 60%, #bfe9f4 100%;
+    --key-face-hover: #ffffff 0%, #f6f0ff 30%, #e2d8ff 60%, #cff4ff 100%;
+    --key-face-pressed: #b6a6e8 0%, #ccc0f4 55%, #e0d8ff 100%;
+    --key-edges: #ffffff #8a74d0 #6a54b8 #f4eeff;
+    --key-edges-pressed: #6a54b8 #e4dcff #ffffff #7a64c4;
+    --key-shadow: #c9b6ff60 0 0 10dp 1dp;
 
-        --key-off-text: #8a7cb8;
-        --key-off-bg: #2a1d5a;
-        --key-off-edge: #3a2c70;
+    --key-off-text: #8a7cb8;
+    --key-off-bg: #2a1d5a;
+    --key-off-edge: #3a2c70;
 
-        --accent-emboss: #fff3c890;
-        --accent-bg: #e8b84a;
-        --accent-face: #fff4c8 0%, #f6d77a 30%, #e2ad3c 62%, #f3cf72 85%, #fff0b8 100%;
-        --accent-face-hover: #fffbe2 0%, #ffe49a 30%, #f0c050 62%, #ffdf8a 85%, #fff8d0 100%;
-        --accent-face-pressed: #b07c1c 0%, #d29a30 50%, #e8b84a 100%;
-        --accent-edges: #fffbe6 #a8741a #7a5210 #ffeeb0;
-        --accent-edges-pressed: #6a440c #f0c050 #fff0b8 #7a5210;
-        --accent-text-pressed: #1c0c48;
+    --accent-emboss: #fff3c890;
+    --accent-bg: #e8b84a;
+    --accent-face: #fff4c8 0%, #f6d77a 30%, #e2ad3c 62%, #f3cf72 85%, #fff0b8 100%;
+    --accent-face-hover: #fffbe2 0%, #ffe49a 30%, #f0c050 62%, #ffdf8a 85%, #fff8d0 100%;
+    --accent-face-pressed: #b07c1c 0%, #d29a30 50%, #e8b84a 100%;
+    --accent-edges: #fffbe6 #a8741a #7a5210 #ffeeb0;
+    --accent-edges-pressed: #6a440c #f0c050 #fff0b8 #7a5210;
+    --accent-text-pressed: #1c0c48;
 
-        --danger-text: #ffe8f0;
-        --danger-emboss: #4a0a2a;
-        --danger-bg: #8a3a6a;
-        --danger-face: #c7709e 0%, #9a4478 50%, #7a2e60 100%;
-        --danger-edges: #f4c0dc #5a1a44 #44102f #e8a8c8;
-        --danger-text-hover: #ffffff;
-        --danger-emboss-hover: #5a0020;
-        --danger-face-hover: #ff6a9a 0%, #e0306a 50%, #b8184a 100%;
-        --danger-edges-hover: #ffc0d4 #8a1038 #600826 #ff90b0;
-        --danger-face-pressed: #90103a 0%, #b81c4c 55%, #d83a66 100%;
-        --danger-edges-pressed: #50061e #e04a78 #ff9ab8 #70102e;
+    --danger-text: #ffe8f0;
+    --danger-emboss: #4a0a2a;
+    --danger-bg: #8a3a6a;
+    --danger-face: #c7709e 0%, #9a4478 50%, #7a2e60 100%;
+    --danger-edges: #f4c0dc #5a1a44 #44102f #e8a8c8;
+    --danger-text-hover: #ffffff;
+    --danger-emboss-hover: #5a0020;
+    --danger-face-hover: #ff6a9a 0%, #e0306a 50%, #b8184a 100%;
+    --danger-edges-hover: #ffc0d4 #8a1038 #600826 #ff90b0;
+    --danger-face-pressed: #90103a 0%, #b81c4c 55%, #d83a66 100%;
+    --danger-edges-pressed: #50061e #e04a78 #ff9ab8 #70102e;
 
-        --field-text: #fff6dc;
-        --field-bg: #0a0624;
-        --field-shadow: #000000a0 0 2dp 6dp 0 inset;
-        --highlight: #7ff0ff;
-        --selection-text: #1c0c48;
-        --selection-bg: #f6d77a;
+    --field-text: #fff6dc;
+    --field-bg: #0a0624;
+    --field-shadow: #000000a0 0 2dp 6dp 0 inset;
+    --highlight: #7ff0ff;
+    --selection-text: #1c0c48;
+    --selection-bg: #f6d77a;
 
-        --badge-face: #9a6cff, #5a2fc0;
+    --badge-face: #9a6cff, #5a2fc0;
 
-        --scroll-track: #07041a80;
-        --scroll-bar: #b48cff70;
-        --scroll-bar-hover: #c9a8ffa0;
-        --scroll-bar-pressed: #f6d77a;
+    --scroll-track: #07041a80;
+    --scroll-bar: #b48cff70;
+    --scroll-bar-hover: #c9a8ffa0;
+    --scroll-bar-pressed: #f6d77a;
 
-        --rim: #f3d58a;
-        --rim-bg: #1b0f48;
-        --rim-shadow: #ffe9a0a0 0 0 18dp 4dp, #b48cff60 0 0 34dp 6dp;
+    --rim: #f3d58a;
+    --rim-bg: #1b0f48;
+    --rim-shadow: #ffe9a0a0 0 0 18dp 4dp, #b48cff60 0 0 34dp 6dp;
 
-        --text-bright: #fffaf0;
-        --text-reading: #f6f0ff;
-        --text-readout: #e9c77b;
-        --text-entry: #e8e0ff;
-        --text-soft: #e4dcff;
-        --text-profile-line: #ddd4fa;
-        --text-dialog-detail: #d8d0f4;
-        --text-count: #f0d890;
-        --text-detail: #d4ccf0;
-        --text-subtitle: #c4b4f0;
-        --text-dim: #a698d4;
-        --text-faint: #8c7ec0;
-        --text-warm: #c4fbff;
+    --text-bright: #fffaf0;
+    --text-reading: #f6f0ff;
+    --text-readout: #e9c77b;
+    --text-entry: #e8e0ff;
+    --text-soft: #e4dcff;
+    --text-profile-line: #ddd4fa;
+    --text-dialog-detail: #d8d0f4;
+    --text-count: #f0d890;
+    --text-detail: #d4ccf0;
+    --text-subtitle: #c4b4f0;
+    --text-dim: #a698d4;
+    --text-faint: #8c7ec0;
+    --text-warm: #c4fbff;
 
-        --accent-fill: #8a5cff;
-        --badge-text: #1c0c48;
-        --good: #7ff0c0;
-        --fair: #f6d77a;
-        --poor: #ff8aa8;
-        --neutral-mark: #a698d4;
-        --info: #7ff0ff;
-        --warning: #f6d77a;
-        --live: #8dffc8;
-        --live-emboss: #0a3a2a;
+    --accent-fill: #8a5cff;
+    --badge-text: #1c0c48;
+    --good: #7ff0c0;
+    --fair: #f6d77a;
+    --poor: #ff8aa8;
+    --neutral-mark: #a698d4;
+    --info: #7ff0ff;
+    --warning: #f6d77a;
+    --live: #8dffc8;
+    --live-emboss: #0a3a2a;
 
-        --tile-bg: #24155ac8;
-        --hover-bg: #c9a8ff1c;
-        --hover-bg-faint: #c9a8ff0c;
-        --row-hover-bg: #34207ad8;
-        --selected-bg: #f6d77a24;
-        --divider: #c9a8ff26;
-        --divider-strong: #c9a8ff33;
-        --divider-faint: #c9a8ff18;
+    --tile-bg: #24155ac8;
+    --hover-bg: #c9a8ff1c;
+    --hover-bg-faint: #c9a8ff0c;
+    --row-hover-bg: #34207ad8;
+    --selected-bg: #f6d77a24;
+    --divider: #c9a8ff26;
+    --divider-strong: #c9a8ff33;
+    --divider-faint: #c9a8ff18;
 
-        --picture-bg: #0d0828;
-        --empty-face: #3a2280, #120a33;
-        --placeholder-image: #c9a8ff;
+    --picture-bg: #0d0828;
+    --empty-face: #3a2280, #120a33;
+    --placeholder-image: #c9a8ff;
 
-        --error-text: #ffb0c8;
-        --error-soft-bg: #4a1438;
-        --error-card-text: #ffe8f0;
-        --error-card-bg: #6a1a48e0;
-        --error-card-edges: #ff9ac080 #3a0a24 #2a0618 #ff8ab060;
-        --caution-bg: #0b062680;
+    --error-text: #ffb0c8;
+    --error-soft-bg: #4a1438;
+    --error-card-text: #ffe8f0;
+    --error-card-bg: #6a1a48e0;
+    --error-card-edges: #ff9ac080 #3a0a24 #2a0618 #ff8ab060;
+    --caution-bg: #0b062680;
 
-        --foot-bg: #0d0828;
-        --foot-edge: #f3d58a80;
-        --banner-face: #8a5cff, #e2ad3c;
-        --banner-edges: #fff0b8 #5a2fc0 #3a1a8a #f6d77a;
-        --sale-bg: #123a2e;
-        --sale-text: #9dffd0;
+    --foot-bg: #0d0828;
+    --foot-edge: #f3d58a80;
+    --banner-face: #8a5cff, #e2ad3c;
+    --banner-edges: #fff0b8 #5a2fc0 #3a1a8a #f6d77a;
+    --sale-bg: #123a2e;
+    --sale-text: #9dffd0;
 
-        --map-water: #0f1a5a;
-        --map-person: #7ff0c0;
-        --map-friend: #f6d77a;
+    --map-water: #0f1a5a;
+    --map-person: #7ff0c0;
+    --map-friend: #f6d77a;
 
-        --chat-bg: #0b0626a0;
-        --chat-name: #9fd8ff;
-        --chat-self-name: #e0b0ff;
-        --chat-object-name: #7ff0d0;
-        --chat-object-text: #c0d8e8;
-        --chat-owner: #f6d77a;
-        --chat-owner-bg: #f6d77a14;
-        --friend: #e0b0ff;
-        --friend-edge: #e0b0ff60;
-        --online: #7ff0c0;
-        --offline: #7a6ca8;
-        --voice-idle: #a698d4;
-        --voice-muted: #ff6a8a;
+    --chat-bg: #0b0626a0;
+    --chat-name: #9fd8ff;
+    --chat-self-name: #e0b0ff;
+    --chat-object-name: #7ff0d0;
+    --chat-object-text: #c0d8e8;
+    --chat-owner: #f6d77a;
+    --chat-owner-bg: #f6d77a14;
+    --friend: #e0b0ff;
+    --friend-edge: #e0b0ff60;
+    --online: #7ff0c0;
+    --offline: #7a6ca8;
+    --voice-idle: #a698d4;
+    --voice-muted: #ff6a8a;
 
-        --status-ok: #7ff0c0;
-        --status-major: #ffa070;
-        --status-critical: #ff5a80;
-        --status-maintenance: #8aa8ff;
-        --critical-bg: #5a1438c8;
-        --state-text: #10082a;
-        --notice-mark: #c4b4f0;
-        --pinned-edges: #f6d77a90 #3a228080 #2a186690 #f6d77a70;
-    }
+    --status-ok: #7ff0c0;
+    --status-major: #ffa070;
+    --status-critical: #ff5a80;
+    --status-maintenance: #8aa8ff;
+    --critical-bg: #5a1438c8;
+    --state-text: #10082a;
+    --notice-mark: #c4b4f0;
+    --pinned-edges: #f6d77a90 #3a228080 #2a186690 #f6d77a70;
 }

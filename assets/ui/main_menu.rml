@@ -547,12 +547,24 @@
                                 <div class="key step" data-event-click="settingStep(si, 1)">+</div>
                                 <div class="setting-unit">{{ s.unit }}</div>
                             </div>
-                            <div class="setting-control" data-if="s.kind == 'choice'">
+                            <div class="setting-control" data-if="s.kind == 'choice' &amp;&amp; !s.wide">
                                 <div class="toggle key" data-for="c, ci : s.choices" data-class-on="c.value == s.chosen"
                                      data-event-click="settingChoose(si, ci)">{{ c.label }}</div>
                             </div>
                             <div class="key reset" data-style-visibility="s.isDefault ? 'hidden' : 'visible'"
                                  data-event-click="settingReset(si)">Reset</div>
+                        </div>
+                        <div class="setting-choices" data-if="s.kind == 'choice' &amp;&amp; s.wide &amp;&amp; !s.themed">
+                            <div class="toggle key" data-for="c, ci : s.choices" data-class-on="c.value == s.chosen"
+                                 data-event-click="settingChoose(si, ci)">{{ c.label }}</div>
+                        </div>
+                        <div class="setting-choices" data-if="s.kind == 'choice' &amp;&amp; s.themed">
+                            <div class="theme-sample" data-for="c, ci : s.choices" data-class-on="c.value == s.chosen"
+                                 data-event-click="settingChoose(si, ci)">
+                                <div data-attr-class="'theme-sample-frame theme-' + c.value">
+                                    <div class="theme-sample-key">{{ c.label }}</div>
+                                </div>
+                            </div>
                         </div>
                         <div class="setting-wide" data-if="s.kind == 'text'">
                             <input type="text" class="field setting-field" data-if="!settingsHeadset"

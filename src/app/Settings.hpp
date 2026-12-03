@@ -70,8 +70,10 @@ struct SettingDefinition
     double step = 1.0;
     std::string unit{};
     int decimals = 1;
-    // Choices: those it may be.
+    // Choices: those it may be; shown each as a sample of the theme it
+    // names (themed: its class theme-VALUE, themes.rcss), not as a key.
     std::vector<SettingChoice> choices{};
+    bool themed = false;
     // Strings: the longest it may be (0: any). Ids: whether it may be none.
     size_t maxLength = 0;
     bool allowNull = true;

@@ -864,6 +864,62 @@ input.chat-field
 }
 .setting-control .toggle { padding: 7dp 14dp; }
 .setting-control .toggle + .toggle { margin-left: 8dp; }
+/* A choice with too many keys, or too long, to sit beside its label: on a
+   line of its own below, wrapping. */
+.setting-choices
+{
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    margin-top: 10dp;
+}
+.setting-choices .toggle { padding: 7dp 14dp; margin: 0 8dp 8dp 0; }
+/* A theme's sample (the Theme setting's choices): its frame with one of
+   its tabs, drawn in it (theme-NAME on the frame); the one that's on is
+   its tab chosen, and ringed in this theme's highlight. */
+.theme-sample
+{
+    padding: 3dp;
+    margin: 0 10dp 10dp 0;
+    border-radius: 16dp;
+    border: 2dp #00000000;
+    cursor: pointer;
+}
+.theme-sample:hover { border-color: var(--divider-strong); }
+.theme-sample.on { border-color: var(--highlight); }
+.theme-sample-frame
+{
+    width: 150dp;
+    padding: 14dp;
+    border-radius: 12dp;
+    border-width: 1dp;
+    border-color: var(--frame-edges);
+    background-color: var(--frame-bg);
+    decorator: linear-gradient(180deg, var(--frame-face));
+}
+.theme-sample-key
+{
+    height: 34dp;
+    line-height: 34dp;
+    text-align: center;
+    font-size: 17dp;
+    border-radius: 8dp;
+    border-width: 1dp;
+    color: var(--key-text);
+    font-effect: shadow(0 2dp var(--accent-emboss));
+    background-color: var(--accent-bg);
+    decorator: linear-gradient(180deg, var(--accent-face));
+    border-color: var(--accent-edges);
+    box-shadow: var(--key-shadow);
+}
+.theme-sample:hover .theme-sample-key { decorator: linear-gradient(180deg, var(--accent-face-hover)); }
+.theme-sample.on .theme-sample-key
+{
+    color: var(--accent-text-pressed);
+    decorator: linear-gradient(180deg, var(--accent-face-pressed));
+    border-color: var(--accent-edges-pressed);
+    box-shadow: none;
+}
 .setting-list { margin-top: 10dp; }
 .setting-list .toggle
 {
