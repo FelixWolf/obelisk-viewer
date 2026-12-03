@@ -542,3 +542,175 @@
         --pinned-edges: #8ab4f890 #3f3f3f #3f3f3f #8ab4f870;
     }
 }
+
+/* Empyrean: the highest heaven. A violet-to-midnight nebula gilded along
+   its lit edges; the page a window into the night with an aurora glowing
+   in from its rim; keys of gold leaf (the main menu's tabs) and pearl;
+   violet glass cards with gold hairlines; starlight text, gold headings,
+   links in celestial cyan, and a gold halo around every picture. */
+@media (theme: empyrean)
+{
+    body
+    {
+        --text: #f3eeff;
+        --text-muted: #b9aedc;
+        --text-label: #e9c77b;
+        --text-title: #ffe9b0;
+
+        --frame-bg: #150b38;
+        --frame-face: #4a2296 0%, #2a1366 25%, #120a36 60%, #2a0f52 85%, #4a1a6a 100%;
+        --frame-edges: #f3d58a #6a4bc4 #3a2280 #e0b860;
+        --frame-emboss: #8a5cff;
+
+        --inset-bg: #120a33;
+        --inset-face: #08051e 0%, #120b3a 40%, #26126a 75%, #52287e 100%;
+        --inset-edges: #07041a #b48cff #f0cf80 #0a0622;
+        --inset-shadow: #7ff0ff30 0 24dp 48dp -12dp inset, #b48cff48 0 0 26dp 4dp inset;
+
+        --card-bg: #2a1a62b8;
+        --card-edges: #f3d58aa0 #3a2280a0 #2a1866b0 #d9b46690;
+        --card-shadow: #b48cff55 0 0 18dp 2dp, #f6d77a22 0 0 4dp 0;
+
+        --well-bg: #07041a;
+        --well-face: #050314, #140b38;
+        --well-edges: #030210 #7a5ad8 #c9a8ff #05031a;
+        --well-shadow: #7f5cff50 0 0 8dp 1dp inset;
+
+        --sunk-bg: #0b0626c8;
+        --sunk-edges: #05031a #7a5ad8 #b896ff #08051f;
+        --sunk-shadow: #00000090 0 3dp 8dp 0 inset;
+
+        --key-text: #2a1660;
+        --key-text-on: #6a2fd8;
+        --key-emboss: #ffffffa0;
+        --key-bg: #e4dcff;
+        --key-face: #ffffff 0%, #ece4ff 30%, #d4c8f8 60%, #bfe9f4 100%;
+        --key-face-hover: #ffffff 0%, #f6f0ff 30%, #e2d8ff 60%, #cff4ff 100%;
+        --key-face-pressed: #b6a6e8 0%, #ccc0f4 55%, #e0d8ff 100%;
+        --key-edges: #ffffff #8a74d0 #6a54b8 #f4eeff;
+        --key-edges-pressed: #6a54b8 #e4dcff #ffffff #7a64c4;
+        --key-shadow: #c9b6ff60 0 0 10dp 1dp;
+
+        --key-off-text: #8a7cb8;
+        --key-off-bg: #2a1d5a;
+        --key-off-edge: #3a2c70;
+
+        --accent-emboss: #fff3c890;
+        --accent-bg: #e8b84a;
+        --accent-face: #fff4c8 0%, #f6d77a 30%, #e2ad3c 62%, #f3cf72 85%, #fff0b8 100%;
+        --accent-face-hover: #fffbe2 0%, #ffe49a 30%, #f0c050 62%, #ffdf8a 85%, #fff8d0 100%;
+        --accent-face-pressed: #b07c1c 0%, #d29a30 50%, #e8b84a 100%;
+        --accent-edges: #fffbe6 #a8741a #7a5210 #ffeeb0;
+        --accent-edges-pressed: #6a440c #f0c050 #fff0b8 #7a5210;
+        --accent-text-pressed: #1c0c48;
+
+        --danger-text: #ffe8f0;
+        --danger-emboss: #4a0a2a;
+        --danger-bg: #8a3a6a;
+        --danger-face: #c7709e 0%, #9a4478 50%, #7a2e60 100%;
+        --danger-edges: #f4c0dc #5a1a44 #44102f #e8a8c8;
+        --danger-text-hover: #ffffff;
+        --danger-emboss-hover: #5a0020;
+        --danger-face-hover: #ff6a9a 0%, #e0306a 50%, #b8184a 100%;
+        --danger-edges-hover: #ffc0d4 #8a1038 #600826 #ff90b0;
+        --danger-face-pressed: #90103a 0%, #b81c4c 55%, #d83a66 100%;
+        --danger-edges-pressed: #50061e #e04a78 #ff9ab8 #70102e;
+
+        --field-text: #fff6dc;
+        --field-bg: #0a0624;
+        --field-shadow: #000000a0 0 2dp 6dp 0 inset;
+        --highlight: #7ff0ff;
+        --selection-text: #1c0c48;
+        --selection-bg: #f6d77a;
+
+        --badge-face: #9a6cff, #5a2fc0;
+
+        --scroll-track: #07041a80;
+        --scroll-bar: #b48cff70;
+        --scroll-bar-hover: #c9a8ffa0;
+        --scroll-bar-pressed: #f6d77a;
+
+        --rim: #f3d58a;
+        --rim-bg: #1b0f48;
+        --rim-shadow: #ffe9a0a0 0 0 18dp 4dp, #b48cff60 0 0 34dp 6dp;
+
+        --text-bright: #fffaf0;
+        --text-reading: #f6f0ff;
+        --text-readout: #e9c77b;
+        --text-entry: #e8e0ff;
+        --text-soft: #e4dcff;
+        --text-profile-line: #ddd4fa;
+        --text-dialog-detail: #d8d0f4;
+        --text-count: #f0d890;
+        --text-detail: #d4ccf0;
+        --text-subtitle: #c4b4f0;
+        --text-dim: #a698d4;
+        --text-faint: #8c7ec0;
+        --text-warm: #c4fbff;
+
+        --accent-fill: #8a5cff;
+        --badge-text: #1c0c48;
+        --good: #7ff0c0;
+        --fair: #f6d77a;
+        --poor: #ff8aa8;
+        --neutral-mark: #a698d4;
+        --info: #7ff0ff;
+        --warning: #f6d77a;
+        --live: #8dffc8;
+        --live-emboss: #0a3a2a;
+
+        --tile-bg: #24155ac8;
+        --hover-bg: #c9a8ff1c;
+        --hover-bg-faint: #c9a8ff0c;
+        --row-hover-bg: #34207ad8;
+        --selected-bg: #f6d77a24;
+        --divider: #c9a8ff26;
+        --divider-strong: #c9a8ff33;
+        --divider-faint: #c9a8ff18;
+
+        --picture-bg: #0d0828;
+        --empty-face: #3a2280, #120a33;
+        --placeholder-image: #c9a8ff;
+
+        --error-text: #ffb0c8;
+        --error-soft-bg: #4a1438;
+        --error-card-text: #ffe8f0;
+        --error-card-bg: #6a1a48e0;
+        --error-card-edges: #ff9ac080 #3a0a24 #2a0618 #ff8ab060;
+        --caution-bg: #0b062680;
+
+        --foot-bg: #0d0828;
+        --foot-edge: #f3d58a80;
+        --banner-face: #8a5cff, #e2ad3c;
+        --banner-edges: #fff0b8 #5a2fc0 #3a1a8a #f6d77a;
+        --sale-bg: #123a2e;
+        --sale-text: #9dffd0;
+
+        --map-water: #0f1a5a;
+        --map-person: #7ff0c0;
+        --map-friend: #f6d77a;
+
+        --chat-bg: #0b0626a0;
+        --chat-name: #9fd8ff;
+        --chat-self-name: #e0b0ff;
+        --chat-object-name: #7ff0d0;
+        --chat-object-text: #c0d8e8;
+        --chat-owner: #f6d77a;
+        --chat-owner-bg: #f6d77a14;
+        --friend: #e0b0ff;
+        --friend-edge: #e0b0ff60;
+        --online: #7ff0c0;
+        --offline: #7a6ca8;
+        --voice-idle: #a698d4;
+        --voice-muted: #ff6a8a;
+
+        --status-ok: #7ff0c0;
+        --status-major: #ffa070;
+        --status-critical: #ff5a80;
+        --status-maintenance: #8aa8ff;
+        --critical-bg: #5a1438c8;
+        --state-text: #10082a;
+        --notice-mark: #c4b4f0;
+        --pinned-edges: #f6d77a90 #3a228080 #2a186690 #f6d77a70;
+    }
+}

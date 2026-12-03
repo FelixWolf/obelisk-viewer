@@ -5492,6 +5492,15 @@ void App::objectMessage(const InstantMessages::FromObject& m)
 
 void App::say(std::string_view typed)
 {
+    // The easter egg (ViewerSettings.hpp); said all the same.
+    if(findsEmpyrean(typed))
+    {
+        log::info("and there was light: the Empyrean theme");
+        settings_->set(setting::kEmpyreanFound, true);
+        settings_->set(setting::kTheme, std::string(kEmpyrean));
+        localChat_.handle(ChatSource::System, ChatType::Normal, 1, Uuid(), Uuid(), "Empyrean",
+                          "And there was light.", nullptr, LocalChat::Clock::now());
+    }
     // "/5 text": on channel 5 (as the official chat bar).
     if(const auto input = parseChatInput(typed); input && session_)
     {
@@ -6628,6 +6637,13 @@ void App::updateMainMenu()
     {
         const std::string& page = mainMenu_->settings().pageName();
         const SettingDefinition* mic = settings_->definition(setting::kMicrophone.name);
+        const SettingDefinition* theme = settings_->definition(setting::kTheme.name);
+        if(theme && page == theme->page)
+        {
+            mainMenu_->settings().setList(theme->name,
+                                          shownThemes(*theme, settings_->get(setting::kEmpyreanFound),
+                                                      settings_->get(setting::kTheme)));
+        }
         if(mic && page == mic->page)
         {
             microphones_->update(static_cast<double>(SDL_GetTicks()) / 1000.0);
