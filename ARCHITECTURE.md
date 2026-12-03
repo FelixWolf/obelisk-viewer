@@ -972,7 +972,11 @@ viewer runs.
   colours). A theme is a `@media (theme: NAME)` block in `themes.rcss`
   (linked after `theme.rcss`) setting the palette again; the
   `interface.theme` setting picks one (`Gui::setTheme`: every page's
-  context, at once, and pages made later). Only built-in themes.
+  context, at once, and pages made later). Only built-in themes. One is
+  an easter egg: Empyrean isn't on the Settings tab (`shownThemes`, by
+  `SettingsView::setList`) until "Let there be light" is said in nearby
+  chat (`findsEmpyrean`, in `App::say`; it's still said), which switches
+  to it and keeps it listed (`interface.empyrean`).
 - Data reaches pages through RmlUi's data models (bound C++ values, made
   dirty when they change); a data model goes on an element inside the
   body, not the body itself, or `data-for` isn't expanded.

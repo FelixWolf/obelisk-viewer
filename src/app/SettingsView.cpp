@@ -191,7 +191,8 @@ void SettingsView::build()
         {
             row.choices.push_back({c.value, c.label});
         }
-        if(const auto list = lists_.find(d.name); d.listed && list != lists_.end())
+        if(const auto list = lists_.find(d.name);
+           (d.listed || d.type == SettingType::Choice) && list != lists_.end())
         {
             row.choices = list->second;
         }
