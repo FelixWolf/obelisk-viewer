@@ -1,9 +1,13 @@
 #pragma once
 
-// Moves our avatar: W/S and the up/down arrows walk forward and back, A/D
-// and left/right turn (with Shift, step sideways), E / Page Up and Q, C /
-// Page Down go up and down, Home toggles flying. The simulator does the moving; we send it control
-// flags and the direction the body faces (Session::setControls).
+// Moves our avatar by the keys (Bindings.hpp; by default the official
+// viewer's: W/S and the up/down arrows walk forward and back, A/D and
+// left/right turn, with Shift stepping sideways, E / Page Up and Q, C /
+// Page Down go up and down, Home toggles flying). The simulator does the
+// moving; we send it control flags and the direction the body faces
+// (Session::setControls).
+
+#include "Bindings.hpp"
 
 #include "viewer/protocol/MessageTypes.hpp"
 
@@ -20,6 +24,7 @@ class AgentController
 {
 public:
     void handleEvent(const SDL_Event& event);
+    void setKeys(const KeyBindings& keys) { keys_ = keys; }
     // Reads held keys (unless `keyboardFree` is false) and turns the body.
     void update(float seconds, bool keyboardFree);
 
@@ -71,6 +76,7 @@ private:
     uint32_t remoteFlags() const;
 
     float yaw_ = 0.0f;
+    KeyBindings keys_;
     bool flying_ = false;
     float standUpFor_ = 0.0f; // seconds the stand up flag is still sent
     float sitGroundFor_ = 0.0f;

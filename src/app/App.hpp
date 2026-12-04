@@ -999,6 +999,24 @@ private:
     std::unordered_map<Uuid, std::chrono::steady_clock::time_point> appearanceDue_;
     std::chrono::steady_clock::time_point nextAppearanceCheck_{};
     AgentController agent_;
+    // The keys (keys.*) and the controllers' layout (vr.handedness, the
+    // free inputs: vr.button_a and the rest).
+    KeyBindings keyBindings_;
+    ControllerBindings controllerBindings_;
+    // The free inputs' actions this frame (updateVrButtons), and doing
+    // what they're pressed for.
+    ControllerBindings::Actions vrButtons_;
+    void updateVrButtons(const xr::HeadsetFrame& frame);
+    // The pointer that clicks the world: the main hand's in a headset, the
+    // mouse's (1) on the desktop.
+    size_t mainPointer() const
+    {
+        return headset_ && headset_->running() ? controllerBindings_.mainHand() : 1;
+    }
+    // A key the Settings tab took (capture): its letting go isn't anyone's.
+    std::optional<SDL_Scancode> capturedKey_;
+    // Stands up (sitting on something or the ground), or sits on the ground.
+    void standOrSit();
     std::string pendingTeleport_;      // --teleport, once we're in
     std::optional<float> walkHeading_; // --walk
     uint64_t arrivedTicks_ = 0;

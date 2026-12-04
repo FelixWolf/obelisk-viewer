@@ -54,6 +54,8 @@ void SettingsView::bind(Rml::DataModelConstructor& model)
         row.RegisterMember("placeholder", &Row::placeholder);
         row.RegisterMember("error", &Row::error);
         row.RegisterMember("isDefault", &Row::isDefault);
+        row.RegisterMember("note", &Row::note);
+        row.RegisterMember("capturing", &Row::capturing);
         row.RegisterMember("restart", &Row::restart);
         row.RegisterMember("overridden", &Row::overridden);
     }
@@ -126,6 +128,25 @@ void SettingsView::bind(Rml::DataModelConstructor& model)
               fill(i);
               model_.DirtyVariable("settingRows");
           });
+    // A keys setting's Change or Add (settingCapture(row, add)): the next
+    // key pressed (capture()); pressed again, not.
+    event("settingCapture",
+          [this](size_t i, const Rml::VariantList& arguments)
+          {
+              const bool add = arguments.size() > 1 && arguments[1].Get<int>(0) != 0;
+              const bool again =
+                  capture_ && capture_->name == shown_[i].name && capture_->add == add;
+              capture_.reset();
+              if(!again)
+              {
+                  capture_ = Capture{shown_[i].name, add};
+              }
+              for(size_t r = 0; r < rows_.size(); r++)
+              {
+                  rows_[r].capturing = capture_ && shown_[r].name == capture_->name;
+              }
+              model_.DirtyVariable("settingRows");
+          });
     event("settingKeyboard",
           [this](size_t i, const Rml::VariantList&) { keyboard_ = shown_[i].name; });
     // Enter in a field: done with it.
@@ -167,6 +188,8 @@ void SettingsView::fill(size_t i)
     row.error.clear();
     row.isDefault = settings_.isDefault(d.name);
     row.overridden = settings_.isOverridden(d.name);
+    row.note = d.note ? d.note(settings_) : std::string();
+    row.capturing = capture_ && capture_->name == d.name;
     shown.typed = row.text;
     shown.value = settings_.value(d.name);
 }
@@ -198,6 +221,7 @@ void SettingsView::build()
                    : d.type == SettingType::Real    ? "number"
                    : d.type == SettingType::Choice  ? "choice"
                    : d.listed                       ? "list"
+                   : d.keys                         ? "keys"
                                                     : "text";
         for(const SettingChoice& c : d.choices)
         {
@@ -297,6 +321,49 @@ void SettingsView::type(const std::string& name, const std::string& text)
     }
 }
 
+void SettingsView::capture(const std::string& key, bool cancel, bool clear)
+{
+    if(!capture_)
+    {
+        return;
+    }
+    const Capture c = *capture_;
+    capture_.reset();
+    if(!cancel)
+    {
+        std::string text;
+        if(!clear)
+        {
+            const std::string kept = settings_.text(c.name);
+            text = c.add && !kept.empty() ? kept + ", " + key : key;
+        }
+        // (too many keys: said under it, as typed)
+        const std::string wrong = settings_.setText(c.name, text);
+        for(size_t i = 0; i < shown_.size(); i++)
+        {
+            if(shown_[i].name == c.name)
+            {
+                fill(i);
+                rows_[i].error = wrong;
+            }
+        }
+    }
+    for(Row& row : rows_)
+    {
+        row.capturing = false;
+    }
+    model_.DirtyVariable("settingRows");
+}
+
+void SettingsView::notes()
+{
+    for(size_t i = 0; i < rows_.size(); i++)
+    {
+        const SettingDefinition* d = settings_.definition(shown_[i].name);
+        rows_[i].note = d && d->note ? d->note(settings_) : std::string();
+    }
+}
+
 void SettingsView::update(bool headset)
 {
     if(headset_ != headset)
@@ -306,6 +373,7 @@ void SettingsView::update(bool headset)
     }
     if(page_ != pageBuilt_)
     {
+        capture_.reset(); // (another page: not waiting any more)
         // The old page's rows gone first (a frame), then the new page's:
         // the page would otherwise look up an old row's choices in the new
         // rows before taking them away.
@@ -338,6 +406,7 @@ void SettingsView::update(bool headset)
             rows_[i].isDefault = settings_.isDefault(shown_[i].name);
             rows_[i].overridden = settings_.isOverridden(shown_[i].name);
         }
+        notes();
         dirty = true;
     }
     if(dirty)

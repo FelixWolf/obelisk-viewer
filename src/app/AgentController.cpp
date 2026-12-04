@@ -22,7 +22,7 @@ constexpr float kRemoteDeadZone = 0.25f;
 void AgentController::handleEvent(const SDL_Event& event)
 {
     if(event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat &&
-       event.key.scancode == SDL_SCANCODE_HOME)
+       keys_.is(KeyAction::Fly, event.key.scancode))
     {
         flying_ = !flying_;
     }
@@ -32,8 +32,8 @@ void AgentController::update(float seconds, bool keyboardFree)
 {
     namespace control = session::control;
     const bool* keys = SDL_GetKeyboardState(nullptr);
-    auto held = [&](SDL_Scancode key) { return keyboardFree && keys[key]; };
-    const bool shift = held(SDL_SCANCODE_LSHIFT) || held(SDL_SCANCODE_RSHIFT);
+    auto held = [&](KeyAction action) { return keyboardFree && keys_.held(action, keys); };
+    const bool shift = held(KeyAction::Sideways);
 
     uint32_t flags = flying_ ? control::kFly : 0;
     if(standUpFor_ > 0.0f)
@@ -78,46 +78,45 @@ void AgentController::update(float seconds, bool keyboardFree)
             flags |= control::kUpNeg | control::kFastUp;
         }
         flags |= remoteFlags();
-        if(held(SDL_SCANCODE_W) || held(SDL_SCANCODE_UP) || autoWalk_)
+        if(held(KeyAction::Forward) || autoWalk_)
         {
             flags |= control::kAtPos | control::kFastAt;
         }
-        if(held(SDL_SCANCODE_S) || held(SDL_SCANCODE_DOWN))
+        if(held(KeyAction::Back))
         {
             flags |= control::kAtNeg | control::kFastAt;
         }
-        if(held(SDL_SCANCODE_A) || held(SDL_SCANCODE_LEFT))
+        if(held(KeyAction::Left))
         {
             flags |= control::kLeftPos | control::kFastLeft;
         }
-        if(held(SDL_SCANCODE_D) || held(SDL_SCANCODE_RIGHT))
+        if(held(KeyAction::Right))
         {
             flags |= control::kLeftNeg | control::kFastLeft;
         }
-        if(held(SDL_SCANCODE_E) || held(SDL_SCANCODE_PAGEUP))
+        if(held(KeyAction::Up))
         {
             flags |= control::kUpPos | control::kFastUp;
         }
-        if(held(SDL_SCANCODE_Q) || held(SDL_SCANCODE_PAGEDOWN) || held(SDL_SCANCODE_C))
+        if(held(KeyAction::Down))
         {
             flags |= control::kUpNeg | control::kFastUp;
         }
         flags_ = flags;
         return;
     }
-    // W/S and up/down walk, A/D and left/right turn (with Shift, step
-    // sideways), E and Page Up go up, Q, C and Page Down down: the official
-    // viewer's keys.
-    if(held(SDL_SCANCODE_W) || held(SDL_SCANCODE_UP) || autoWalk_)
+    // Forward and back walk, left and right turn (stepping sideways,
+    // step), up and down go up and down.
+    if(held(KeyAction::Forward) || autoWalk_)
     {
         flags |= control::kAtPos | control::kFastAt;
     }
-    if(held(SDL_SCANCODE_S) || held(SDL_SCANCODE_DOWN))
+    if(held(KeyAction::Back))
     {
         flags |= control::kAtNeg | control::kFastAt;
     }
-    const bool left = held(SDL_SCANCODE_A) || held(SDL_SCANCODE_LEFT);
-    const bool right = held(SDL_SCANCODE_D) || held(SDL_SCANCODE_RIGHT);
+    const bool left = held(KeyAction::Left);
+    const bool right = held(KeyAction::Right);
     if(shift)
     {
         flags |= left ? control::kLeftPos | control::kFastLeft : 0;
@@ -137,11 +136,11 @@ void AgentController::update(float seconds, bool keyboardFree)
         yaw_ = std::remainder(yaw_, 360.0f);
     }
     flags |= remoteFlags();
-    if(held(SDL_SCANCODE_E) || held(SDL_SCANCODE_PAGEUP))
+    if(held(KeyAction::Up))
     {
         flags |= control::kUpPos | control::kFastUp;
     }
-    if(held(SDL_SCANCODE_Q) || held(SDL_SCANCODE_C) || held(SDL_SCANCODE_PAGEDOWN))
+    if(held(KeyAction::Down))
     {
         flags |= control::kUpNeg | control::kFastUp;
     }

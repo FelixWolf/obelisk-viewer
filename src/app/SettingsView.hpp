@@ -48,6 +48,15 @@ public:
     // Once a frame while the tab shows.
     void update(bool headset);
 
+    // Waiting for a key to set a keys setting to (its Change or Add
+    // pressed): the app gives it the next key pressed (capture), before
+    // anything else has it.
+    bool capturing() const { return capture_.has_value(); }
+    // That key, by its name (KeyBindings::name): Change sets the setting to
+    // it, Add adds it; `cancel` (Escape) leaves it as it was, `clear`
+    // (Backspace) sets it to none.
+    void capture(const std::string& key, bool cancel, bool clear);
+
     // A setting (its name) to type on the VR keyboard, once.
     std::optional<std::string> takeKeyboard() { return std::exchange(keyboard_, std::nullopt); }
     // What was typed for it there.
@@ -64,7 +73,7 @@ public:
         Rml::String heading; // its section's, if it starts one
         Rml::String label;
         Rml::String description;
-        Rml::String kind; // "check", "number", "text", "choice", "list"
+        Rml::String kind; // "check", "number", "text", "choice", "list", "keys"
         Rml::String text; // the field's (the page sets it)
         bool on = false;  // a check box's
         Rml::String chosen;
@@ -75,6 +84,8 @@ public:
         Rml::String placeholder; // shown for an empty field
         Rml::String error;       // what's wrong with what's typed
         bool isDefault = true;
+        Rml::String note;        // its definition's note
+        bool capturing = false;  // waiting for a key (keys)
         bool restart = false;    // read when the viewer starts
         bool overridden = false; // set for this run (--setting), not saved
         bool operator==(const Row&) const = default;
@@ -111,6 +122,15 @@ private:
     std::map<std::string, std::vector<Choice>> lists_;
     uint64_t version_ = 0;
     std::optional<std::string> keyboard_;
+    // The keys setting waiting for a key (its name), and whether it's added.
+    struct Capture
+    {
+        std::string name;
+        bool add = false;
+    };
+    std::optional<Capture> capture_;
+    // Every row's note again (any setting's change can change them).
+    void notes();
 };
 
 } // namespace viewer

@@ -1,8 +1,11 @@
 #include "ViewerSettings.hpp"
 
+#include "Bindings.hpp"
+
 #include "viewer/session/Session.hpp"
 
 #include <cmath>
+#include <format>
 
 namespace viewer
 {
@@ -18,10 +21,56 @@ constexpr bool kHaveMedia = false;
 
 } // namespace
 
+namespace
+{
+
+// A key action's setting: its keys, checked as typed, and a note of what
+// else has one of them.
+SettingDefinition keySetting(const KeyActionInfo& info)
+{
+    const KeyAction action = info.action;
+    return defineSetting(SettingKey<std::string>{info.setting}, std::string(info.keys),
+                         {.page = "Keys",
+                          .label = std::string(info.label),
+                          .description = std::string(info.description),
+                          .check =
+                              [](std::string_view text)
+                          {
+                              std::string error;
+                              return KeyBindings::parse(text, &error) ? std::string() : error;
+                          },
+                          .keys = true,
+                          .note =
+                              [action](const Settings& settings)
+                          {
+                              std::string also;
+                              for(KeyAction other : KeyBindings::from(settings).sharing(action))
+                              {
+                                  also += std::format("{}{}", also.empty() ? "" : ", ",
+                                                      keyAction(other).label);
+                              }
+                              return also.empty() ? std::string() : "Also: " + also;
+                          }});
+}
+
+// A free controller input's setting.
+SettingDefinition buttonSetting(SettingKey<std::string> key, std::string label,
+                                std::string description, std::string section = {})
+{
+    return defineSetting(key, std::string("none"),
+                         {.page = "VR",
+                          .section = std::move(section),
+                          .label = std::move(label),
+                          .description = std::move(description),
+                          .choices = buttonActionChoices()});
+}
+
+} // namespace
+
 std::vector<SettingDefinition> viewerSettings()
 {
     using namespace setting;
-    return {
+    std::vector<SettingDefinition> all{
         // --- Graphics ---------------------------------------------------------------
         defineSetting(kShadows, true,
                       {.page = "Graphics",
@@ -373,6 +422,19 @@ std::vector<SettingDefinition> viewerSettings()
                        .maximum = 360,
                        .step = 15,
                        .unit = "deg/s"}),
+        defineSetting(kVrHandedness, std::string("right"),
+                      {.page = "VR",
+                       .section = "Controllers",
+                       .label = "Main hand",
+                       .description = "The hand that points, turns and opens the menus; the "
+                                      "other walks and has the microphone.",
+                       .choices = {{"right", "Right"}, {"left", "Left"}}}),
+        buttonSetting(kVrButtonA, "A button", "What the right controller's A button does."),
+        buttonSetting(kVrButtonX, "X button", "What the left controller's X button does."),
+        buttonSetting(kVrOffStickClick, "Other hand's stick click",
+                      "What clicking the stick of the hand that walks does."),
+        buttonSetting(kVrOffGrip, "Other hand's grip",
+                      "What squeezing the grip of the hand that walks does."),
         defineSetting(kVrVignette, std::string("light"),
                       {.page = "VR",
                        .section = "Comfort",
@@ -475,16 +537,15 @@ std::vector<SettingDefinition> viewerSettings()
                        .step = 0.01,
                        .unit = "m",
                        .decimals = 2}),
-        defineSetting(kVrHudDefault, std::string("always"),
-                      {.page = "VR",
-                       .section = "HUDs",
-                       .label = "New HUDs",
-                       .description = "Where HUDs go until you place them by their title bars "
-                                      "(with the main menu open): in front of you, with the "
-                                      "main menu (only while it's open), or hidden.",
-                       .choices = {{"always", "In front"},
-                                   {"menu", "With the menu"},
-                                   {"never", "Hidden"}}}),
+        defineSetting(
+            kVrHudDefault, std::string("always"),
+            {.page = "VR",
+             .section = "HUDs",
+             .label = "New HUDs",
+             .description = "Where HUDs go until you place them by their title bars "
+                            "(with the main menu open): in front of you, with the "
+                            "main menu (only while it's open), or hidden.",
+             .choices = {{"always", "In front"}, {"menu", "With the menu"}, {"never", "Hidden"}}}),
         defineSetting(kVrHudScreenWidth, int32_t{1920},
                       {.page = "VR",
                        .label = "Screen width",
@@ -665,6 +726,12 @@ std::vector<SettingDefinition> viewerSettings()
                        .restart = true,
                        .hidden = true}),
     };
+    // --- Keys -------------------------------------------------------------------
+    for(const KeyActionInfo& info : keyActions())
+    {
+        all.push_back(keySetting(info));
+    }
+    return all;
 }
 
 } // namespace viewer

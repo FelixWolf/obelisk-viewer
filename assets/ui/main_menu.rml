@@ -552,9 +552,16 @@
                                 <div class="toggle key" data-for="c, ci : s.choices" data-class-on="c.value == s.chosen"
                                      data-event-click="settingChoose(si, ci)">{{ c.label }}</div>
                             </div>
+                            <div class="setting-control" data-if="s.kind == 'keys'">
+                                <div class="setting-shown setting-keys" data-class-capturing="s.capturing">{{ s.capturing ? 'Press a key...' : (s.text == '' ? 'None' : s.text) }}</div>
+                                <div class="key step-wide" data-class-on="s.capturing" data-event-click="settingCapture(si, 0)">Change</div>
+                                <div class="key step-wide" data-event-click="settingCapture(si, 1)">Add</div>
+                            </div>
                             <div class="key reset" data-style-visibility="s.isDefault ? 'hidden' : 'visible'"
                                  data-event-click="settingReset(si)">Reset</div>
                         </div>
+                        <div class="setting-restart" data-if="s.capturing">Press the key to use: Escape cancels, Backspace sets none.</div>
+                        <div class="setting-note" data-if="s.note != '' &amp;&amp; !s.capturing">{{ s.note }}</div>
                         <div class="setting-choices" data-if="s.kind == 'choice' &amp;&amp; s.wide &amp;&amp; !s.themed">
                             <div class="toggle key" data-for="c, ci : s.choices" data-class-on="c.value == s.chosen"
                                  data-event-click="settingChoose(si, ci)">{{ c.label }}</div>
