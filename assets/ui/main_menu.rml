@@ -462,6 +462,11 @@
                 <div class="people-switch">
                     <div class="toggle key" data-class-on="peopleList == 'friends'" data-event-click="peopleList = 'friends'">Friends</div>
                     <div class="toggle key" data-class-on="peopleList == 'nearby'" data-event-click="peopleList = 'nearby'">Nearby</div>
+                    <div class="toggle key" data-class-on="peopleList == 'search'" data-event-click="peopleList = 'search'">Search</div>
+                </div>
+                <div class="people-find" data-if="peopleList == 'search'">
+                    <input type="text" class="field" data-value="peopleQuery" data-event-change="peopleFindEnter(ev.linebreak)"/>
+                    <div class="toggle key" data-event-click="peopleFind">Find</div>
                 </div>
                 <div class="people-rows">
                     <div class="quiet" data-if="peopleNote != ''">{{ peopleNote }}</div>

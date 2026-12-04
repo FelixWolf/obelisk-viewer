@@ -49,11 +49,11 @@ OSC, RLV, crash reports, and OpenXR with HUDs on their own panels.
 - [ ] Script dialogs: `llDialog`, `llTextBox`, permission requests,
   `llLoadURL`, `llMapDestination` (all done but `llMapDestination`)
 - [x] ★ Radial menu, the same on desktop and in VR
-- [ ] Teleport UI: map, search, landmarks, home; maybe a minimap (done:
-  home, the Destination Guide, Home's map of our region and its
-  neighbours, teleporting to landmarks from the inventory, Explore's
-  world map and search of places, events and groups; left: a minimap,
-  people search on the People tab)
+- [x] Teleport UI: map, search, landmarks, home, a minimap (home, the
+  Destination Guide, Home's map of our region and its neighbours,
+  teleporting to landmarks from the inventory, Explore's world map and
+  search of places, events and groups, people search on the People tab,
+  the minimap in the window's corner and on the wrist in VR)
 
 ## Communication
 

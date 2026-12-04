@@ -23,6 +23,8 @@ add_executable(viewer
   AppHud.cpp
   AppCamera.cpp
   AppCalls.cpp
+  AppMinimap.cpp
+  MinimapPage.cpp
   CameraPage.cpp
   PhotoUpload.cpp
   SnapshotCamera.cpp

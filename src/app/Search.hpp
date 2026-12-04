@@ -33,6 +33,7 @@ public:
         Places,
         Events,
         Groups,
+        People, // (the People tab's)
     };
     static std::optional<Kind> kindFrom(std::string_view key);
     static std::string_view kindKey(Kind kind);
@@ -84,9 +85,17 @@ public:
         std::string name;
         int32_t members = 0;
     };
+    struct PersonRow
+    {
+        Uuid agent;
+        std::string firstName;
+        std::string lastName;
+        bool online = false;
+    };
     void places(const Uuid& query, const std::vector<PlaceRow>& rows);
     void events(const Uuid& query, const std::vector<EventRow>& rows);
     void groups(const Uuid& query, const std::vector<GroupRow>& rows);
+    void people(const Uuid& query, const std::vector<PersonRow>& rows);
     void update(double now);
 
     // The results as shown: their name and a line about each.
@@ -99,6 +108,8 @@ public:
     Kind kind() const { return kind_; }
     const std::string& text() const { return text_; }
     const std::vector<Result>& results() const { return results_; }
+    // Each result's id (a place's parcel, a group, a person; an event's: none).
+    std::vector<Uuid> ids() const;
     bool searching() const { return searching_; }
     bool hasMore() const { return hasMore_; }
     // What to say (nothing found, why it can't look, ...); empty: nothing.

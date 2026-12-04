@@ -131,6 +131,9 @@ inline constexpr SettingKey<double> kVrHudMenuFold{"vr.hud_menu_fold"}; // degre
 inline constexpr SettingKey<double> kSelectDistance{"interface.select_distance"}; // m
 inline constexpr SettingKey<double> kGrabDistance{"interface.grab_distance"};     // m
 inline constexpr SettingKey<std::string> kTheme{"interface.theme"};               // "default"
+// The minimap (MinimapPage): shown, and how far across it shows (m).
+inline constexpr SettingKey<bool> kMinimap{"interface.minimap"};
+inline constexpr SettingKey<int32_t> kMinimapRange{"interface.minimap_range"};
 // RLV (RestrainedLove): scripts in what we wear may restrict and move us
 // (Rlv.hpp); off by default. Commands not to obey, comma separated.
 inline constexpr SettingKey<bool> kRlv{"rlv.enabled"};

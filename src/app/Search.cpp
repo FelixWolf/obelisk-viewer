@@ -13,6 +13,7 @@ namespace
 // The directory's flags (as Session::kSearch*).
 constexpr uint32_t kEvents = 1u << 3;
 constexpr uint32_t kGroups = 1u << 4;
+constexpr uint32_t kPeople = 1u << 0;
 constexpr uint32_t kDateEvents = 1u << 5;
 constexpr uint32_t kDwellSort = 1u << 10;
 constexpr uint32_t kIncludeG = 1u << 24;
@@ -73,6 +74,10 @@ std::optional<Search::Kind> Search::kindFrom(std::string_view key)
     {
         return Kind::Groups;
     }
+    if(key == "people")
+    {
+        return Kind::People;
+    }
     return std::nullopt;
 }
 
@@ -84,6 +89,8 @@ std::string_view Search::kindKey(Kind kind)
         return "events";
     case Kind::Groups:
         return "groups";
+    case Kind::People:
+        return "people";
     case Kind::Places:
         break;
     }
@@ -146,6 +153,10 @@ void Search::ask(double now)
     case Kind::Groups:
         q.text = text_;
         q.flags = maturity | kGroups;
+        break;
+    case Kind::People:
+        q.text = text_;
+        q.flags = kPeople;
         break;
     }
     query_ = std::move(q);
@@ -242,6 +253,46 @@ void Search::groups(const Uuid& query, const std::vector<GroupRow>& rows)
     }
     problem_ = results_.empty() ? std::format("No groups found for \"{}\".", text_) : std::string();
     changed();
+}
+
+void Search::people(const Uuid& query, const std::vector<PersonRow>& rows)
+{
+    if(query.isNull() || query != queryId_ || kind_ != Kind::People)
+    {
+        return;
+    }
+    answered_ = true;
+    searching_ = false;
+    for(const PersonRow& row : rows)
+    {
+        if(row.agent.isNull())
+        {
+            continue;
+        }
+        if(++pageRows_ > kPage)
+        {
+            hasMore_ = true;
+            continue;
+        }
+        // "First Last", or the first alone for a username (Resident).
+        const std::string name = row.lastName.empty() || row.lastName == "Resident"
+                                     ? row.firstName
+                                     : row.firstName + " " + row.lastName;
+        results_.push_back({name, row.online ? std::string("Online") : std::string()});
+        found_.push_back({row.agent, 0});
+    }
+    problem_ = results_.empty() ? std::format("Nobody found for \"{}\".", text_) : std::string();
+    changed();
+}
+
+std::vector<Uuid> Search::ids() const
+{
+    std::vector<Uuid> out;
+    for(const Found& f : found_)
+    {
+        out.push_back(f.id);
+    }
+    return out;
 }
 
 void Search::update(double now)

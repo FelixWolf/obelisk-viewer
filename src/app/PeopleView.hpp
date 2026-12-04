@@ -10,6 +10,7 @@
 
 #include "AvatarNames.hpp"
 #include "People.hpp"
+#include "Search.hpp"
 
 #include "viewer/voice/VoiceClient.hpp"
 
@@ -56,9 +57,18 @@ public:
     using RenderingOf = std::function<std::optional<Rendering>(const Uuid&)>;
     // Once a frame while the tab shows: `here` is where we are on the grid
     // (nothing: not in the world).
+    // `found`: the Search list's (the grid's directory: Search::Kind::People).
     void update(const Friends& friends, const Nearby& nearby, const Names& names,
                 std::optional<glm::dvec3> here, const Voice& voice,
-                const RenderingOf& rendering = {});
+                const RenderingOf& rendering = {}, const Search* found = nullptr);
+    // Shows a list ("friends", "nearby", "search").
+    void showList(const std::string& list)
+    {
+        list_ = list;
+        model_.DirtyVariable("peopleList");
+    }
+    // A name to look for (the Search list's), once.
+    std::optional<std::string> takeSearch() { return std::exchange(search_, std::nullopt); }
 
     // What the page asked for, once.
     struct Action
@@ -119,7 +129,9 @@ private:
     void act(Action::Kind kind, int32_t rights = 0, Render render = Render::Normal);
 
     Rml::DataModelHandle model_;
-    Rml::String list_ = "friends"; // or "nearby"
+    Rml::String list_ = "friends"; // or "nearby", "search"
+    Rml::String query_;            // the Search list's
+    std::optional<std::string> search_;
     std::vector<Row> rows_;
     Rml::String note_;
     Rml::String chosen_; // the id picked, empty: none

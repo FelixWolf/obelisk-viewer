@@ -127,6 +127,30 @@ void PeopleView::bind(Rml::DataModelConstructor& model)
     bindAction("peopleMessage", Action::Kind::Message);
     bindAction("peopleProfile", Action::Kind::Profile);
     bindAction("peopleCall", Action::Kind::Call);
+    // The Search list's: a name to look for (the key, or Enter).
+    model.Bind("peopleQuery", &query_);
+    auto find = [this]
+    {
+        std::string text = query_;
+        while(!text.empty() && text.back() == ' ')
+        {
+            text.pop_back();
+        }
+        if(!text.empty())
+        {
+            search_ = text;
+        }
+    };
+    model.BindEventCallback("peopleFind", [find](Rml::DataModelHandle, Rml::Event&,
+                                                 const Rml::VariantList&) { find(); });
+    model.BindEventCallback("peopleFindEnter",
+                            [find](Rml::DataModelHandle, Rml::Event&, const Rml::VariantList& a)
+                            {
+                                if(!a.empty() && a[0].Get<bool>(false))
+                                {
+                                    find();
+                                }
+                            });
     bindAction("peopleOfferTeleport", Action::Kind::OfferTeleport);
     bindAction("peopleRequestTeleport", Action::Kind::RequestTeleport);
     bindAction("peopleAddFriend", Action::Kind::OfferFriendship);
@@ -192,8 +216,10 @@ void PeopleView::act(Action::Kind kind, int32_t rights, Render render)
 
 void PeopleView::update(const Friends& friends, const Nearby& nearby, const Names& names,
                         std::optional<glm::dvec3> here, const Voice& voice,
-                        const RenderingOf& rendering)
+                        const RenderingOf& rendering, const Search* found)
 {
+    // Those found by name (the Search list's), by id.
+    std::vector<Uuid> foundIds = found ? found->ids() : std::vector<Uuid>{};
     const auto nameOf = [&](const Uuid& id) -> std::pair<std::string, std::string>
     {
         const AvatarName* n = names(id);
@@ -220,7 +246,31 @@ void PeopleView::update(const Friends& friends, const Nearby& nearby, const Name
         double distance = 0.0;
     };
     std::vector<Sorted> sorted;
-    if(list_ == "nearby")
+    if(list_ == "search")
+    {
+        // As found (the directory's order), not sorted again.
+        if(found)
+        {
+            const auto& results = found->results();
+            for(size_t i = 0; i < results.size() && i < foundIds.size(); i++)
+            {
+                Sorted s;
+                s.row.id = foundIds[i].toString();
+                const AvatarName* n = names(foundIds[i]);
+                s.row.name = n ? n->displayName : results[i].name;
+                s.row.detail = results[i].detail;
+                s.row.online = results[i].detail == "Online";
+                s.row.isFriend = friends.find(foundIds[i]) != nullptr;
+                s.row.voice = voiceOf(foundIds[i]);
+                sorted.push_back(std::move(s));
+            }
+            note = found->searching()          ? "Searching..."
+                   : !found->problem().empty() ? found->problem()
+                   : found->text().empty()     ? "Type a name to look for someone."
+                                               : "";
+        }
+    }
+    else if(list_ == "nearby")
     {
         for(const Nearby::Person& p : nearby.all())
         {
@@ -268,6 +318,10 @@ void PeopleView::update(const Friends& friends, const Nearby& nearby, const Name
             { return std::tie(b.row.online, a.key) < std::tie(a.row.online, b.key); });
         note = sorted.empty() ? "No friends yet. Pick someone nearby to ask." : "";
     }
+    if(list_ == "search" && !found)
+    {
+        note = "Not in the world.";
+    }
     rows.reserve(sorted.size());
     for(Sorted& s : sorted)
     {
@@ -299,7 +353,9 @@ void PeopleView::update(const Friends& friends, const Nearby& nearby, const Name
             }
         }
     }
-    if(id && !f && !near && list_ != "nearby")
+    const auto foundAt = id ? std::ranges::find(foundIds, *id) : foundIds.end();
+    const bool isFound = foundAt != foundIds.end();
+    if(id && !f && !near && !isFound && list_ != "nearby")
     {
         // Gone from both (a friendship ended): nobody picked.
         chosen_.clear();
@@ -308,7 +364,7 @@ void PeopleView::update(const Friends& friends, const Nearby& nearby, const Name
     Card card;
     chosenId_ = Uuid();
     chosenRights_ = 0;
-    if(id && (f || near))
+    if(id && (f || near || isFound))
     {
         chosenId_ = *id;
         const auto [name, username] = nameOf(*id);
@@ -326,9 +382,17 @@ void PeopleView::update(const Friends& friends, const Nearby& nearby, const Name
             }
             card.status = distanceText(glm::length(where - *here)) + " away";
         }
-        else
+        else if(f)
         {
             card.status = card.online ? "Online" : "Offline";
+        }
+        else
+        {
+            // Found by name: online if the directory says so (it may not).
+            const size_t at = static_cast<size_t>(foundAt - foundIds.begin());
+            card.online =
+                found && at < found->results().size() && found->results()[at].detail == "Online";
+            card.status = card.online ? "Online" : std::string();
         }
         if(f)
         {
