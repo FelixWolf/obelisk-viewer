@@ -1,0 +1,99 @@
+<rml>
+<head>
+    <title>Camera</title>
+    <link type="text/rcss" href="theme.rcss"/>
+    <link type="text/rcss" href="themes.rcss"/>
+    <link type="text/rcss" href="camera.rcss"/>
+</head>
+<body>
+<div class="camera frame" data-model="camera">
+    <!-- Its title: where it's grabbed in VR. -->
+    <div class="title">
+        <div class="name">Camera</div>
+        <div class="grab" data-if="headset">Grab its top or its back to move it</div>
+    </div>
+
+    <!-- The viewfinder: live, or the photo just taken; the timer over it. -->
+    <div class="finder-box inset">
+        <div class="finder" data-style-width="finderWidth + 'dp'" data-style-height="finderHeight + 'dp'">
+            <img src="camera://live" data-if="photo == ''"/>
+            <img src="camera://photo" data-if="photo != '' &amp;&amp; photo != 'developing'"/>
+            <div class="countdown" data-if="countdown >= 0">{{ countdown }}</div>
+            <div class="developing" data-if="photo == 'developing'">...</div>
+        </div>
+    </div>
+
+    <!-- Live: the shutter, and what it's set to. -->
+    <div class="controls" data-if="photo == ''">
+        <div class="row shutter-row">
+            <div class="shutter key orange" data-event-click="shutter">{{ countdown >= 0 ? 'Stop timer' : 'Take photo' }}</div>
+            <div class="stepper">
+                <div class="label">Timer</div>
+                <div class="key step" data-event-click="timer(-1)">&lt;</div>
+                <div class="value">{{ timer }}</div>
+                <div class="key step" data-event-click="timer(1)">&gt;</div>
+            </div>
+        </div>
+        <div class="row">
+            <div class="stepper">
+                <div class="label">Resolution</div>
+                <div class="key step" data-event-click="resolution(-1)">&lt;</div>
+                <div class="value">{{ resolution }}</div>
+                <div class="key step" data-event-click="resolution(1)">&gt;</div>
+            </div>
+            <div class="stepper">
+                <div class="label">Update rate</div>
+                <div class="key step" data-event-click="rate(-1)">&lt;</div>
+                <div class="value">{{ rate }} FPS</div>
+                <div class="key step" data-event-click="rate(1)">&gt;</div>
+            </div>
+        </div>
+        <div class="row">
+            <div class="stepper">
+                <div class="label">Field of view</div>
+                <div class="key step" data-event-click="fov(-1)">-</div>
+                <div class="value">{{ fov }}°</div>
+                <div class="key step" data-event-click="fov(1)">+</div>
+            </div>
+            <div class="stepper">
+                <div class="label">Orientation</div>
+                <div class="key wide" data-event-click="orientation">{{ portrait ? 'Vertical' : 'Horizontal' }}</div>
+            </div>
+        </div>
+        <div class="label section">Where it is</div>
+        <div class="row places">
+            <div class="key place" data-class-on="placement == 'world'" data-event-click="place('world')">In the world</div>
+            <div class="key place" data-class-on="placement == 'avatar'" data-event-click="place('avatar')">On avatar</div>
+            <div class="key place" data-if="!headset" data-event-click="here">Put it at my view</div>
+        </div>
+        <div class="row foot">
+            <div class="key toggle" data-class-on="desktopView" data-event-click="desktopView">{{ desktopView ? 'Window shows camera' : 'Window shows my view' }}</div>
+            <div class="key red close" data-event-click="close">Put away</div>
+        </div>
+    </div>
+
+    <!-- A photo: kept, uploaded (asked first), or put away. -->
+    <div class="controls" data-if="photo != '' &amp;&amp; !uploadAsked">
+        <div class="status" data-if="photo == 'developing'">Developing...</div>
+        <div class="status" data-if="photo != 'developing' &amp;&amp; status != ''">{{ status }}</div>
+        <div class="row" data-if="photo == 'shown'">
+            <div class="key orange action" data-class-off="saved" data-event-click="save">{{ saved ? 'Saved' : 'Save to disk' }}</div>
+            <div class="key action" data-class-off="uploaded || uploadProblem != ''" data-event-click="upload">{{ uploaded ? 'Uploaded' : 'Upload...' }}</div>
+        </div>
+        <div class="problem" data-if="photo == 'shown' &amp;&amp; !uploaded &amp;&amp; uploadProblem != ''">{{ uploadProblem }}</div>
+        <div class="row foot" data-if="photo != 'saving' &amp;&amp; photo != 'uploading'">
+            <div class="key red close" data-event-click="discard">{{ saved || uploaded ? 'Done' : 'Discard' }}</div>
+        </div>
+    </div>
+
+    <!-- Uploading costs: asked first. -->
+    <div class="controls" data-if="photo == 'shown' &amp;&amp; uploadAsked">
+        <div class="ask">{{ uploadLine }}</div>
+        <div class="row">
+            <div class="key orange action" data-class-off="!uploadArmed" data-event-click="confirmUpload">Upload</div>
+            <div class="key action" data-event-click="back">Back</div>
+        </div>
+    </div>
+</div>
+</body>
+</rml>

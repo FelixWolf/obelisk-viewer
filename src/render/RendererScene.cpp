@@ -1061,6 +1061,7 @@ void Renderer::setSamples(uint32_t samples)
     {
         samples_ = samples;
         releaseTargets(); // made again with the next frame
+        targetsGeneration_++;
     }
 }
 
@@ -1080,6 +1081,7 @@ void Renderer::setPostAntialiasing(PostAntialiasing method, uint32_t strength)
     {
         postAa_ = method;
         releaseTargets(); // made again with the next frame
+        targetsGeneration_++;
     }
     postAaStrength_ = std::clamp(strength, 1u, 3u);
 }
@@ -1333,7 +1335,19 @@ bool Renderer::ensureTargets(uint32_t width, uint32_t height)
 void Renderer::drawViews(SDL_GPUCommandBuffer* commands, const Scene& scene,
                          std::span<const View> views)
 {
-    if(views.empty() || !ensureTargets(views[0].width, views[0].height))
+    // The snapshot camera's view after the views, at its own size, into
+    // its own targets (swapped in while it's drawn); alone, if there are
+    // no others (a headset that isn't showing, while it streams).
+    std::vector<View> allViews(views.begin(), views.end());
+    std::optional<size_t> snapshotView;
+    if(scene.snapshot && scene.snapshot->width > 0 && scene.snapshot->height > 0 &&
+       ensureSnapshotImage(scene.snapshot->width, scene.snapshot->height))
+    {
+        snapshotView = allViews.size();
+        allViews.push_back(View{&scene.snapshot->camera, snapshotImage_, scene.snapshot->width,
+                                scene.snapshot->height});
+    }
+    if(allViews.empty() || (!views.empty() && !ensureTargets(views[0].width, views[0].height)))
     {
         return;
     }
@@ -1343,10 +1357,10 @@ void Renderer::drawViews(SDL_GPUCommandBuffer* commands, const Scene& scene,
 
     // What every view shares is done once, from the scene's camera (the
     // views' middle): uploads, shadows, probes, the pick, the HUD.
-    const uint32_t width = views[0].width;
-    const uint32_t height = views[0].height;
+    const uint32_t firstWidth = allViews[0].width;
+    const uint32_t firstHeight = allViews[0].height;
     const Camera& center = scene.camera;
-    const float aspect = static_cast<float>(width) / static_cast<float>(height);
+    const float aspect = static_cast<float>(firstWidth) / static_cast<float>(firstHeight);
     auto viewOf = [](const Camera& c) { return c.view(); };
     auto projectionOf = [&](const Camera& c) { return c.projection(aspect); };
     const Lighting& light = scene.lighting;
@@ -1395,7 +1409,7 @@ void Renderer::drawViews(SDL_GPUCommandBuffer* commands, const Scene& scene,
     {
         const auto perPass = static_cast<uint32_t>(scene.objects.size() * sizeof(uint32_t));
         reserve(instanceStream_,
-                perPass * static_cast<uint32_t>(views.size() + kShadowCascades + 2),
+                perPass * static_cast<uint32_t>(allViews.size() + kShadowCascades + 2),
                 SDL_GPU_BUFFERUSAGE_VERTEX);
     }
     lightsUsed_ = uploadLights(commands, scene);
@@ -1411,8 +1425,8 @@ void Renderer::drawViews(SDL_GPUCommandBuffer* commands, const Scene& scene,
     captureImpostors(commands, scene, frameFs, drawsReady);
     drawPick(commands, scene, drawsReady);
     // Labels (the HUD's, and the first view's) up before the HUD is drawn.
-    const Camera& first = *views[0].camera;
-    uploadLabels(commands, scene, projectionOf(first) * viewOf(first), width, height);
+    const Camera& first = *allViews[0].camera;
+    uploadLabels(commands, scene, projectionOf(first) * viewOf(first), firstWidth, firstHeight);
     // Until a view's water mask: all water (probe captures don't read it).
     waterMaskBinding_ = {white_.get(), p.clampSampler};
     uploadParticles(commands, scene, first.position);
@@ -1469,12 +1483,35 @@ void Renderer::drawViews(SDL_GPUCommandBuffer* commands, const Scene& scene,
         }
     };
 
-    for(size_t v = 0; v < views.size(); v++)
+    for(size_t v = 0; v < allViews.size(); v++)
     {
-        const Camera& camera = *views[v].camera;
-        SDL_GPUTexture* target = views[v].target;
+        const bool snapshot = v == snapshotView;
+        const Camera& camera = *allViews[v].camera;
+        SDL_GPUTexture* target = allViews[v].target;
+        const uint32_t width = allViews[v].width;
+        const uint32_t height = allViews[v].height;
+        if(snapshot)
+        {
+            swapSnapshotTargets();
+            if(snapshotTargets_.generation != targetsGeneration_)
+            {
+                releaseTargets(); // made another way since (samples, antialiasing)
+                snapshotTargets_.generation = targetsGeneration_;
+            }
+            if(!ensureTargets(width, height))
+            {
+                swapSnapshotTargets();
+                break;
+            }
+        }
+        // Each view only draws what's in its own frustum while the snapshot
+        // camera's adds what it sees to the scene's lists.
+        const Frustum* cull = !scene.snapshotFrustum ? nullptr
+                              : snapshot             ? &*scene.snapshotFrustum
+                                                     : &scene.frustum;
         const glm::mat4 view = viewOf(camera);
-        const glm::mat4 projection = projectionOf(camera);
+        const glm::mat4 projection =
+            camera.projection(static_cast<float>(width) / static_cast<float>(height));
         const FrameVS frameVs{projection * view, glm::vec4(camera.position, 1.0f)};
         FrameFS viewFs = frameFs;
         viewFs.cameraPosition = glm::vec4(camera.position, 1.0f);
@@ -1489,7 +1526,7 @@ void Renderer::drawViews(SDL_GPUCommandBuffer* commands, const Scene& scene,
                           1.0f / std::max(scene.lighting.sunDirection.z, 0.3f));
             viewFs.waterFog = glm::vec4(scene.water.fogColor, 0.0f);
         }
-        if(v > 0)
+        if(v > 0 && !snapshot)
         {
             uploadLabels(commands, scene, projection * view, width, height);
         }
@@ -1550,15 +1587,31 @@ void Renderer::drawViews(SDL_GPUCommandBuffer* commands, const Scene& scene,
         const glm::vec3 viewAxis = glm::normalize(camera.target - camera.position);
         for(const ObjectDraw& draw : scene.objects)
         {
+            // The snapshot camera sees our avatar whole in first person.
+            const bool unseen =
+                snapshot ? (draw.shadowOnly && !draw.cameraSees) || draw.firstPersonShrunk
+                         : draw.shadowOnly;
             if(!drawsReady || !draw.mesh || !*draw.mesh ||
-               draw.mesh->layout == VertexLayout::Terrain || draw.shadowOnly || draw.hud ||
-               draw.pickOnly || draw.impostor >= 0)
+               draw.mesh->layout == VertexLayout::Terrain || unseen || draw.hud || draw.pickOnly ||
+               draw.impostor >= 0)
             {
                 continue;
             }
             if(draw.mesh->layout == VertexLayout::Skinned && draw.joints.empty())
             {
                 continue;
+            }
+            if(cull && draw.mesh->layout != VertexLayout::Skinned)
+            {
+                const glm::vec3 middle = (draw.mesh->boundsMin + draw.mesh->boundsMax) * 0.5f;
+                const glm::mat3 m(draw.transform);
+                const glm::mat3 absolute(glm::abs(m[0]), glm::abs(m[1]), glm::abs(m[2]));
+                const glm::vec3 extent = absolute * (draw.mesh->boundsMax - draw.mesh->boundsMin);
+                if(!cull->containsSphere(glm::vec3(draw.transform * glm::vec4(middle, 1.0f)),
+                                         0.5f * glm::length(extent)))
+                {
+                    continue;
+                }
             }
             const auto* bp = std::get_if<BlinnPhongMaterial>(&draw.material);
             const auto* pbrBlend = std::get_if<PbrMaterial>(&draw.material);
@@ -1686,9 +1739,9 @@ void Renderer::drawViews(SDL_GPUCommandBuffer* commands, const Scene& scene,
 
         // This view's clusters: which lights and probes reach each part of it.
         SDL_GPUBuffer* clusters = emptyStorage_.get();
-        if(clusterBuffers_.size() < views.size())
+        if(clusterBuffers_.size() < allViews.size())
         {
-            clusterBuffers_.resize(views.size());
+            clusterBuffers_.resize(allViews.size());
         }
         if(scene.clusters && (!clusterLights_.empty() || !clusterProbes_.empty()))
         {
@@ -1744,7 +1797,7 @@ void Renderer::drawViews(SDL_GPUCommandBuffer* commands, const Scene& scene,
         if(water)
         {
             SDL_EndGPURenderPass(pass);
-            if(v == 0)
+            if(v == 0 && !snapshot)
             {
                 resolveDepth(commands);
                 drawOcclusion(commands, scene, projection * view);
@@ -1768,7 +1821,8 @@ void Renderer::drawViews(SDL_GPUCommandBuffer* commands, const Scene& scene,
         drawParticles(over);
         for(size_t h = 0; h < hudSurfaces; h++)
         {
-            if(hud[h] && scene.hud.surfaces[h].placement == HudSurface::Placement::World)
+            if(hud[h] && scene.hud.surfaces[h].placement == HudSurface::Placement::World &&
+               !snapshot)
             {
                 drawHudPanel(over, scene.hud, h, projection * view);
             }
@@ -1780,7 +1834,7 @@ void Renderer::drawViews(SDL_GPUCommandBuffer* commands, const Scene& scene,
         // exposure, which the others use too.
         if(v == 0)
         {
-            if(!water)
+            if(!water && !snapshot)
             {
                 drawOcclusion(commands, scene, projection * view);
             }
@@ -1792,6 +1846,16 @@ void Renderer::drawViews(SDL_GPUCommandBuffer* commands, const Scene& scene,
         drawGlow(commands, scene, light, width, height, frameVs, drawsReady);
         drawTonemap(commands, target, light, scene.sight, glm::inverse(projection * view),
                     scene.resolutionDivisor, true);
+        if(snapshot)
+        {
+            // Nothing over it: it's the world's alone.
+            if(scene.snapshot->photo)
+            {
+                keepPhoto(commands);
+            }
+            swapSnapshotTargets();
+            continue;
+        }
         drawOutline(commands, scene, target, width, height, frameVs);
         overView(target);
 
@@ -2646,7 +2710,8 @@ uint32_t Renderer::uploadLights(SDL_GPUCommandBuffer* commands, const Scene& sce
     for(const LocalLight& light : scene.lights)
     {
         if(light.range <= 0.0f || glm::dot(light.color, light.color) < 1e-6f ||
-           !scene.frustum.containsSphere(light.position, light.range))
+           (!scene.frustum.containsSphere(light.position, light.range) &&
+            !scene.inSnapshot(light.position, light.range)))
         {
             continue;
         }

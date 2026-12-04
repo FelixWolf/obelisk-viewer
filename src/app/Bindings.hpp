@@ -43,8 +43,10 @@ enum class KeyAction : uint8_t
     MainMenu,
     FreeCursor, // held: the cursor let go of in first person
     Recenter,   // a headset's view
+    Camera,     // the snapshot camera out or put away
+    Shutter,    // its photo taken
 };
-inline constexpr size_t kKeyActions = 13;
+inline constexpr size_t kKeyActions = 15;
 
 struct KeyActionInfo
 {

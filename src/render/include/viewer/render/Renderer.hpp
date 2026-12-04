@@ -200,6 +200,38 @@ public:
     // Bytes in the mesh pool's GPU buffers (vertices and indices).
     uint64_t meshPoolBytes() const;
     std::optional<image::MipLevel> takeScreenshot() { return std::exchange(screenshot_, {}); }
+
+    // The snapshot camera (Scene::snapshot; RendererSnapshot.cpp): its view
+    // as last drawn (the window's format, sRGB-encoded values; null before
+    // one is), and its size.
+    SDL_GPUTexture* snapshotImage() const { return snapshotImage_; }
+    glm::uvec2 snapshotSize() const { return {snapshotWidth_, snapshotHeight_}; }
+    // The last photo (SnapshotView::photo) as it was drawn, kept until the
+    // next; null before one is, or once dropped.
+    SDL_GPUTexture* photoImage() const { return photoImage_; }
+    glm::uvec2 photoSize() const { return {photoWidth_, photoHeight_}; }
+    void dropPhoto();
+    // The photo's pixels (RGBA8, sRGB-encoded, top row first), once, when
+    // they've come back from the GPU (a frame or so after it's drawn).
+    std::optional<image::MipLevel> takePhoto()
+    {
+        pollFrames();
+        return std::exchange(photo_, {});
+    }
+    // The snapshot camera's view over the frame's target, filling as much
+    // of it as has its shape (black bars round it): the window as the
+    // camera's, to stream.
+    void drawSnapshotOver(const Frame& frame);
+    // The snapshot camera's view alone (Scene::snapshot, if it's drawn this
+    // frame): for streaming while nothing else is drawn (a headset that
+    // isn't showing).
+    void drawSnapshot(const Frame& frame, const Scene& scene)
+    {
+        if(scene.snapshot)
+        {
+            drawViews(frame.commands, scene, {});
+        }
+    }
     // This frame's screenshot image while it's being made (null: none):
     // what's drawn over the window is drawn over it too, before endFrame
     // reads it back.
@@ -347,6 +379,7 @@ private:
         SDL_GPUFence* fence = nullptr;
         bool pick = false;
         int occlusionSlot = -1;
+        bool photo = false;
     };
     std::deque<InFlight> inFlight_;
     void pollFrames();
@@ -604,6 +637,57 @@ private:
                                        glm::vec4(-1.0f, 1.0f, -1.0f, 1.0f)};
     uint32_t eyeWidth_ = 0;
     uint32_t eyeHeight_ = 0;
+
+    // The snapshot camera (RendererSnapshot.cpp). Its view has targets of
+    // its own (its size isn't the views'): swapped in for it, so every
+    // pass draws into them as it would the views'.
+    struct ViewTargets
+    {
+        SDL_GPUTexture* hdr = nullptr;
+        SDL_GPUTexture* depth = nullptr;
+        SDL_GPUTexture* msaaColor = nullptr;
+        SDL_GPUTexture* msaaDepth = nullptr;
+        SDL_GPUTexture* msaaSceneDepth = nullptr;
+        SDL_GPUTexture* sceneDepth = nullptr;
+        SDL_GPUTexture* aaSource = nullptr;
+        SDL_GPUTexture* smaaEdges = nullptr;
+        SDL_GPUTexture* smaaWeights = nullptr;
+        uint32_t width = 0;
+        uint32_t height = 0;
+        SDL_GPUTexture* waterMask = nullptr;
+        SDL_GPUTexture* waterMaskDepth = nullptr;
+        uint32_t waterMaskWidth = 0;
+        uint32_t waterMaskHeight = 0;
+        SDL_GPUTexture* waterScene = nullptr;
+        uint32_t waterSceneWidth = 0;
+        uint32_t waterSceneHeight = 0;
+        SDL_GPUTexture* glowMask = nullptr;
+        uint32_t glowMaskWidth = 0;
+        uint32_t glowMaskHeight = 0;
+        uint64_t generation = 0; // targetsGeneration_ when they were made
+    };
+    void swapSnapshotTargets();
+    void releaseSnapshot();
+    // The snapshot image (and the photo's, and its read back) at this size.
+    bool ensureSnapshotImage(uint32_t width, uint32_t height);
+    // Copies the snapshot image into the photo's and starts reading it back.
+    void keepPhoto(SDL_GPUCommandBuffer* commands);
+    void readPhoto();
+    ViewTargets snapshotTargets_;
+    // Counts changes to how the targets are made (samples, antialiasing):
+    // the snapshot's, made before, are made again.
+    uint64_t targetsGeneration_ = 0;
+    SDL_GPUTexture* snapshotImage_ = nullptr;
+    uint32_t snapshotWidth_ = 0;
+    uint32_t snapshotHeight_ = 0;
+    SDL_GPUTexture* photoImage_ = nullptr;
+    uint32_t photoWidth_ = 0;
+    uint32_t photoHeight_ = 0;
+    SDL_GPUTransferBuffer* photoTransfer_ = nullptr;
+    uint32_t photoTransferBytes_ = 0;
+    bool photoSubmitted_ = false; // this frame reads a photo back
+    bool photoInFlight_ = false;  // a submitted frame does
+    std::optional<image::MipLevel> photo_;
     // Into a headset's image of this format (made when first needed).
     SDL_GPUGraphicsPipeline* eyeCopyPipeline(SDL_GPUTextureFormat format);
     bool extendedDevice_ = false;

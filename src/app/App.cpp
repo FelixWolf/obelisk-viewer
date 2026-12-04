@@ -110,7 +110,8 @@ void printUsage()
         "[--screenshot OUT.png [--screenshot-delay S]] [--camera \"X Y Z DISTANCE YAW PITCH\"] "
         "[--teleport LOCATION] [--walk DEGREES] [--pointer X,Y] [--point-at UUID] "
         "[--click-at SECONDS] [--say TEXT] [--say-at SECONDS] [--dump-avatar NAME|self|UUID] "
-        "[--dump-at SECONDS] [--front-view] [--stereo-benchmark [SIZE]] "
+        "[--dump-at SECONDS] [--front-view] [--stereo-benchmark [SIZE]] [--snapshot-camera "
+        "[photo|stream]] "
         "[--without shadows,lights,probes,glow,exposure,clusters,particles,water] "
         "[--crash segv|abort|throw]");
 #endif
@@ -232,6 +233,25 @@ Parsed parseTestOption(std::span<char*> args, size_t& i, TestOptions& t)
         if(hasValue && args[i + 1][0] != '-')
         {
             t.stereoSize = static_cast<uint32_t>(std::strtoul(args[++i], nullptr, 10));
+        }
+    }
+    else if(arg == "--snapshot-camera")
+    {
+        t.snapshotCamera = true;
+        if(hasValue && std::string_view(args[i + 1]) == "photo")
+        {
+            t.snapshotPhoto = true;
+            i++;
+        }
+        else if(hasValue && std::string_view(args[i + 1]) == "selfie")
+        {
+            t.snapshotSelfie = true;
+            i++;
+        }
+        else if(hasValue && std::string_view(args[i + 1]) == "stream")
+        {
+            t.snapshotStream = true;
+            i++;
         }
     }
     else if(arg == "--without" && hasValue)
@@ -643,6 +663,10 @@ std::unique_ptr<App> App::create(const AppOptions& options, std::unique_ptr<Sett
     app->say_ = test.say;
     app->sayAt_ = test.sayAt;
     app->stereoSize_ = test.stereoSize;
+    app->cameraAtStart_ = test.snapshotCamera;
+    app->photoAtStart_ = test.snapshotPhoto;
+    app->streamAtStart_ = test.snapshotStream;
+    app->selfieAtStart_ = test.snapshotSelfie;
     app->without_ = test.without;
     app->screenshotPath_ = test.screenshotPath;
     app->screenshotDelay_ = test.screenshotDelay;
@@ -776,6 +800,7 @@ std::unique_ptr<App> App::create(const AppOptions& options, std::unique_ptr<Sett
     {
         log::warn("no script dialogs: the interface couldn't be set up");
     }
+    app->setUpCamera();
     if(app->gui_)
     {
         app->profilePage_ = ProfilePage::create(*app->gui_);
@@ -2077,10 +2102,10 @@ int App::run()
             }
             // ImGui (the debug windows) first, then the main menu.
             const bool imguiConsumed = ui_->processEvent(event);
-            const bool uiConsumed = imguiConsumed || loginScreenEvent(event) ||
-                                    panelTypingEvent(event) || mediaKeyEvent(event) ||
-                                    scriptDialogEvent(event) || profilePageEvent(event) ||
-                                    mainMenuEvent(event) || mediaWheelEvent(event);
+            const bool uiConsumed =
+                imguiConsumed || loginScreenEvent(event) || panelTypingEvent(event) ||
+                mediaKeyEvent(event) || scriptDialogEvent(event) || cameraEvent(event) ||
+                profilePageEvent(event) || mainMenuEvent(event) || mediaWheelEvent(event);
             const bool releasing = event.type == SDL_EVENT_MOUSE_BUTTON_UP;
             // A free cursor (first person) points; it doesn't turn the view.
             const bool pointing =
@@ -2140,6 +2165,20 @@ int App::run()
                 }
             }
 
+            // The snapshot camera: out or away, and its shutter.
+            if(event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat && !uiConsumed)
+            {
+                if(keyBindings_.is(KeyAction::Camera, event.key.scancode))
+                {
+                    toggleCamera();
+                }
+                else if(keyBindings_.is(KeyAction::Shutter, event.key.scancode))
+                {
+                    snapshot_.shutter(
+                        static_cast<double>(SDL_GetTicksNS()) * 1e-9,
+                        SnapshotCamera::timerFrom(settings_->get(setting::kCameraTimer)));
+                }
+            }
             // Recenter: the headset's origin where the head is now.
             if(headset_ && event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat &&
                keyBindings_.is(KeyAction::Recenter, event.key.scancode) && !uiConsumed)
@@ -2485,13 +2524,27 @@ int App::run()
                 {
                     dialogPage_->render(frame->commands);
                 }
+                if(cameraPage_ && snapshot_.isOpen())
+                {
+                    cameraPage_->render(frame->commands);
+                }
                 if(h.render)
                 {
                     renderer_->drawEyes(*frame, scene_, eyeCameras_, h.width, h.height);
                 }
                 else
                 {
+                    // Streaming on with the headset off: its view still drawn.
+                    if(snapshot_.isOpen() && snapshot_.desktopView())
+                    {
+                        renderer_->drawSnapshot(*frame, scene_);
+                    }
                     renderer_->drawMirror(*frame);
+                }
+                // The window as the snapshot camera's (to stream).
+                if(snapshot_.isOpen() && snapshot_.desktopView())
+                {
+                    renderer_->drawSnapshotOver(*frame);
                 }
                 if(frame->target)
                 {
@@ -2540,6 +2593,10 @@ int App::run()
             {
                 dialogPage_->render(frame->commands);
             }
+            if(cameraPage_ && snapshot_.isOpen())
+            {
+                cameraPage_->render(frame->commands);
+            }
             if(stereoSize_ > 0)
             {
                 renderer_->drawStereo(*frame, scene_, stereoSize_, 0.064f);
@@ -2547,6 +2604,17 @@ int App::run()
             else
             {
                 renderer_->drawScene(*frame, scene_);
+            }
+            // The window as the snapshot camera's (to stream), the pages
+            // still over it (and a screenshot being made, the same).
+            if(snapshot_.isOpen() && snapshot_.desktopView())
+            {
+                renderer_->drawSnapshotOver(*frame);
+                if(SDL_GPUTexture* shot = renderer_->screenshotImage())
+                {
+                    renderer_->drawSnapshotOver(
+                        {frame->commands, shot, frame->width, frame->height});
+                }
             }
             // The page over the window, and over a screenshot being made.
             const gui::Surface* over = nullptr;
@@ -2578,6 +2646,11 @@ int App::run()
             if(dialogOverWindow())
             {
                 drawOver(dialogPage_->surface(), dialogRect());
+            }
+            // The snapshot camera's page, in the bottom right.
+            if(cameraOverWindow())
+            {
+                drawOver(cameraPage_->surface(), cameraRect());
             }
             ui_->record(*frame);
             profile_.mark(FrameProfile::Render);
@@ -2887,6 +2960,15 @@ void App::updateSession()
                 }
                 purchases_.payPrices(reply->ObjectData.ObjectID, reply->ObjectData.DefaultPayPrice,
                                      buttons, static_cast<double>(SDL_GetTicksNS()) * 1e-9);
+            }
+        }
+        else if(m.event.is<protocol::msg::EconomyData>())
+        {
+            // What uploading costs (a photo's).
+            if(const auto economy = m.event.decode<protocol::msg::EconomyData>();
+               economy && economy->Info.PriceUpload >= 0)
+            {
+                uploadPrice_ = economy->Info.PriceUpload;
             }
         }
         else if(m.event.is<protocol::msg::MoneyBalanceReply>())
@@ -3849,6 +3931,7 @@ void App::endSession()
     localChat_.clear();
     scriptDialogs_.clear();
     purchases_ = Purchases{}; // (one sent: its outcome isn't coming here)
+    economyAsked_ = false;
     keyboardForDialog_.reset();
     keyboardForPurchase_.reset();
     keyboardForChat_.reset();
@@ -4919,6 +5002,10 @@ MenuItem App::radialMenu()
                           keyboardForMedia_ = false;
                           controls_.openKeyboard();
                       }),
+        MenuItem::run("Camera", [this] { toggleCamera(); })
+            .named([this]
+                   { return std::string(snapshot_.isOpen() ? "Put camera away" : "Camera"); })
+            .when([this] { return cameraPage_ != nullptr; }),
         MenuItem::run("Microphone", [this] { setMicrophone(!voice_->talking()); })
             .named([this] { return voiceText(); })
             .when([this] { return voice_->state() == voice::VoiceClient::State::Connected; })
@@ -7400,6 +7487,10 @@ void App::updateControls(render::Scene& scene)
             p.menu = hand.secondary;
             p.stick = hand.stick;
             p.menuAt = vrHandToScene(hand.grip).position + glm::vec3(0.0f, 0.0f, 0.12f);
+            // What the snapshot camera's held by: the grip's place, the
+            // aim's turn.
+            vrHandPoses_[h] =
+                SnapshotCamera::Pose{vrHandToScene(hand.grip).position, aim.orientation};
         }
         pointer_.setTurning(vrSqueeze_);
         // Both controllers: the main hand's menu button is the menus', the
@@ -7471,7 +7562,20 @@ void App::updateControls(render::Scene& scene)
             p.active = !(lobby_ && camera_.dragging());
         }
     }
+    // A pointer that isn't a controller (the mouse in first person or the
+    // lobby): its ray as a pose, to drag the snapshot camera by.
+    mousePose_.reset();
+    if(!headset && input.pointers[1].active)
+    {
+        const glm::vec3 f = input.pointers[1].direction;
+        glm::vec3 left = glm::cross(glm::vec3(0.0f, 0.0f, 1.0f), f);
+        left = glm::length(left) > 1e-4f ? glm::normalize(left) : glm::vec3(0.0f, 1.0f, 0.0f);
+        mousePose_ = SnapshotCamera::Pose{input.pointers[1].origin,
+                                          glm::quat_cast(glm::mat3(f, left, glm::cross(f, left)))};
+    }
     controlsPointed_ = controls_.update(input);
+    updateCameraGrab();
+    placeCamera(scene);
     updateHudDrag(input.now);
     // The main menu on a panel while it's open in first person or VR (placed
     // from where the eyes are now); over the window otherwise.
@@ -7560,6 +7664,7 @@ void App::updateControls(render::Scene& scene)
         }
     }
     controls_.addTo(scene, headset, worldHits);
+    scene.panels.insert(scene.panels.end(), cameraPanels_.begin(), cameraPanels_.end());
 }
 
 bool App::clickSits(const PointerController::Hover& hover) const
@@ -8813,6 +8918,7 @@ void App::drawUi()
     placeBoards();
     updateScriptDialogs();
     updateProfilePage();
+    updateCamera();
     if(boards_ && homeShown())
     {
         boards_->setHeadset(headset_ && headset_->running());

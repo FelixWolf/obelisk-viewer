@@ -21,6 +21,10 @@ add_executable(viewer
   App.cpp
   AppRlv.cpp
   AppHud.cpp
+  AppCamera.cpp
+  CameraPage.cpp
+  PhotoUpload.cpp
+  SnapshotCamera.cpp
   FrameProfile.cpp
   ImpostorPlanner.cpp
   AnimationManager.cpp

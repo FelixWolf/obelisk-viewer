@@ -40,10 +40,12 @@ OSC, RLV, crash reports, and OpenXR with HUDs on their own panels.
   confirmation showing the amount, who is paid (the owner by name) and
   our balance before and after; the object's own amounts; Confirm armed
   only a moment after it shows; the price asked afresh; tested on Aditi
-- [ ] Hand-held snapshot camera, in VR and on the desktop: the photo
-  rendered once, at full size, on the frame the shutter is pressed, then
-  shown on the camera's screen; saved or uploaded. Maybe later a small
-  viewfinder (~256 px, a few times a second) while it's held
+- [x] Snapshot camera, in VR and on the desktop: taken out in front of
+  you, in the world or on your avatar, grabbed by its top or its back
+  (selfies); a live viewfinder at 1 to 30 FPS; 720p to 4320p, horizontal
+  or vertical, field of view, a timer; photos saved as PNG or uploaded
+  (asked first: L$10, powers of two up to 2048); the window as its view,
+  to stream (also with the headset off)
 - [ ] Script dialogs: `llDialog`, `llTextBox`, permission requests,
   `llLoadURL`, `llMapDestination` (all done but `llMapDestination`)
 - [x] ★ Radial menu, the same on desktop and in VR
@@ -138,7 +140,7 @@ For 1.1:
 
 After 1.1:
 
-- The snapshot camera, as the next release's main feature.
+- The snapshot camera, as the next release's main feature (done).
 - Search, then a world map.
 - Group, ad-hoc and private voice calls; UI sounds.
 - Low priority: the scripted seated camera (desktop only), minidumps,

@@ -721,7 +721,10 @@ void ObjectView::addRigged(render::Scene& scene, const world::World& world,
         for(size_t i = first; i < end; i++)
         {
             scene.objects[i].castsShadow = false;
+            scene.objects[i].firstPersonShrunk = true;
             render::ObjectDraw shadow = scene.objects[i];
+            shadow.firstPersonShrunk = false;
+            shadow.cameraSees = !shadow.pickOnly;
             shadow.joints = shadowPalette;
             shadow.shadowOnly = true;
             shadow.pickId = 0; // (the one in view is picked)
@@ -1556,7 +1559,7 @@ void ObjectView::addTo(render::Scene& scene, const world::World& world, uint64_t
         }
         const bool inView = scene.frustum.containsSphere(center, r);
         const bool hidden = inView && scene.occluded(center, r);
-        if(inView && !hidden)
+        if((inView && !hidden) || scene.inSnapshot(center, r))
         {
             return Reach::All;
         }
@@ -1607,6 +1610,7 @@ void ObjectView::addTo(render::Scene& scene, const world::World& world, uint64_t
                     {
                         render::ObjectDraw& d = scene.objects[i];
                         d.shadowOnly = true;
+                        d.cameraSees = true; // the snapshot camera sees it
                         d.pickId = 0;
                         d.glow = 0.0f;
                         d.waterExclusion = false;

@@ -1483,9 +1483,12 @@ void AvatarView::addTo(render::Scene& scene, const world::World& world, uint64_t
             {
                 // First person: the head shrunk in view, whole in the shadow.
                 draw.castsShadow = false;
+                draw.firstPersonShrunk = true;
                 scene.objects.push_back(draw);
                 avatar::skinPalette(base_, i, a.shadowJoints, a.shadowPalettes[i]);
                 draw.joints = a.shadowPalettes[i];
+                draw.firstPersonShrunk = false;
+                draw.cameraSees = draw.impostor < 0; // the snapshot camera sees it whole
                 draw.shadowOnly = true;
                 draw.pickId = 0;
                 draw.castsShadow = true;

@@ -151,6 +151,11 @@ public:
     void openProfile();
     void closeProfile();
     bool profileOpen() const { return pages_[kProfile].open; }
+    // The snapshot camera's page: on the camera (its screen), wherever
+    // that is this frame (`frame`: panelFacing's; nothing: put away), and
+    // its grips (setCameraGrips: the title strip, to move it by; its back).
+    void setCameraPage(Page page);
+    void showCamera(std::optional<glm::mat4> frame);
     // Grips: handles in the scene (the HUDs' title bars, drawn by their
     // owner, over everything) a pointer can press and hold. Pointed at
     // before the pages, as they're drawn over them (the nearest grip wins),
@@ -167,6 +172,8 @@ public:
         glm::vec2 margin{0.0f}; // pixels, each side
     };
     void setGrips(std::vector<Grip> grips) { grips_ = std::move(grips); }
+    // More, kept apart (the snapshot camera's).
+    void setCameraGrips(std::vector<Grip> grips) { cameraGrips_ = std::move(grips); }
     // A grip pressed (once): which, by what pointer, where on it (pixels),
     // and how far along the ray.
     struct GripPress
@@ -177,6 +184,11 @@ public:
         float distance = 0.0f;
     };
     std::optional<GripPress> takeGripPress() { return std::exchange(gripPress_, {}); }
+    // Only if it's this grip's.
+    std::optional<GripPress> takeGripPress(uint64_t id)
+    {
+        return gripPress_ && gripPress_->id == id ? std::exchange(gripPress_, {}) : std::nullopt;
+    }
     // Whether a pointer's button is still down from pressing a grip.
     bool holdsGrip(int pointer) const { return gripHeld_[static_cast<size_t>(pointer)]; }
     // The eyes, as last given to update().
@@ -251,7 +263,8 @@ private:
     // standing ones.
     static constexpr size_t kNotice = 1;
     static constexpr size_t kProfile = 2;
-    static constexpr size_t kFirstStanding = 3;
+    static constexpr size_t kCamera = 3;
+    static constexpr size_t kFirstStanding = 4;
     // Where a page beside the page opens: to the right (1) or left (-1).
     glm::mat4 besidePage(const Page& beside, float side) const;
     std::vector<Slot> pages_ = std::vector<Slot>(kFirstStanding);
@@ -270,6 +283,7 @@ private:
     glm::mat4 keyboardFrame_{1.0f};
     glm::vec3 keyboardAnchor_{0.0f};
     std::vector<Grip> grips_;
+    std::vector<Grip> cameraGrips_;
     std::array<std::optional<std::pair<uint64_t, glm::vec2>>, kPointers> onGrip_{};
     std::array<bool, kPointers> gripHeld_{};
     std::optional<GripPress> gripPress_;
