@@ -46,6 +46,8 @@ struct SettingKey
     std::string_view name;
 };
 
+class Settings;
+
 struct SettingChoice
 {
     std::string value; // as stored
@@ -82,6 +84,12 @@ struct SettingDefinition
     // Strings: chosen from a list known only while running, the app's
     // (SettingsView::setList), not typed.
     bool listed = false;
+    // Strings: keys (KeyBindings' names, comma separated), set by pressing
+    // them (SettingsView::capture).
+    bool keys = false;
+    // A note shown under it, from all the settings (empty: none): what
+    // else has a key of its, say.
+    std::function<std::string(const Settings&)> note{};
     // Only read when the viewer starts.
     bool restart = false;
     // Not on the Settings tab: set in the file, or for a run with

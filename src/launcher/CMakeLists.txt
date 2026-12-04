@@ -27,6 +27,7 @@ add_executable(viewer_launcher
   ${app}/Updater.cpp
   ${app}/ViewerConfig.cpp
   ${app}/ViewerSettings.cpp
+  ${app}/Bindings.cpp
 )
 set_target_properties(viewer_launcher PROPERTIES
   OUTPUT_NAME "${VIEWER_LAUNCHER_EXECUTABLE}"

@@ -21,6 +21,8 @@
 // height; right-drag looks around, WASD walks on the ground (no up or
 // down), the wheel does nothing.
 
+#include "Bindings.hpp"
+
 #include "viewer/render/Scene.hpp"
 
 #include <SDL3/SDL_events.h>
@@ -36,6 +38,9 @@ class CameraController
 {
 public:
     void handleEvent(const SDL_Event& event);
+    // The keys the free camera moves by (Forward, Back, Left, Right, Up,
+    // Down; Sideways faster).
+    void setKeys(const KeyBindings& keys) { keys_ = keys; }
     // Turning or panning with the mouse (it isn't pointing at anything then).
     bool dragging() const { return rotating_ || panning_ || altDragging_; }
     // The left button went down with Alt (handleEvent): the press is the
@@ -139,6 +144,7 @@ private:
     bool altDragging_ = false;
     bool offAvatar_ = false;
     float followDistance_ = 12.0f;
+    KeyBindings keys_;
     bool firstPerson_ = false;
     bool walking_ = false;
     glm::vec3 eye_{0.0f};

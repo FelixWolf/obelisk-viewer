@@ -647,12 +647,13 @@ std::unique_ptr<App> App::create(const AppOptions& options, std::unique_ptr<Sett
         std::make_unique<assets::TextureCache>(*app->diskCache_, *app->jobs_, *app->j2kDecoder_);
     app->environment_ = std::make_unique<EnvironmentManager>(*app->http_);
     // The rest of the settings that apply at once, as they change.
-    app->applySettings({std::string(kDayTime.name), std::string(kSkyAsset.name),
-                        std::string(kVrTurning.name), std::string(kVrSnapAngle.name),
-                        std::string(kVrVignette.name), std::string(kVrPosition.name),
-                        std::string(kVrEyeHeight.name),
-                        std::string(kVrTurnSpeed.name), std::string(kVrViewOffsetX.name),
-                        std::string(kVrMenuSize.name), std::string(kVrHudDefault.name)});
+    app->applySettings(
+        {std::string(kDayTime.name), std::string(kSkyAsset.name), std::string(kVrTurning.name),
+         std::string(kVrSnapAngle.name), std::string(kVrVignette.name),
+         std::string(kVrPosition.name), std::string(kVrHandedness.name),
+         std::string(keyAction(KeyAction::Forward).setting), std::string(kVrEyeHeight.name),
+         std::string(kVrTurnSpeed.name), std::string(kVrViewOffsetX.name),
+         std::string(kVrMenuSize.name), std::string(kVrHudDefault.name)});
     app->applyAntialiasing();
     app->shadows_ = config.get(kShadows);
     app->bandwidth_ = static_cast<float>(config.get(kBandwidth));
@@ -1258,6 +1259,20 @@ void App::applySettings(const std::vector<std::string>& names)
         {
             vr_.turning.smooth = s.get(kVrTurning) == "smooth";
             vr_.vignette.smoothTurning = vr_.turning.smooth;
+        }
+        else if(name.starts_with("keys."))
+        {
+            keyBindings_ = KeyBindings::from(s);
+            agent_.setKeys(keyBindings_);
+            camera_.setKeys(keyBindings_);
+        }
+        else if(name == kVrHandedness.name || name == kVrButtonA.name || name == kVrButtonX.name ||
+                name == kVrOffStickClick.name || name == kVrOffGrip.name)
+        {
+            controllerBindings_.leftHanded = s.get(kVrHandedness) == "left";
+            controllerBindings_.buttons = {
+                buttonActionFrom(s.get(kVrButtonA)), buttonActionFrom(s.get(kVrButtonX)),
+                buttonActionFrom(s.get(kVrOffStickClick)), buttonActionFrom(s.get(kVrOffGrip))};
         }
         else if(name == kVrPosition.name)
         {
@@ -2030,6 +2045,23 @@ int App::run()
         SDL_Event event;
         while(SDL_PollEvent(&event))
         {
+            // A key for the Settings tab's Keys (Change or Add pressed):
+            // before anything else has it, Escape included.
+            if(event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat && mainMenu_ &&
+               mainMenu_->isOpen() && mainMenu_->settings().capturing())
+            {
+                const SDL_Scancode key = event.key.scancode;
+                mainMenu_->settings().capture(KeyBindings::name(key), key == SDL_SCANCODE_ESCAPE,
+                                              key == SDL_SCANCODE_BACKSPACE ||
+                                                  key == SDL_SCANCODE_DELETE);
+                capturedKey_ = key;
+                continue;
+            }
+            if(event.type == SDL_EVENT_KEY_UP && capturedKey_ == event.key.scancode)
+            {
+                capturedKey_.reset();
+                continue;
+            }
             // ImGui (the debug windows) first, then the main menu.
             const bool imguiConsumed = ui_->processEvent(event);
             const bool uiConsumed = imguiConsumed || loginScreenEvent(event) ||
@@ -2062,9 +2094,9 @@ int App::run()
                 agent_.handleEvent(event);
             }
             voiceKeyEvent(event, uiConsumed);
-            // M: first person (the official viewer's mouselook key).
+            // First person (M: the official viewer's mouselook key).
             if(event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat &&
-               event.key.scancode == SDL_SCANCODE_M && !uiConsumed &&
+               keyBindings_.is(KeyAction::FirstPerson, event.key.scancode) && !uiConsumed &&
                !ImGui::GetIO().WantCaptureKeyboard)
             {
                 setFirstPerson(!camera_.firstPerson());
@@ -2095,9 +2127,9 @@ int App::run()
                 }
             }
 
-            // Home: the headset's origin where the head is now.
+            // Recenter: the headset's origin where the head is now.
             if(headset_ && event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat &&
-               event.key.scancode == SDL_SCANCODE_HOME && !uiConsumed)
+               keyBindings_.is(KeyAction::Recenter, event.key.scancode) && !uiConsumed)
             {
                 headset_->recenter();
             }
@@ -2352,33 +2384,45 @@ int App::run()
             const std::optional<int> menuHand = controls_.menuPointer();
             auto onPage = [&](size_t hand)
             { return controls_.pageOpen() && controlsPointed_[hand].onControls; };
-            const float turn = menuHand == 1 || onPage(1) ? 0.0f : f.hands[1].stick.x;
+            // The main hand turns (and jumps and crouches), the other walks.
+            const size_t main = controllerBindings_.mainHand();
+            const size_t off = controllerBindings_.offHand();
+            const auto mainIndex = static_cast<int>(main);
+            const auto offIndex = static_cast<int>(off);
+            const float turn = menuHand == mainIndex || onPage(main) ? 0.0f : f.hands[main].stick.x;
             const uint64_t turnTicks = SDL_GetTicksNS();
             camera_.turn(
                 vr_.turning.update(turn, static_cast<float>(turnTicks - vr_.turnTicks) * 1e-9f));
             vr_.turnTicks = turnTicks;
-            // The right stick clicked: recenter (as Home).
-            if(f.hands[1].stickClick && !vr_.recentering)
+            // The main stick clicked: recenter (as the key).
+            if(f.hands[main].stickClick && !vr_.recentering)
             {
                 headset_->recenter();
                 hudFollow_.recenter();
             }
-            vr_.recentering = f.hands[1].stickClick;
-            glm::vec2 walk = menuHand == 0 || onPage(0) ? glm::vec2(0.0f) : f.hands[0].stick;
-            // One controller (the right): its stick pushed up walks forward
-            // too, as it still turns.
+            vr_.recentering = f.hands[main].stickClick;
+            glm::vec2 walk =
+                menuHand == offIndex || onPage(off) ? glm::vec2(0.0f) : f.hands[off].stick;
+            // One controller (the main one): its stick pushed up walks
+            // forward too, as it still turns.
             constexpr float kWalkPush = 0.5f;
-            if(f.hands[1].tracked && !f.hands[0].tracked && menuHand != 1 && !onPage(1) &&
-               f.hands[1].stick.y > kWalkPush)
+            if(f.hands[main].tracked && !f.hands[off].tracked && menuHand != mainIndex &&
+               !onPage(main) && f.hands[main].stick.y > kWalkPush)
             {
-                walk = glm::vec2(0.0f, f.hands[1].stick.y);
+                walk = glm::vec2(0.0f, f.hands[main].stick.y);
             }
             agent_.setStick(walk);
-            // Both controllers: the right stick up jumps, down crouches
-            // (flying, up and down).
-            agent_.setRise(f.hands[0].tracked && f.hands[1].tracked && menuHand != 1 && !onPage(1)
-                               ? f.hands[1].stick.y
-                               : 0.0f);
+            // Both controllers: the main stick up jumps, down crouches
+            // (flying, up and down); or the free inputs that do.
+            updateVrButtons(f);
+            float rise =
+                f.hands[0].tracked && f.hands[1].tracked && menuHand != mainIndex && !onPage(main)
+                    ? f.hands[main].stick.y
+                    : 0.0f;
+            rise = vrButtons_.isHeld(ButtonAction::Jump)     ? 1.0f
+                   : vrButtons_.isHeld(ButtonAction::Crouch) ? -1.0f
+                                                             : rise;
+            agent_.setRise(rise);
             vr_.walking = glm::length(walk) > 0.5f;
         }
         else
@@ -4362,7 +4406,7 @@ std::optional<PointerController::Ray> App::pointerRay(const render::Scene& scene
         return std::nullopt;
     }
     // On the VR controls, it isn't on the world.
-    if(camera_.firstPerson() && controlsPointed_[1].onControls)
+    if(camera_.firstPerson() && controlsPointed_[mainPointer()].onControls)
     {
         return std::nullopt;
     }
@@ -4728,25 +4772,7 @@ MenuItem App::radialMenu()
             .when([this] { return !sitting(); }),
         // Sitting (on something or the ground): stand up; standing: sit
         // where we are.
-        MenuItem::run("Stand up",
-                      [this]
-                      {
-                          if(sitting() || sittingOnGround())
-                          {
-                              if(rlvStand())
-                              {
-                                  agent_.standUp();
-                              }
-                          }
-                          else if(rlv_ && !rlv_->canSit())
-                          {
-                              rlvTell("Sitting down is restricted at the moment.");
-                          }
-                          else
-                          {
-                              agent_.sitOnGround();
-                          }
-                      })
+        MenuItem::run("Stand up", [this] { standOrSit(); })
             .named(
                 [this]
                 {
@@ -4805,9 +4831,8 @@ MenuItem App::radialMenu()
                                                  std::string(vrSeated_ ? "standing" : "seated"));
                               })
                     .named(
-                        [this] {
-                            return std::string(vrSeated_ ? "Playing seated" : "Playing standing");
-                        })
+                        [this]
+                        { return std::string(vrSeated_ ? "Playing seated" : "Playing standing"); })
                     .staying(),
                 // Standing up straight: the wearer's eye height kept (vr.eye_height).
                 MenuItem::run("Measure height",
@@ -5046,7 +5071,7 @@ void App::walkLobby(const VrControls::Input& input, const glm::vec3& headForward
     }
     forward = glm::normalize(forward);
     const glm::vec3 right = glm::cross(forward, glm::vec3(0.0f, 0.0f, 1.0f));
-    const glm::vec2 walk = input.pointers[0].stick;
+    const glm::vec2 walk = input.pointers[controllerBindings_.offHand()].stick;
     if(glm::length(walk) > 0.15f)
     {
         camera_.shift((forward * walk.y + right * walk.x) * 1.6f * seconds);
@@ -5115,9 +5140,10 @@ bool App::mainMenuEvent(const SDL_Event& event)
     const bool keyboardFree = !ImGui::GetIO().WantCaptureKeyboard;
     if(event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat && keyboardFree)
     {
-        // Escape opens and closes it (as other worlds' main menus); F5
-        // reads its documents again (after editing them: paths.ui).
-        if(event.key.scancode == SDL_SCANCODE_ESCAPE)
+        // Escape (its key) opens and closes it, as other worlds' main
+        // menus; F5 reads its documents again (after editing them:
+        // paths.ui).
+        if(keyBindings_.is(KeyAction::MainMenu, event.key.scancode))
         {
             mainMenu_->toggle();
             return true;
@@ -6077,7 +6103,7 @@ void App::voiceKeyEvent(const SDL_Event& event, bool consumed)
 {
     // Push to talk lets go whatever has the keyboard by then.
     const bool key = (event.type == SDL_EVENT_KEY_DOWN || event.type == SDL_EVENT_KEY_UP) &&
-                     !event.key.repeat && event.key.scancode == SDL_SCANCODE_V;
+                     !event.key.repeat && keyBindings_.is(KeyAction::Talk, event.key.scancode);
     if(pushToTalk_ &&
        (event.type == SDL_EVENT_WINDOW_FOCUS_LOST || (key && event.type == SDL_EVENT_KEY_UP)))
     {
@@ -6089,6 +6115,61 @@ void App::voiceKeyEvent(const SDL_Event& event, bool consumed)
        (event.key.mod & (SDL_KMOD_CTRL | SDL_KMOD_ALT | SDL_KMOD_GUI)) == 0)
     {
         setMicrophone(pushToTalk_ || !voice_->talking());
+    }
+}
+
+void App::standOrSit()
+{
+    if(sitting() || sittingOnGround())
+    {
+        if(rlvStand())
+        {
+            agent_.standUp();
+        }
+    }
+    else if(rlv_ && !rlv_->canSit())
+    {
+        rlvTell("Sitting down is restricted at the moment.");
+    }
+    else
+    {
+        agent_.sitOnGround();
+    }
+}
+
+void App::updateVrButtons(const xr::HeadsetFrame& frame)
+{
+    // The free inputs (A, X, the other hand's stick click and grip), and
+    // what they do once pressed. Not while typing on the VR keyboard or
+    // in the lobby (no avatar).
+    const auto& hands = frame.hands;
+    const size_t off = controllerBindings_.offHand();
+    constexpr float kGripped = 0.7f;
+    std::array<bool, kFreeButtons> down{hands[1].tracked && hands[1].primary,
+                                        hands[0].tracked && hands[0].primary,
+                                        hands[off].tracked && hands[off].stickClick,
+                                        hands[off].tracked && hands[off].squeeze > kGripped};
+    if(lobby_ || !session_)
+    {
+        down = {};
+    }
+    vrButtons_ = controllerBindings_.update(down);
+    if(vrButtons_.wasPressed(ButtonAction::Fly))
+    {
+        agent_.setFlying(!agent_.flying());
+    }
+    if(vrButtons_.wasPressed(ButtonAction::MainMenu) && mainMenu_)
+    {
+        mainMenu_->toggle();
+    }
+    if(vrButtons_.wasPressed(ButtonAction::Recenter) && headset_)
+    {
+        headset_->recenter();
+        hudFollow_.recenter();
+    }
+    if(vrButtons_.wasPressed(ButtonAction::StandUp))
+    {
+        standOrSit();
     }
 }
 
@@ -6893,7 +6974,8 @@ bool App::cursorFree() const
         return false;
     }
     const bool* keys = SDL_GetKeyboardState(nullptr);
-    const bool tab = keys[SDL_SCANCODE_TAB] && !ImGui::GetIO().WantCaptureKeyboard;
+    const bool tab =
+        keyBindings_.held(KeyAction::FreeCursor, keys) && !ImGui::GetIO().WantCaptureKeyboard;
     return tab || controls_.menuPointer().has_value() || controls_.pageOpen();
 }
 
@@ -6953,7 +7035,7 @@ void App::updateControls(render::Scene& scene)
             if(!hand.tracked)
             {
                 vrTrigger_[h] = false;
-                vrSqueeze_ = h == 1 ? false : vrSqueeze_;
+                vrSqueeze_ = h == controllerBindings_.mainHand() ? false : vrSqueeze_;
                 vrAimSmoothing_[h].reset();
                 continue;
             }
@@ -6967,7 +7049,7 @@ void App::updateControls(render::Scene& scene)
             // the controller's aim.
             p.origin = vrFingertip(h).value_or(aim.position);
             p.direction = glm::normalize(aim.orientation * glm::vec3(1.0f, 0.0f, 0.0f));
-            if(h == 1)
+            if(h == controllerBindings_.mainHand())
             {
                 vrAimOrientation_ = aim.orientation; // turns what it holds
                 vrSqueeze_ = hand.squeeze > (vrSqueeze_ ? 0.4f : 0.7f);
@@ -6981,20 +7063,24 @@ void App::updateControls(render::Scene& scene)
             p.menuAt = vrHandToScene(hand.grip).position + glm::vec3(0.0f, 0.0f, 0.12f);
         }
         pointer_.setTurning(vrSqueeze_);
-        // Both controllers: the right's menu button is the menus', the
-        // left's the microphone's (pressed: on or off; with push to talk,
-        // on while held).
+        // Both controllers: the main hand's menu button is the menus', the
+        // other's the microphone's (pressed: on or off; with push to talk,
+        // on while held), as is a free input set to it.
+        const size_t main = controllerBindings_.mainHand();
+        const size_t off = controllerBindings_.offHand();
         const bool bothHands =
             !lobby_ && headsetFrame_->hands[0].tracked && headsetFrame_->hands[1].tracked;
         if(bothHands)
         {
-            input.pointers[0].menu = false;
+            input.pointers[off].menu = false;
         }
-        voiceButtonChanged(bothHands && headsetFrame_->hands[0].secondary);
-        if(input.pointers[1].active)
+        voiceButtonChanged((bothHands && headsetFrame_->hands[off].secondary) ||
+                           (!lobby_ && vrButtons_.isHeld(ButtonAction::Microphone)));
+        if(input.pointers[main].active)
         {
-            vrAim_ = PointerController::Ray{input.pointers[1].origin, input.pointers[1].direction,
-                                            std::nullopt, 0, vrAimOrientation_};
+            vrAim_ =
+                PointerController::Ray{input.pointers[main].origin, input.pointers[main].direction,
+                                       std::nullopt, 0, vrAimOrientation_};
         }
         if(lobby_)
         {
@@ -7084,7 +7170,7 @@ void App::updateControls(render::Scene& scene)
 
     // The right pointer's presses not on the controls: the world's. On the
     // desktop with the center dot, the mouselook button scripts take.
-    const VrControls::Pointed& right = controlsPointed_[1];
+    const VrControls::Pointed& right = controlsPointed_[mainPointer()];
     if(right.pressed)
     {
         if(headset || cursorFree())

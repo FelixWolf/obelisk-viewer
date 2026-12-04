@@ -87,10 +87,10 @@ OSC, RLV, crash reports, and OpenXR with HUDs on their own panels.
   desktop and panels in VR. (Done: RmlUi for everything users see, drawn
   into surfaces for the screen or VR panels; ImGui only with --developer.)
 - [x] ★ Login screen: an island with trees, and Second Life grid stats
-- [ ] Settings in a config file instead of hard-coded parameters (done:
-  settings.llsd beside accounts.llsd, defined in ViewerSettings.cpp, on the
-  main menu's Settings tab), and key and controller bindings (left: key
-  and controller bindings)
+- [x] Settings in a config file instead of hard-coded parameters
+  (settings.llsd beside accounts.llsd, defined in ViewerSettings.cpp, on the
+  main menu's Settings tab), and key and controller bindings (the Keys
+  page; the main hand and what the free controller inputs do)
 
 ## VR
 
@@ -134,7 +134,7 @@ For 1.1:
 1. VR comfort: the vignette and seated mode (done).
 2. Full-screen HUDs (done).
 3. Teleporting to landmarks (done).
-4. Controller bindings (and key bindings).
+4. Controller bindings (and key bindings) (done).
 5. Pay and buy, last so they get the most testing (on Aditi first).
 
 After 1.1:

@@ -311,23 +311,25 @@ void CameraController::update(float seconds)
     flat = glm::normalize(flat);
     const glm::vec3 right = glm::cross(flat, glm::vec3(0.0f, 0.0f, 1.0f));
     glm::vec3 move{0.0f};
-    move += keys[SDL_SCANCODE_W] ? flat : glm::vec3(0.0f);
-    move -= keys[SDL_SCANCODE_S] ? flat : glm::vec3(0.0f);
-    move += keys[SDL_SCANCODE_D] ? right : glm::vec3(0.0f);
-    move -= keys[SDL_SCANCODE_A] ? right : glm::vec3(0.0f);
+    move += keys_.held(KeyAction::Forward, keys) ? flat : glm::vec3(0.0f);
+    move -= keys_.held(KeyAction::Back, keys) ? flat : glm::vec3(0.0f);
+    move += keys_.held(KeyAction::Right, keys) ? right : glm::vec3(0.0f);
+    move -= keys_.held(KeyAction::Left, keys) ? right : glm::vec3(0.0f);
     if(walking_)
     {
         // A walk (a run with shift), on the ground.
         const float length = glm::length(move);
         if(length > 0.0f)
         {
-            target_ += move / length * (keys[SDL_SCANCODE_LSHIFT] ? 4.0f : 1.6f) * seconds;
+            target_ +=
+                move / length * (keys_.held(KeyAction::Sideways, keys) ? 4.0f : 1.6f) * seconds;
         }
         return;
     }
-    move.z += keys[SDL_SCANCODE_E] ? 1.0f : 0.0f;
-    move.z -= keys[SDL_SCANCODE_Q] ? 1.0f : 0.0f;
-    const float speed = std::max(5.0f, distance_) * (keys[SDL_SCANCODE_LSHIFT] ? 3.0f : 1.0f);
+    move.z += keys_.held(KeyAction::Up, keys) ? 1.0f : 0.0f;
+    move.z -= keys_.held(KeyAction::Down, keys) ? 1.0f : 0.0f;
+    const float speed =
+        std::max(5.0f, distance_) * (keys_.held(KeyAction::Sideways, keys) ? 3.0f : 1.0f);
     target_ += move * speed * seconds;
 }
 

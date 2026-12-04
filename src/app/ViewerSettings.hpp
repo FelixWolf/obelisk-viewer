@@ -74,6 +74,13 @@ inline constexpr SettingKey<std::string> kVrTurning{"vr.turning"};  // "snap", "
 inline constexpr SettingKey<int32_t> kVrSnapAngle{"vr.snap_angle"}; // degrees
 inline constexpr SettingKey<int32_t> kVrTurnSpeed{"vr.turn_speed"}; // degrees a second
 inline constexpr SettingKey<std::string> kVrVignette{"vr.vignette"}; // "off", "light", "strong"
+// Controllers (Bindings.hpp): which hand points ("right", "left"), and
+// what the inputs it leaves free do (buttonActionKey's).
+inline constexpr SettingKey<std::string> kVrHandedness{"vr.handedness"};
+inline constexpr SettingKey<std::string> kVrButtonA{"vr.button_a"};
+inline constexpr SettingKey<std::string> kVrButtonX{"vr.button_x"};
+inline constexpr SettingKey<std::string> kVrOffStickClick{"vr.off_stick_click"};
+inline constexpr SettingKey<std::string> kVrOffGrip{"vr.off_grip"};
 // Playing standing or seated ("standing", "seated"): seated, the wearer's
 // height isn't measured as they go (vr.eye_height or none).
 inline constexpr SettingKey<std::string> kVrPosition{"vr.position"};

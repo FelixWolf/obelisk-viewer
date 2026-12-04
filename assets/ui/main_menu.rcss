@@ -965,6 +965,18 @@ input.chat-field
 .key.type { margin-left: 10dp; padding: 7dp 18dp; }
 input.field.invalid, input.field.invalid:focus { border-color: var(--poor); }
 .setting-error { margin-top: 6dp; font-size: 14dp; color: var(--poor); }
+/* A keys setting: its keys, Change and Add; what else has one of them. */
+.setting-keys
+{
+    min-width: 150dp;
+    margin-right: 6dp;
+    padding: 7dp 12dp;
+    font-size: 16dp;
+    text-align: center;
+}
+.setting-keys.capturing { border-color: var(--fair); color: var(--fair); }
+.key.step-wide { margin-left: 6dp; padding: 7dp 14dp; font-size: 15dp; }
+.setting-note { margin-top: 6dp; font-size: 14dp; color: var(--fair); }
 
 /* Profile: ours (profile.rcss). */
 #portrait { cursor: pointer; }
