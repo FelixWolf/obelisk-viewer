@@ -78,8 +78,9 @@ OSC, RLV, crash reports, and OpenXR with HUDs on their own panels.
 ## Audio
 
 - [x] Object sounds (triggered and attached), preloading, ambient wind
-- [ ] Parcel music streams, UI sounds (done: parcel music and media;
-  left: UI sounds)
+- [x] Parcel music streams, UI sounds (the official viewer's: menus and
+  pages, alerts, conversations, mentions, L$, teleports, the shutter;
+  each kind on or off)
 
 ## UI
 
@@ -143,6 +144,6 @@ After 1.1:
 
 - The snapshot camera, as the next release's main feature (done).
 - Search, then a world map (done: Explore's Map and Search).
-- Group, ad-hoc and private voice calls; UI sounds.
+- Group, ad-hoc and private voice calls; UI sounds (done).
 - Low priority: the scripted seated camera (desktop only), minidumps,
   native Metal or D3D12 shaders.

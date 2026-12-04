@@ -38,6 +38,15 @@ inline constexpr SettingKey<int32_t> kSoundVolume{"audio.sound_volume"};
 inline constexpr SettingKey<int32_t> kMusicVolume{"audio.music_volume"};
 inline constexpr SettingKey<int32_t> kUiVolume{"audio.ui_volume"}; // percent
 inline constexpr SettingKey<bool> kMusicAutoPlay{"audio.music_autoplay"};
+// Interface sounds, by what they're for (SoundManager::UiSound).
+inline constexpr SettingKey<bool> kUiSoundMenus{"audio.ui_menus"}; // menus, pages, clicks
+inline constexpr SettingKey<bool> kUiSoundAlerts{
+    "audio.ui_alerts"};                                            // dialogs, offers, the region's
+inline constexpr SettingKey<bool> kUiSoundChats{"audio.ui_chats"}; // conversations
+inline constexpr SettingKey<bool> kUiSoundMentions{"audio.ui_mentions"}; // our name said
+inline constexpr SettingKey<bool> kUiSoundMoney{"audio.ui_money"};       // L$ come or gone
+inline constexpr SettingKey<bool> kUiSoundTeleports{"audio.ui_teleports"};
+inline constexpr SettingKey<bool> kUiSoundShutter{"audio.ui_shutter"}; // the camera's
 // Media on prims.
 inline constexpr SettingKey<std::string> kMediaPlay{
     "media.play"}; // "always", "whitelist", "click", "disable"
