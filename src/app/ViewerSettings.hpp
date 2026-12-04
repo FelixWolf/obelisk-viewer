@@ -86,6 +86,9 @@ inline constexpr SettingKey<std::string> kVrVignette{"vr.vignette"}; // "off", "
 // Controllers (Bindings.hpp): which hand points ("right", "left"), and
 // what the inputs it leaves free do (buttonActionKey's).
 inline constexpr SettingKey<std::string> kVrHandedness{"vr.handedness"};
+// The avatar's arms: following the controllers ("tracked"), or as its
+// animations have them ("animated"), the controllers shown instead.
+inline constexpr SettingKey<std::string> kVrArms{"vr.arms"};
 inline constexpr SettingKey<std::string> kVrButtonA{"vr.button_a"};
 inline constexpr SettingKey<std::string> kVrButtonX{"vr.button_x"};
 inline constexpr SettingKey<std::string> kVrOffStickClick{"vr.off_stick_click"};

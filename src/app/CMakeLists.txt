@@ -51,6 +51,7 @@ add_executable(viewer
   ChatMention.cpp
   VoiceCalls.cpp
   ObjectContents.cpp
+  ControllerModel.cpp
   LoginPanel.cpp
   LoginScreen.cpp
   LoginFlow.cpp
