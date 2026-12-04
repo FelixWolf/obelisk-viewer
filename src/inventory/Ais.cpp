@@ -90,6 +90,23 @@ void Ais::createLinks(const Uuid& folder, std::span<const Link> links, Done done
          std::move(done));
 }
 
+void Ais::createFolder(const Uuid& parent, const Uuid& id, std::string_view name, Done done)
+{
+    // As the official viewer's createNewCategory over AIS: the folder in
+    // the body's "categories", to its parent (type_default -1: ordinary).
+    llsd::Value folder;
+    folder["category_id"] = id;
+    folder["parent_id"] = parent;
+    folder["type_default"] = -1;
+    folder["name"] = std::string(name);
+    llsd::Value body;
+    body["categories"] = llsd::Value(llsd::Array{});
+    body["categories"].append(std::move(folder));
+    send(net::HttpMethod::Post,
+         std::format("/category/{}?tid={}", parent.toString(), Uuid::random().toString()), &body,
+         std::move(done));
+}
+
 void Ais::slamLinks(const Uuid& folder, std::span<const Link> links, Done done)
 {
     // As the official viewer's slam_inventory_folder: the links, a list,

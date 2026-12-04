@@ -2894,6 +2894,8 @@ void App::updateSession()
                             static_cast<double>(SDL_GetTicksNS()) * 1e-9);
                 searchAtStart_.clear();
             }
+            // An object's contents (click action Open).
+            updateContents();
             // Explore's search: what to look for, what's chosen, groups
             // to join.
             // People, Search: a name looked for.
@@ -3367,6 +3369,22 @@ void App::updateSession()
                                    glm::dvec3(request->Data.SimPosition.x,
                                               request->Data.SimPosition.y,
                                               request->Data.SimPosition.z));
+            }
+        }
+        else if(m.event.is<protocol::msg::ReplyTaskInventory>())
+        {
+            if(const auto reply = m.event.decode<protocol::msg::ReplyTaskInventory>())
+            {
+                objectContents_.reply(reply->InventoryData.TaskID,
+                                      protocol::toString(reply->InventoryData.Filename), callNow());
+            }
+        }
+        else if(m.event.is<protocol::msg::SendXferPacket>())
+        {
+            if(const auto packet = m.event.decode<protocol::msg::SendXferPacket>())
+            {
+                objectContents_.packet(packet->XferID.ID, packet->XferID.Packet,
+                                       packet->DataPacket.Data, callNow());
             }
         }
         else if(m.event.is<protocol::msg::DirPeopleReply>())
@@ -5142,6 +5160,11 @@ void App::pressPointer()
             startPay(*o);
             return;
         }
+        if(o && pressed->clickAction == world::ClickAction::Open && hasContents(*o))
+        {
+            openContents(*o);
+            return;
+        }
         if(o && pressed->clickAction == world::ClickAction::Buy &&
            o->type == world::ObjectType::Prim)
         {
@@ -5236,6 +5259,24 @@ MenuItem App::radialMenu()
                                                   if(const world::Object* o = find())
                                                   {
                                                       startPay(*o);
+                                                  }
+                                              }));
+            }
+            const world::Object& openRoot = ObjectView::linkRoot(*object, *world_);
+            const ObjectInfo* openInfo = session_
+                                             ? objectProperties_.get(*session_, openRoot.region,
+                                                                     openRoot.localId, openRoot.id)
+                                             : nullptr;
+            if(hasContents(*object) &&
+               (object->clickAction == world::ClickAction::Open ||
+                (openInfo && session_->login() && openInfo->owner == session_->login()->agentId)))
+            {
+                items.push_back(MenuItem::run("Open...",
+                                              [this, find]
+                                              {
+                                                  if(const world::Object* o = find())
+                                                  {
+                                                      openContents(*o);
                                                   }
                                               }));
             }
@@ -6174,8 +6215,8 @@ void App::say(std::string_view typed)
 
 bool App::noticeWaiting() const
 {
-    return purchases_.current() || !calls_.invitations().empty() || scriptDialogs_.front() ||
-           (offers_ && offers_->front());
+    return purchases_.current() || objectContents_.current() || !calls_.invitations().empty() ||
+           scriptDialogs_.front() || (offers_ && offers_->front());
 }
 
 void App::updateScriptDialogs()
@@ -6203,7 +6244,8 @@ void App::updateScriptDialogs()
         }
         dialogPage_->update(scriptDialogs_, *offers_, purchase,
                             calls_.invitations().empty() ? nullptr : &calls_.invitations().front(),
-                            headset, headset, camera_.firstPerson() && !headset && !cursorFree());
+                            objectContents_, headset, headset,
+                            camera_.firstPerson() && !headset && !cursorFree());
     }
     if(onPanel != controls_.noticeOpen())
     {
@@ -6218,6 +6260,23 @@ void App::updateScriptDialogs()
     if(action && action->purchase)
     {
         purchaseAction(*action);
+        return;
+    }
+    if(action && action->contents)
+    {
+        // Copied, or closed.
+        const auto& c = objectContents_.current();
+        const bool copy = c && c->stage == ObjectContents::Stage::Shown &&
+                          action->kind == ScriptDialogPage::Action::Kind::Accept &&
+                          objectContents_.copyableCount() > 0;
+        if(copy)
+        {
+            objectContents_.copy(callNow());
+        }
+        else if(!c || c->stage != ObjectContents::Stage::Copying)
+        {
+            objectContents_.close();
+        }
         return;
     }
     if(action && !action->call.isNull())

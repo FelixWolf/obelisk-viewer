@@ -39,6 +39,7 @@ void ScriptDialogPage::act(Action::Kind kind, size_t button)
     }
     a.purchase = purchase_;
     a.call = call_;
+    a.contents = contents_;
     action_ = std::move(a);
 }
 
@@ -442,9 +443,67 @@ void ScriptDialogPage::fill(const VoiceCalls::Invitation& call)
     model_.DirtyAllVariables();
 }
 
+void ScriptDialogPage::fill(const ObjectContents& contents)
+{
+    const ObjectContents::Contents& c = *contents.current();
+    using Stage = ObjectContents::Stage;
+    contents_ = true;
+    call_ = {};
+    offer_ = false;
+    purchase_ = false;
+    kind_ = "offer";
+    rows_.clear();
+    permissions_.clear();
+    details_.clear();
+    more_ = 0;
+    objectName_ = c.name;
+    owner_.clear();
+    message_.clear();
+    url_.clear();
+    acceptLabel_ = "Close";
+    declineLabel_.clear();
+    switch(c.stage)
+    {
+    case Stage::Asking:
+    case Stage::Loading:
+        subtitle_ = "Looking inside...";
+        break;
+    case Stage::Shown:
+    case Stage::Copying:
+    {
+        const size_t n = c.items.size();
+        subtitle_ = n == 0   ? std::string("Nothing's in it.")
+                    : n == 1 ? std::string("1 thing in it")
+                             : std::to_string(n) + " things in it";
+        for(const ObjectContents::Item& item : c.items)
+        {
+            details_.push_back(item.name + " · " + ObjectContents::kindOf(item.type) +
+                               (contents.copyable(item) ? "" : " (can't be copied)"));
+        }
+        if(c.stage == Stage::Copying)
+        {
+            subtitle_ = "Copying...";
+        }
+        else if(contents.copyableCount() > 0)
+        {
+            acceptLabel_ = "Copy to inventory";
+            declineLabel_ = "Close";
+        }
+        break;
+    }
+    case Stage::Done:
+    case Stage::Failed:
+        subtitle_ = c.outcome;
+        break;
+    }
+    linkMessage();
+    model_.DirtyAllVariables();
+}
+
 void ScriptDialogPage::update(const ScriptDialogs& dialogs, const Offers& offers,
                               const PurchaseShown& purchase, const VoiceCalls::Invitation* call,
-                              bool headset, bool keyboard, bool pointHint)
+                              const ObjectContents& contents, bool headset, bool keyboard,
+                              bool pointHint)
 {
     if(headset != headset_ || keyboard != keyboard_ || pointHint != pointHint_)
     {
@@ -471,6 +530,23 @@ void ScriptDialogPage::update(const ScriptDialogs& dialogs, const Offers& offers
     {
         purchase_ = false;
         shownPurchase_.reset();
+        shownVersions_.reset(); // what was under it, again
+    }
+    // An object's contents we opened, next.
+    if(contents.current())
+    {
+        if(!contents_ || contentsVersion_ != contents.version())
+        {
+            fill(contents);
+            contentsVersion_ = contents.version();
+        }
+        surface_->update();
+        return;
+    }
+    if(contents_)
+    {
+        contents_ = false;
+        contentsVersion_ = ~0ull;
         shownVersions_.reset(); // what was under it, again
     }
     // A call to answer, next.

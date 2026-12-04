@@ -11,6 +11,7 @@
 // purchase we started (Purchases): its amounts, then what it is and to
 // whom, to confirm, then what happened.
 
+#include "ObjectContents.hpp"
 #include "Offers.hpp"
 #include "Purchases.hpp"
 #include "ScriptDialogs.hpp"
@@ -71,7 +72,8 @@ public:
     // it); `pointHint`: first person on the desktop (hold Tab to point).
     // `call`: a call to answer (shown after a purchase, before the rest).
     void update(const ScriptDialogs& dialogs, const Offers& offers, const PurchaseShown& purchase,
-                const VoiceCalls::Invitation* call, bool headset, bool keyboard, bool pointHint);
+                const VoiceCalls::Invitation* call, const ObjectContents& contents, bool headset,
+                bool keyboard, bool pointHint);
     void render(SDL_GPUCommandBuffer* commands) { surface_->render(commands); }
     void reload() { surface_->reload(); }
     gui::Surface& surface() { return *surface_; }
@@ -103,6 +105,7 @@ public:
         bool offer = false;    // about an offer (else a script's notice)
         bool purchase = false; // about a purchase
         Uuid call;             // about a call to answer (its session; null: not)
+        bool contents = false; // about an object's contents
         uint64_t serial = 0; // the notice it's about
         size_t button = 0;
         std::string text;
@@ -127,6 +130,7 @@ private:
     void fill(const Offer& offer, size_t waiting);
     void fill(const PurchaseShown& shown);
     void fill(const VoiceCalls::Invitation& call);
+    void fill(const ObjectContents& contents);
     // The name to show for an avatar, if known.
     std::string nameOf(const Uuid& id) const { return names_ ? names_(id) : std::string(); }
     void act(Action::Kind kind, size_t button = 0);
@@ -143,6 +147,8 @@ private:
     bool offer_ = false;     // it's an offer
     bool purchase_ = false;  // it's a purchase
     Uuid call_;              // it's a call to answer (its session)
+    bool contents_ = false;  // it's an object's contents
+    uint64_t contentsVersion_ = ~0ull;
     std::optional<PurchaseShown> shownPurchase_;
     // A purchase: still asking what it takes; its amounts' buttons (as
     // "L$5"); whether another may be typed; why what's chosen can't be;

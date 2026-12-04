@@ -835,6 +835,78 @@ void Session::requestEconomy()
     send(*main, msg::EconomyDataRequest{}, true);
 }
 
+void Session::requestTaskInventory(uint64_t regionHandle, uint32_t localId)
+{
+    for(const auto& [id, region] : regions_)
+    {
+        if(region->handle == regionHandle && login_)
+        {
+            msg::RequestTaskInventory request;
+            request.AgentData.AgentID = login_->agentId;
+            request.AgentData.SessionID = login_->sessionId;
+            request.InventoryData.LocalID = localId;
+            send(*region, request, true);
+            return;
+        }
+    }
+}
+
+void Session::requestXfer(uint64_t regionHandle, uint64_t xfer, std::string_view filename)
+{
+    // As the official viewer asks for an object's contents' file: kept in
+    // its cache path (LL_PATH_CACHE), gone once sent, small packets.
+    constexpr uint8_t kCachePath = 4;
+    for(const auto& [id, region] : regions_)
+    {
+        if(region->handle == regionHandle && login_)
+        {
+            msg::RequestXfer request;
+            request.XferID.ID = xfer;
+            request.XferID.Filename = protocol::fromString(filename);
+            request.XferID.FilePath = kCachePath;
+            request.XferID.DeleteOnCompletion = true;
+            request.XferID.UseBigPackets = false;
+            request.XferID.VFileType = -1;
+            send(*region, request, true);
+            return;
+        }
+    }
+}
+
+void Session::confirmXferPacket(uint64_t regionHandle, uint64_t xfer, uint32_t packet)
+{
+    for(const auto& [id, region] : regions_)
+    {
+        if(region->handle == regionHandle && login_)
+        {
+            msg::ConfirmXferPacket confirm;
+            confirm.XferID.ID = xfer;
+            confirm.XferID.Packet = packet;
+            send(*region, confirm, false);
+            return;
+        }
+    }
+}
+
+void Session::moveTaskInventory(uint64_t regionHandle, uint32_t localId, const Uuid& item,
+                                const Uuid& folder)
+{
+    for(const auto& [id, region] : regions_)
+    {
+        if(region->handle == regionHandle && login_)
+        {
+            msg::MoveTaskInventory move;
+            move.AgentData.AgentID = login_->agentId;
+            move.AgentData.SessionID = login_->sessionId;
+            move.AgentData.FolderID = folder;
+            move.InventoryData.LocalID = localId;
+            move.InventoryData.ItemID = item;
+            send(*region, move, true);
+            return;
+        }
+    }
+}
+
 void Session::requestPayPrice(uint64_t regionHandle, const Uuid& object)
 {
     for(const auto& [id, region] : regions_)
