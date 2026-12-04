@@ -454,9 +454,18 @@ std::vector<SettingDefinition> viewerSettings()
                        .maximum = 360,
                        .step = 15,
                        .unit = "deg/s"}),
+        defineSetting(
+            kVrArms, std::string("tracked"),
+            {.page = "VR",
+             .section = "Controllers",
+             .label = "Arms",
+             .description = "Whether your avatar's arms follow the controllers, or "
+                            "move as its animations have them (for a four-legged "
+                            "avatar, say). Then the controllers are shown where "
+                            "they are, and point from there.",
+             .choices = {{"tracked", "Follow the controllers"}, {"animated", "As animated"}}}),
         defineSetting(kVrHandedness, std::string("right"),
                       {.page = "VR",
-                       .section = "Controllers",
                        .label = "Main hand",
                        .description = "The hand that points, turns and opens the menus; the "
                                       "other walks and has the microphone.",

@@ -32,6 +32,7 @@ add_executable(viewer_tests
   ChatMentionTests.cpp
   VoiceCallsTests.cpp
   ObjectContentsTests.cpp
+  ControllerModelTests.cpp
   InventoryBrowserTests.cpp
   CurrentOutfitTests.cpp
   ParcelInfoTests.cpp
@@ -131,6 +132,7 @@ add_executable(viewer_tests
   ${PROJECT_SOURCE_DIR}/src/app/ChatMention.cpp
   ${PROJECT_SOURCE_DIR}/src/app/VoiceCalls.cpp
   ${PROJECT_SOURCE_DIR}/src/app/ObjectContents.cpp
+  ${PROJECT_SOURCE_DIR}/src/app/ControllerModel.cpp
   ${PROJECT_SOURCE_DIR}/src/app/InventoryBrowser.cpp
   ${PROJECT_SOURCE_DIR}/src/app/CurrentOutfit.cpp
   ${PROJECT_SOURCE_DIR}/src/app/ParcelInfo.cpp

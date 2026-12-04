@@ -1,5 +1,6 @@
 #include "App.hpp"
 #include "ChatMention.hpp"
+#include "ControllerModel.hpp"
 #include "Programs.hpp"
 
 #include "viewer/core/Branding.hpp"
@@ -5400,6 +5401,21 @@ MenuItem App::radialMenu()
                         [this]
                         { return std::string(vrSeated_ ? "Playing seated" : "Playing standing"); })
                     .staying(),
+                // vr.arms, at hand: following the controllers, or as animated.
+                MenuItem::run("Arms",
+                              [this]
+                              {
+                                  settings_->set(
+                                      setting::kVrArms,
+                                      std::string(vrArmsAnimated() ? "tracked" : "animated"));
+                              })
+                    .named(
+                        [this]
+                        {
+                            return std::string(vrArmsAnimated() ? "Arms: as animated"
+                                                                : "Arms: tracked");
+                        })
+                    .staying(),
                 // Standing up straight: the wearer's eye height kept (vr.eye_height).
                 MenuItem::run("Measure height",
                               [this]
@@ -8045,8 +8061,9 @@ void App::updateControls(render::Scene& scene)
             const xr::Pose aim = vrHandToScene(steadied);
             p.active = true;
             // From our avatar's index fingertip (as it is unanimated), along
-            // the controller's aim.
-            p.origin = vrFingertip(h).value_or(aim.position);
+            // the controller's aim; the controller's own, when the arms
+            // don't follow it.
+            p.origin = vrArmsAnimated() ? aim.position : vrFingertip(h).value_or(aim.position);
             p.direction = glm::normalize(aim.orientation * glm::vec3(1.0f, 0.0f, 0.0f));
             if(h == controllerBindings_.mainHand())
             {
@@ -8238,6 +8255,10 @@ void App::updateControls(render::Scene& scene)
     }
     controls_.addTo(scene, headset, worldHits);
     scene.panels.insert(scene.panels.end(), cameraPanels_.begin(), cameraPanels_.end());
+    if(headset)
+    {
+        addControllers(scene);
+    }
     // The minimap on the wrist of the hand that walks, as a watch: on the
     // back of the hand, its top toward the fingers.
     // (only while that controller's tracked: its last pose would hang there)
@@ -8512,11 +8533,11 @@ void App::updateVrIk(const render::Scene& scene, const Uuid& self)
         goals.headWithAnimation = vr_.headWithAnimation;
     }
 
-    // The hands where the controllers are.
+    // The hands where the controllers are (unless the arms are as animated).
     const std::array<int, 2> wrists = {skeleton.find("mWristLeft"), skeleton.find("mWristRight")};
     for(size_t h = 0; h < 2; h++)
     {
-        if(!headsetFrame_->hands[h].tracked || wrists[h] < 0)
+        if(!headsetFrame_->hands[h].tracked || wrists[h] < 0 || vrArmsAnimated())
         {
             continue;
         }
@@ -8534,6 +8555,38 @@ void App::updateVrIk(const render::Scene& scene, const Uuid& self)
                               : std::optional(goals));
 
     // Send motion here: (boneid, position, rotation)
+}
+
+void App::addControllers(render::Scene& scene)
+{
+    if(!vrArmsAnimated())
+    {
+        return;
+    }
+    if(!controllerMesh_)
+    {
+        const ControllerModel model = makeControllerModel();
+        controllerMesh_ = renderer_->createMesh(model.vertices, model.indices);
+    }
+    // Each tracked controller where it is, along its aim: dark, a little
+    // glossy.
+    render::BlinnPhongMaterial material;
+    material.diffuseTint = glm::vec4(0.16f, 0.17f, 0.2f, 1.0f);
+    material.specularTint = glm::vec3(0.6f);
+    material.glossiness = 0.6f;
+    for(size_t h = 0; h < 2; h++)
+    {
+        const auto& pose = vrHandPoses_[h];
+        if(!vrHandTracked_[h] || !pose)
+        {
+            continue;
+        }
+        render::ObjectDraw draw{&*controllerMesh_,
+                                glm::translate(glm::mat4(1.0f), pose->position) *
+                                    glm::mat4_cast(pose->rotation),
+                                material};
+        scene.objects.push_back(draw);
+    }
 }
 
 std::optional<glm::vec3> App::attentionPoint(const ViewerEffects::Target& target, bool look)
