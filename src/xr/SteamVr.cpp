@@ -169,4 +169,36 @@ bool steamVrHeadsetPresent()
     return false;
 }
 
+std::optional<fs::path> steamVrRenderModel(std::string_view name)
+{
+    if(name.empty() || name.find_first_of("/\\.") != std::string_view::npos)
+    {
+        return std::nullopt;
+    }
+    std::error_code error;
+    const auto found = [&](const fs::path& folder)
+    { return fs::is_regular_file(folder / (std::string(name) + ".json"), error); };
+    for(const fs::path& runtime : runtimes())
+    {
+        if(!runtime.is_absolute())
+        {
+            continue;
+        }
+        const fs::path own = runtime / "resources" / "rendermodels" / name;
+        if(found(own))
+        {
+            return own;
+        }
+        for(const auto& driver : fs::directory_iterator(runtime / "drivers", error))
+        {
+            const fs::path theirs = driver.path() / "resources" / "rendermodels" / name;
+            if(found(theirs))
+            {
+                return theirs;
+            }
+        }
+    }
+    return std::nullopt;
+}
+
 } // namespace viewer::xr

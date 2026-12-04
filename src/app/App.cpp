@@ -8081,6 +8081,8 @@ void App::updateControls(render::Scene& scene)
             // aim's turn.
             vrHandPoses_[h] =
                 SnapshotCamera::Pose{vrHandToScene(hand.grip).position, aim.orientation};
+            const xr::Pose grip = vrHandToScene(hand.grip);
+            vrGripPoses_[h] = SnapshotCamera::Pose{grip.position, grip.orientation};
         }
         pointer_.setTurning(vrSqueeze_);
         // Both controllers: the main hand's menu button is the menus', the
@@ -8557,6 +8559,135 @@ void App::updateVrIk(const render::Scene& scene, const Uuid& self)
     // Send motion here: (boneid, position, rotation)
 }
 
+void App::updateControllerModel(size_t h)
+{
+    HandController& c = handControllers_[h];
+    const int hand = static_cast<int>(h);
+    const std::string profile = headset_->controllerProfile(hand);
+    if(profile != c.profile)
+    {
+        // Another controller (or none): looked for anew.
+        c = HandController{};
+        c.profile = profile;
+    }
+    if(c.load)
+    {
+        std::optional<LoadedController> model;
+        {
+            const std::lock_guard lock(c.load->mutex);
+            if(!c.load->done)
+            {
+                return;
+            }
+            model = std::move(c.load->model);
+        }
+        c.load.reset();
+        if(model)
+        {
+            // Made into meshes and pictures here (the renderer's).
+            ControllerLook look;
+            std::vector<image::TextureData> pictures;
+            pictures.reserve(model->pictures.size());
+            for(gui::Pixels& p : model->pictures)
+            {
+                image::TextureData t;
+                t.levels = image::buildMipChain(image::MipLevel{static_cast<uint32_t>(p.size.x),
+                                                                static_cast<uint32_t>(p.size.y),
+                                                                std::move(p.rgba)});
+                pictures.push_back(std::move(t));
+            }
+            std::vector<const image::TextureData*> uploads;
+            for(const image::TextureData& t : pictures)
+            {
+                uploads.push_back(&t);
+            }
+            if(!uploads.empty())
+            {
+                look.textures = renderer_->uploadTextures(uploads, true);
+            }
+            for(const ControllerPart& part : model->parts)
+            {
+                look.meshes.push_back(renderer_->createMesh(part.vertices, part.indices));
+                render::BlinnPhongMaterial m;
+                m.diffuseTint = part.color;
+                m.specularTint = glm::vec3(0.4f);
+                m.glossiness = 0.5f;
+                m.opaque = true;
+                if(part.picture >= 0 && static_cast<size_t>(part.picture) < look.textures.size())
+                {
+                    m.diffuse = &look.textures[static_cast<size_t>(part.picture)];
+                }
+                look.materials.push_back(m);
+            }
+            log::info("VR: the {} controller's model shown ({} parts)", h == 0 ? "left" : "right",
+                      look.meshes.size());
+            c.look = std::move(look);
+        }
+        return;
+    }
+    if(c.look || !jobs_)
+    {
+        return;
+    }
+    // The runtime's own, asked a few times (it may not have it till the
+    // controller's on).
+    static constexpr int kRuntimeTries = 5;
+    static constexpr double kRetrySeconds = 2.0;
+    const double now = static_cast<double>(SDL_GetTicksNS()) * 1e-9;
+    if(headset_->givesControllerModels() && c.runtimeTries < kRuntimeTries)
+    {
+        if(now - c.askedAt < kRetrySeconds)
+        {
+            return;
+        }
+        c.askedAt = now;
+        c.runtimeTries++;
+        std::vector<uint8_t> file = headset_->controllerModel(hand);
+        if(file.empty())
+        {
+            return;
+        }
+        c.runtimeTries = kRuntimeTries; // (unreadable: SteamVR's next)
+        c.load = std::make_shared<ControllerLoad>();
+        jobs_->submit(
+            [load = c.load, file = std::move(file)]
+            {
+                auto model = loadGltfController(file);
+                const std::lock_guard lock(load->mutex);
+                load->model = std::move(model);
+                load->done = true;
+            });
+        return;
+    }
+    if(!c.steamVrTried && !c.profile.empty())
+    {
+        c.steamVrTried = true;
+        const std::string name = steamVrModelName(c.profile, hand);
+        if(name.empty())
+        {
+            log::info("VR: no model known for {}", c.profile);
+            return;
+        }
+        c.load = std::make_shared<ControllerLoad>();
+        jobs_->submit(
+            [load = c.load, name]
+            {
+                std::optional<LoadedController> model;
+                if(const auto folder = xr::steamVrRenderModel(name))
+                {
+                    model = loadSteamVrController(*folder);
+                }
+                else
+                {
+                    log::info("VR: SteamVR's model {} isn't installed", name);
+                }
+                const std::lock_guard lock(load->mutex);
+                load->model = std::move(model);
+                load->done = true;
+            });
+    }
+}
+
 void App::addControllers(render::Scene& scene)
 {
     if(!vrArmsAnimated())
@@ -8568,14 +8699,36 @@ void App::addControllers(render::Scene& scene)
         const ControllerModel model = makeControllerModel();
         controllerMesh_ = renderer_->createMesh(model.vertices, model.indices);
     }
-    // Each tracked controller where it is, along its aim: dark, a little
-    // glossy.
+    // The stand-in: dark, a little glossy.
     render::BlinnPhongMaterial material;
     material.diffuseTint = glm::vec4(0.16f, 0.17f, 0.2f, 1.0f);
     material.specularTint = glm::vec3(0.6f);
     material.glossiness = 0.6f;
     for(size_t h = 0; h < 2; h++)
     {
+        if(headset_)
+        {
+            updateControllerModel(h);
+        }
+        const HandController& c = handControllers_[h];
+        if(c.look)
+        {
+            // The real one, at the grip.
+            const auto& grip = vrGripPoses_[h];
+            if(!vrHandTracked_[h] || !grip)
+            {
+                continue;
+            }
+            const glm::mat4 at =
+                glm::translate(glm::mat4(1.0f), grip->position) * glm::mat4_cast(grip->rotation);
+            for(size_t i = 0; i < c.look->meshes.size(); i++)
+            {
+                scene.objects.push_back(
+                    render::ObjectDraw{&c.look->meshes[i], at, c.look->materials[i]});
+            }
+            continue;
+        }
+        // The stand-in, along the aim.
         const auto& pose = vrHandPoses_[h];
         if(!vrHandTracked_[h] || !pose)
         {

@@ -25,8 +25,11 @@
 #include <glm/gtc/quaternion.hpp>
 
 #include <array>
+#include <cstdint>
 #include <memory>
 #include <optional>
+#include <string>
+#include <vector>
 
 namespace viewer::xr
 {
@@ -123,6 +126,19 @@ public:
 
     // The head's place and heading now as the origin, from the next frame.
     void recenter();
+
+    // The controllers held: each hand's OpenXR interaction profile (as
+    // "/interaction_profiles/valve/index_controller"; empty: none), and a
+    // count that changes when either does.
+    std::string controllerProfile(int hand) const;
+    uint64_t controllersChanged() const;
+    // Whether the runtime gives its controllers' models
+    // (XR_MSFT_controller_model or XR_FB_render_model).
+    bool givesControllerModels() const;
+    // The runtime's model of the controller in `hand` (0 left, 1 right): a
+    // glTF file (binary), to be drawn at the grip; empty if it gives none
+    // (or none yet: the runtime may not have it till the controller's on).
+    std::vector<uint8_t> controllerModel(int hand);
 
 private:
     Headset();

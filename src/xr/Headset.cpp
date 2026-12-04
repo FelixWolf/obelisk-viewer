@@ -17,7 +17,9 @@
 #include <initializer_list>
 #include <mutex>
 #include <string>
+#include <string_view>
 #include <thread>
+#include <utility>
 #include <vector>
 
 namespace viewer::xr
@@ -128,6 +130,22 @@ struct Headset::Impl
     PFN_xrGetCurrentInteractionProfile getCurrentInteractionProfile = nullptr;
     PFN_xrPathToString pathToString = nullptr;
 
+    // The extensions asked for beyond SDL's own (the ones the runtime has,
+    // of those we use), and their functions once the instance is made.
+    std::vector<const char*> extensions;
+    bool msftControllerModel = false;
+    bool fbRenderModel = false;
+    PFN_xrGetControllerModelKeyMSFT getControllerModelKey = nullptr;
+    PFN_xrLoadControllerModelMSFT loadControllerModel = nullptr;
+    PFN_xrEnumerateRenderModelPathsFB enumerateRenderModelPaths = nullptr;
+    PFN_xrGetRenderModelPropertiesFB getRenderModelProperties = nullptr;
+    PFN_xrLoadRenderModelFB loadRenderModel = nullptr;
+    bool extensionsChosen = false;
+    bool renderModelPathsListed = false; // (FB: listed before properties are asked)
+    void chooseExtensions();
+    std::vector<uint8_t> msftModel(size_t hand);
+    std::vector<uint8_t> fbModel(size_t hand);
+
     // The controllers (one action each, for both hands: left, right).
     XrActionSet actions = XR_NULL_HANDLE;
     std::array<XrPath, 2> handPaths{};
@@ -149,6 +167,8 @@ struct Headset::Impl
     // pulled (to compare runtimes' grip poses).
     void logInteractionProfiles();
     std::string pathName(XrPath path) const;
+    std::array<std::string, 2> profiles;
+    uint64_t profilesChanged = 0;
     std::array<bool, 2> triggerHeld{};
 
     struct Swapchain
@@ -253,6 +273,10 @@ struct Headset::Impl
             destroySession(session);
         }
         // The instance goes with the GPU device (SDL made it).
+        if(!extensions.empty())
+        {
+            SDL_OpenXR_UnloadLibrary(); // (chooseExtensions loaded it)
+        }
     }
 };
 
@@ -275,6 +299,68 @@ void Headset::addDeviceProperties(SDL_PropertiesID props)
     SDL_SetStringProperty(props, SDL_PROP_GPU_DEVICE_CREATE_XR_APPLICATION_NAME_STRING, branding::kName);
     SDL_SetNumberProperty(props, SDL_PROP_GPU_DEVICE_CREATE_XR_APPLICATION_VERSION_NUMBER, 1);
     SDL_SetStringProperty(props, SDL_PROP_GPU_DEVICE_CREATE_XR_ENGINE_NAME_STRING, branding::kName);
+    impl_->chooseExtensions();
+    if(!impl_->extensions.empty())
+    {
+        SDL_SetNumberProperty(props, SDL_PROP_GPU_DEVICE_CREATE_XR_EXTENSION_COUNT_NUMBER,
+                              static_cast<Sint64>(impl_->extensions.size()));
+        SDL_SetPointerProperty(props, SDL_PROP_GPU_DEVICE_CREATE_XR_EXTENSION_NAMES_POINTER,
+                               impl_->extensions.data());
+    }
+}
+
+void Headset::Impl::chooseExtensions()
+{
+    if(std::exchange(extensionsChosen, true))
+    {
+        return; // (asked once)
+    }
+    // The runtime's extensions, asked before the instance is made (through
+    // the loader SDL opens: kept open till we're done).
+    if(!SDL_OpenXR_LoadLibrary())
+    {
+        return;
+    }
+    const auto proc =
+        reinterpret_cast<PFN_xrGetInstanceProcAddr>(SDL_OpenXR_GetXrGetInstanceProcAddr());
+    PFN_xrEnumerateInstanceExtensionProperties enumerate = nullptr;
+    if(!proc || XR_FAILED(proc(XR_NULL_HANDLE, "xrEnumerateInstanceExtensionProperties",
+                               reinterpret_cast<PFN_xrVoidFunction*>(&enumerate))))
+    {
+        SDL_OpenXR_UnloadLibrary();
+        return;
+    }
+    uint32_t count = 0;
+    std::vector<XrExtensionProperties> offered;
+    if(XR_SUCCEEDED(enumerate(nullptr, 0, &count, nullptr)) && count > 0)
+    {
+        offered.resize(count, make<XrExtensionProperties>(XR_TYPE_EXTENSION_PROPERTIES));
+        if(XR_FAILED(enumerate(nullptr, count, &count, offered.data())))
+        {
+            offered.clear();
+        }
+    }
+    const auto has = [&](const char* name)
+    {
+        return std::ranges::any_of(offered, [&](const XrExtensionProperties& e)
+                                   { return std::string_view(e.extensionName) == name; });
+    };
+    if(has(XR_MSFT_CONTROLLER_MODEL_EXTENSION_NAME))
+    {
+        extensions.push_back(XR_MSFT_CONTROLLER_MODEL_EXTENSION_NAME);
+        msftControllerModel = true;
+    }
+    else if(has(XR_FB_RENDER_MODEL_EXTENSION_NAME))
+    {
+        extensions.push_back(XR_FB_RENDER_MODEL_EXTENSION_NAME);
+        fbRenderModel = true;
+    }
+    if(extensions.empty())
+    {
+        SDL_OpenXR_UnloadLibrary();
+        return;
+    }
+    log::info("OpenXR: asking for {}", extensions.front());
 }
 
 bool Headset::Impl::load()
@@ -324,6 +410,27 @@ bool Headset::Impl::load()
     get("xrGetActionStateBoolean", getBoolean);
     get("xrGetCurrentInteractionProfile", getCurrentInteractionProfile);
     get("xrPathToString", pathToString);
+    // The controllers' models (none: not drawn as the runtime has them).
+    auto optional = [&](const char* name, auto& function)
+    {
+        if(XR_FAILED(getProcAddr(instance, name, reinterpret_cast<PFN_xrVoidFunction*>(&function))))
+        {
+            function = nullptr;
+        }
+    };
+    if(msftControllerModel)
+    {
+        optional("xrGetControllerModelKeyMSFT", getControllerModelKey);
+        optional("xrLoadControllerModelMSFT", loadControllerModel);
+        msftControllerModel = getControllerModelKey && loadControllerModel;
+    }
+    if(fbRenderModel)
+    {
+        optional("xrEnumerateRenderModelPathsFB", enumerateRenderModelPaths);
+        optional("xrGetRenderModelPropertiesFB", getRenderModelProperties);
+        optional("xrLoadRenderModelFB", loadRenderModel);
+        fbRenderModel = enumerateRenderModelPaths && getRenderModelProperties && loadRenderModel;
+    }
     return ok;
 }
 
@@ -870,12 +977,127 @@ void Headset::Impl::logInteractionProfiles()
     {
         XrInteractionProfileState profile =
             make<XrInteractionProfileState>(XR_TYPE_INTERACTION_PROFILE_STATE);
+        std::string name;
         if(XR_SUCCEEDED(getCurrentInteractionProfile(session, handPaths[h], &profile)))
         {
             log::info("OpenXR: {} hand controller profile {}", kHands[h],
                       pathName(profile.interactionProfile));
+            if(profile.interactionProfile != XR_NULL_PATH)
+            {
+                name = pathName(profile.interactionProfile);
+            }
+        }
+        if(name != profiles[h])
+        {
+            profiles[h] = std::move(name);
+            profilesChanged++;
         }
     }
+}
+
+std::vector<uint8_t> Headset::Impl::msftModel(size_t hand)
+{
+    XrControllerModelKeyStateMSFT key =
+        make<XrControllerModelKeyStateMSFT>(XR_TYPE_CONTROLLER_MODEL_KEY_STATE_MSFT);
+    if(XR_FAILED(getControllerModelKey(session, handPaths[hand], &key)) ||
+       key.modelKey == XR_NULL_CONTROLLER_MODEL_KEY_MSFT)
+    {
+        return {};
+    }
+    uint32_t size = 0;
+    if(XR_FAILED(loadControllerModel(session, key.modelKey, 0, &size, nullptr)) || size == 0)
+    {
+        return {};
+    }
+    std::vector<uint8_t> file(size);
+    if(XR_FAILED(loadControllerModel(session, key.modelKey, size, &size, file.data())))
+    {
+        return {};
+    }
+    file.resize(size);
+    return file;
+}
+
+std::vector<uint8_t> Headset::Impl::fbModel(size_t hand)
+{
+    if(!renderModelPathsListed)
+    {
+        // Listed once before any's properties are asked (as it requires).
+        uint32_t count = 0;
+        if(XR_FAILED(enumerateRenderModelPaths(session, 0, &count, nullptr)))
+        {
+            return {};
+        }
+        std::vector<XrRenderModelPathInfoFB> paths(
+            count, make<XrRenderModelPathInfoFB>(XR_TYPE_RENDER_MODEL_PATH_INFO_FB));
+        if(count > 0 && XR_FAILED(enumerateRenderModelPaths(session, count, &count, paths.data())))
+        {
+            return {};
+        }
+        renderModelPathsListed = true;
+    }
+    XrPath path = XR_NULL_PATH;
+    if(XR_FAILED(stringToPath(
+           instance, hand == 0 ? "/model_fb/controller/left" : "/model_fb/controller/right",
+           &path)))
+    {
+        return {};
+    }
+    XrRenderModelCapabilitiesRequestFB wants =
+        make<XrRenderModelCapabilitiesRequestFB>(XR_TYPE_RENDER_MODEL_CAPABILITIES_REQUEST_FB);
+    wants.flags = XR_RENDER_MODEL_SUPPORTS_GLTF_2_0_SUBSET_2_BIT_FB;
+    XrRenderModelPropertiesFB properties =
+        make<XrRenderModelPropertiesFB>(XR_TYPE_RENDER_MODEL_PROPERTIES_FB);
+    properties.next = &wants;
+    if(getRenderModelProperties(session, path, &properties) != XR_SUCCESS ||
+       properties.modelKey == XR_NULL_RENDER_MODEL_KEY_FB)
+    {
+        return {}; // (XR_RENDER_MODEL_UNAVAILABLE_FB: not yet)
+    }
+    XrRenderModelLoadInfoFB load = make<XrRenderModelLoadInfoFB>(XR_TYPE_RENDER_MODEL_LOAD_INFO_FB);
+    load.modelKey = properties.modelKey;
+    XrRenderModelBufferFB buffer = make<XrRenderModelBufferFB>(XR_TYPE_RENDER_MODEL_BUFFER_FB);
+    if(XR_FAILED(loadRenderModel(session, &load, &buffer)) || buffer.bufferCountOutput == 0)
+    {
+        return {};
+    }
+    std::vector<uint8_t> file(buffer.bufferCountOutput);
+    buffer.bufferCapacityInput = static_cast<uint32_t>(file.size());
+    buffer.buffer = file.data();
+    if(XR_FAILED(loadRenderModel(session, &load, &buffer)))
+    {
+        return {};
+    }
+    file.resize(buffer.bufferCountOutput);
+    return file;
+}
+
+std::string Headset::controllerProfile(int hand) const
+{
+    return hand == 0 || hand == 1 ? impl_->profiles[static_cast<size_t>(hand)] : std::string();
+}
+
+uint64_t Headset::controllersChanged() const
+{
+    return impl_->profilesChanged;
+}
+
+bool Headset::givesControllerModels() const
+{
+    return impl_->msftControllerModel || impl_->fbRenderModel;
+}
+
+std::vector<uint8_t> Headset::controllerModel(int hand)
+{
+    Impl& m = *impl_;
+    if(!m.session || (hand != 0 && hand != 1))
+    {
+        return {};
+    }
+    const size_t h = static_cast<size_t>(hand);
+    return m.msftControllerModel ? m.msftModel(h)
+           : m.fbRenderModel     ? m.fbModel(h)
+                                 : std::vector<uint8_t>();
 }
 
 void Headset::Impl::readHands(HeadsetFrame& frame)
