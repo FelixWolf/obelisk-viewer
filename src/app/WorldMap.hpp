@@ -111,14 +111,17 @@ public:
     // A region's name, if the map's said (grid coordinates).
     std::optional<std::string> regionName(uint32_t x, uint32_t y) const;
 
-    // The spot chosen (clicked; a region found), to teleport to.
-    void choose(std::optional<glm::dvec2> global);
+    // The spot chosen (clicked; a region found), to teleport to, and how
+    // high (nothing: on the ground, wherever that is).
+    void choose(std::optional<glm::dvec2> global, std::optional<double> height = std::nullopt);
     const std::optional<glm::dvec2>& chosen() const { return chosen_; }
+    std::optional<double> chosenHeight() const { return chosenHeight_; }
 
     // A region looked for by name (the app asks the map: MapNameRequest):
-    // once its block comes, the view goes there and its middle's chosen.
-    // `notFound`: the map said there's none by that name.
-    void lookFor(std::string name);
+    // once its block comes, the view goes there and its middle's chosen,
+    // or (`at`) a place in it (meters from its south-west corner, and
+    // height). `notFound`: the map said there's none by that name.
+    void lookFor(std::string name, std::optional<glm::dvec3> at = std::nullopt);
     const std::string& lookingFor() const { return lookingFor_; }
     bool notFound() const { return notFound_; }
 
@@ -186,7 +189,9 @@ private:
     std::set<uint64_t> askedChunks_;        // name chunks asked for
     std::vector<MapView::Range> requests_;
     std::optional<glm::dvec2> chosen_;
+    std::optional<double> chosenHeight_;
     std::string lookingFor_;
+    std::optional<glm::dvec3> lookingAt_;
     bool notFound_ = false;
     uint64_t generation_ = 0;
     uint64_t updates_ = 0;

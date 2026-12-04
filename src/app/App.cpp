@@ -112,7 +112,8 @@ void printUsage()
         "[--teleport LOCATION] [--walk DEGREES] [--pointer X,Y] [--point-at UUID] "
         "[--click-at SECONDS] [--say TEXT] [--say-at SECONDS] [--dump-avatar NAME|self|UUID] "
         "[--dump-at SECONDS] [--front-view] [--stereo-benchmark [SIZE]] [--snapshot-camera "
-        "[photo|stream|selfie]] [--search places|events|groups|people:TEXT] "
+        "[photo|stream|selfie]] [--search places|events|groups|people:TEXT] [--map-destination "
+        "Region/X/Y/Z] "
         "[--without shadows,lights,probes,glow,exposure,clusters,particles,water] "
         "[--crash segv|abort|throw]");
 #endif
@@ -235,6 +236,10 @@ Parsed parseTestOption(std::span<char*> args, size_t& i, TestOptions& t)
         {
             t.stereoSize = static_cast<uint32_t>(std::strtoul(args[++i], nullptr, 10));
         }
+    }
+    else if(arg == "--map-destination" && hasValue)
+    {
+        t.mapDestination = args[++i];
     }
     else if(arg == "--search" && hasValue)
     {
@@ -676,6 +681,7 @@ std::unique_ptr<App> App::create(const AppOptions& options, std::unique_ptr<Sett
     app->streamAtStart_ = test.snapshotStream;
     app->selfieAtStart_ = test.snapshotSelfie;
     app->searchAtStart_ = test.search;
+    app->mapDestinationAtStart_ = test.mapDestination;
     app->without_ = test.without;
     app->screenshotPath_ = test.screenshotPath;
     app->screenshotDelay_ = test.screenshotDelay;
@@ -2865,6 +2871,16 @@ void App::updateSession()
             {
                 session_->requestMapRegion(*name);
             }
+            // --map-destination, once in the world.
+            if(!mapDestinationAtStart_.empty() && session_->login())
+            {
+                if(const auto where = session::parseLocation(mapDestinationAtStart_))
+                {
+                    showMapDestination("A test", where->region,
+                                       glm::dvec3(where->x, where->y, where->z));
+                }
+                mapDestinationAtStart_.clear();
+            }
             // --search KIND:TEXT, once in the world.
             if(!searchAtStart_.empty() && session_->login())
             {
@@ -3338,6 +3354,19 @@ void App::updateSession()
                                     protocol::toString(r.Date), r.UnixTime});
                 }
                 directory_.events(reply->QueryData.QueryID, rows);
+            }
+        }
+        else if(m.event.is<protocol::msg::ScriptTeleportRequest>())
+        {
+            // llMapDestination: the map opened on the place (not a
+            // teleport: that's ours to choose), as the official viewer's.
+            if(const auto request = m.event.decode<protocol::msg::ScriptTeleportRequest>())
+            {
+                showMapDestination(protocol::toString(request->Data.ObjectName),
+                                   protocol::toString(request->Data.SimName),
+                                   glm::dvec3(request->Data.SimPosition.x,
+                                              request->Data.SimPosition.y,
+                                              request->Data.SimPosition.z));
             }
         }
         else if(m.event.is<protocol::msg::DirPeopleReply>())
@@ -5867,6 +5896,32 @@ void App::openProfile(const Uuid& who)
     {
         controls_.openProfile(); // where we look now
     }
+}
+
+void App::showMapDestination(const std::string& object, const std::string& region,
+                             const glm::dvec3& position)
+{
+    if(!mainMenu_ || !worldMap_ || region.empty() || !session_)
+    {
+        return;
+    }
+    if(rlv_ && rlv_->mapHidden())
+    {
+        log::info("[rlv] a script's map destination ({}) not shown: the map's hidden", region);
+        return;
+    }
+    log::info("a script shows {} ({:.0f}, {:.0f}, {:.0f}) on the map", region, position.x,
+              position.y, position.z);
+    worldMap_->lookFor(region, position);
+    session_->requestMapRegion(region);
+    mainMenu_->setOpen(true);
+    mainMenu_->showTab("explore");
+    mainMenu_->showExplore("map");
+    localChat_.handle(ChatSource::System, ChatType::Normal, 1, Uuid(), Uuid(),
+                      object.empty() ? std::string("An object") : object,
+                      std::format("shows you {} ({:.0f}, {:.0f}, {:.0f}) on the map.", region,
+                                  position.x, position.y, position.z),
+                      nullptr, LocalChat::Clock::now());
 }
 
 void App::teleportToPick(const glm::dvec3& global, rlv::Teleport kind)
