@@ -2,8 +2,6 @@
 
 #include "viewer/session/Session.hpp"
 
-#include <algorithm>
-#include <cctype>
 #include <cmath>
 
 namespace viewer
@@ -514,9 +512,7 @@ std::vector<SettingDefinition> viewerSettings()
                                    {"vintage", "Vintage"},
                                    {"retro", "Retro"},
                                    {"silver", "Silver"},
-                                   {"flat", "Flat"},
-                                   {"empyrean", "Empyrean"}},
-                       .themed = true}),
+                                   {"flat", "Flat"}}}),
         defineSetting(kSelectDistance, 8.0,
                       {.page = "Interface",
                        .label = "Selection distance",
@@ -587,11 +583,6 @@ std::vector<SettingDefinition> viewerSettings()
                                       "service's, or assets/home.scene beside the program).",
                        .restart = true,
                        .hidden = true}),
-        defineSetting(kEmpyreanFound, false,
-                      {.page = "Interface",
-                       .label = "Empyrean found",
-                       .description = "The Empyrean theme is shown among the themes.",
-                       .hidden = true}),
         defineSetting(kVrEyeHeight, -1.0,
                       {.page = "VR",
                        .label = "Eye height",
@@ -657,37 +648,6 @@ std::vector<SettingDefinition> viewerSettings()
                        .restart = true,
                        .hidden = true}),
     };
-}
-
-std::vector<SettingChoice> shownThemes(const SettingDefinition& theme, bool found,
-                                       std::string_view current)
-{
-    std::vector<SettingChoice> shown;
-    for(const SettingChoice& c : theme.choices)
-    {
-        if(c.value != kEmpyrean || found || current == kEmpyrean)
-        {
-            shown.push_back(c);
-        }
-    }
-    return shown;
-}
-
-bool findsEmpyrean(std::string_view typed)
-{
-    auto around = [](char c)
-    { return std::isspace(static_cast<unsigned char>(c)) || c == '.' || c == '!'; };
-    while(!typed.empty() && around(typed.front()))
-    {
-        typed.remove_prefix(1);
-    }
-    while(!typed.empty() && around(typed.back()))
-    {
-        typed.remove_suffix(1);
-    }
-    static constexpr std::string_view kWords = "let there be light";
-    return std::ranges::equal(typed, kWords, [](char a, char b)
-                              { return std::tolower(static_cast<unsigned char>(a)) == b; });
 }
 
 } // namespace viewer

@@ -10,7 +10,6 @@
 
 #include "Settings.hpp"
 
-#include <string_view>
 #include <vector>
 
 namespace viewer::setting
@@ -119,8 +118,6 @@ inline constexpr SettingKey<bool> kTestScene{"developer.test_scene"};
 inline constexpr SettingKey<double> kAvatarMaxArea{"graphics.avatar_max_area"};
 // In a headset, no avatar nearer than this (m) is an impostor.
 inline constexpr SettingKey<double> kImpostorVrDistance{"graphics.impostor_vr_distance"};
-// Empyrean (a theme) was found: shown among the themes from then on.
-inline constexpr SettingKey<bool> kEmpyreanFound{"interface.empyrean"};
 // Chromium's sandbox for media pages (off only where it can't run).
 inline constexpr SettingKey<bool> kMediaSandbox{"media.sandbox"};
 
@@ -130,16 +127,5 @@ namespace viewer
 {
 
 std::vector<SettingDefinition> viewerSettings();
-
-// An easter egg: the Empyrean theme isn't among those the Settings tab
-// shows until it's found, by saying "Let there be light" in nearby chat
-// (said all the same). The themes the tab shows: `theme`'s choices, Empyrean
-// only once found (or while it's the theme).
-inline constexpr std::string_view kEmpyrean = "empyrean";
-std::vector<SettingChoice> shownThemes(const SettingDefinition& theme, bool found,
-                                       std::string_view current);
-// What's typed in nearby chat is the words that find it (any case, and
-// spaces or a full stop or exclamation mark around them).
-bool findsEmpyrean(std::string_view typed);
 
 } // namespace viewer
