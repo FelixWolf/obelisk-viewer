@@ -34,13 +34,12 @@ OSC, RLV, crash reports, and OpenXR with HUDs on their own panels.
 
 ## Interaction
 
-- [ ] Click actions besides touch and sit: pay, buy, open, play media (touch,
-  sit, the hover outline with touch text, clicking HUDs, and the radial
-  menu's touch and sit, the click's first, are done). Pay and buy move
-  real money, so they must be right: a confirmation showing the amount,
-  who is paid (the owner by name, not the object's name) and our
-  balance; the amounts the object offers; no confirming by a stray
-  trigger pull; tested on Aditi before Agni
+- [ ] Click actions besides touch and sit: open, play media (touch, sit,
+  pay and buy, the hover outline with touch text, clicking HUDs, and the
+  radial menu's touch, sit, pay and buy are done). Pay and buy: a
+  confirmation showing the amount, who is paid (the owner by name) and
+  our balance before and after; the object's own amounts; Confirm armed
+  only a moment after it shows; the price asked afresh; tested on Aditi
 - [ ] Hand-held snapshot camera, in VR and on the desktop: the photo
   rendered once, at full size, on the frame the shutter is pressed, then
   shown on the camera's screen; saved or uploaded. Maybe later a small
@@ -135,7 +134,7 @@ For 1.1:
 2. Full-screen HUDs (done).
 3. Teleporting to landmarks (done).
 4. Controller bindings (and key bindings) (done).
-5. Pay and buy, last so they get the most testing (on Aditi first).
+5. Pay and buy (done).
 
 After 1.1:
 

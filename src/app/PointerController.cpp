@@ -159,8 +159,8 @@ void PointerController::press(session::Session& session, const world::World& wor
     if(press_->clickAction != world::ClickAction::Touch &&
        press_->clickAction != world::ClickAction::Sit)
     {
-        // Pay, buy, open, play, zoom: not yet; a touch meanwhile. (Sit is
-        // the app's: here only when it can't sit, seated already.)
+        // Open, play, zoom: not yet; a touch meanwhile. (Sit, pay and buy
+        // are the app's: here only when they can't be done.)
         log::info("click action {} isn't supported yet: touching instead", press_->clickAction);
     }
     grab(session, world, objects, avatars, originHandle, agentRegion, *press_);

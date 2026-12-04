@@ -35,6 +35,27 @@
             <div data-for="d : details" class="detail">{{ d }}</div>
         </div>
 
+        <!-- A payment or purchase we started: its amounts; then what, to
+             whom and the balance, to confirm; then what happened. -->
+        <div data-if="kind == 'pay'">
+            <div class="message" data-if="loading">Asking what it takes...</div>
+            <div class="message" data-if="!loading">How much would you like to pay?</div>
+        </div>
+        <div data-if="kind == 'confirm'">
+            <div class="headline">{{ headline }}</div>
+            <div class="detail">{{ party }}</div>
+            <div class="detail">{{ balanceLine }}</div>
+            <div class="hint">Nothing is paid until you confirm.</div>
+        </div>
+        <div data-if="kind == 'sending'">
+            <div class="message" data-if="loading">Asking its price...</div>
+            <div class="message" data-if="!loading">Waiting for the region...</div>
+        </div>
+        <div data-if="kind == 'outcome'">
+            <div class="outcome" data-class-failed="failed">{{ outcome }}</div>
+        </div>
+        <div class="problem" data-if="problem != ''">{{ problem }}</div>
+
         <!-- A web page. -->
         <div data-if="kind == 'url'">
             <div class="message" data-if="message != ''"><span data-for="s : messageText" data-class-textlink="s.link != ''" data-event-click="openLink(s.link)">{{ s.text }}</span></div>
@@ -76,9 +97,34 @@
             <div class="secondary key" data-event-click="ignore">Not now</div>
         </div>
 
+        <!-- A payment's amounts, and another typed. -->
+        <div data-if="kind == 'pay' &amp;&amp; !loading">
+            <div class="buttons">
+                <div class="well" data-for="b : amounts"><div class="choice key" data-event-click="amount(b.index)">{{ b.label }}</div></div>
+            </div>
+            <div data-if="payOther">
+                <input type="text" class="field" data-value="reply" data-if="!keyboard"/>
+                <div class="row">
+                    <div class="primary key" data-if="keyboard" data-event-click="type">Type an amount</div>
+                    <div class="primary key orange" data-if="!keyboard" data-event-click="amountTyped">Next</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Confirming: not pressable for a moment after it shows. -->
+        <div class="row" data-if="kind == 'confirm'">
+            <div class="primary key orange" data-class-off="!armed" data-event-click="confirm">{{ canGoBack ? 'Pay' : 'Buy' }}</div>
+            <div class="secondary key" data-if="canGoBack" data-event-click="back">Back</div>
+        </div>
+
+        <div class="row" data-if="kind == 'outcome'">
+            <div class="primary key" data-event-click="close">Close</div>
+        </div>
+
         <div class="foot">
             <div class="hint" data-if="pointHint">Hold Tab to point at it.</div>
             <div class="ignore key" data-if="kind == 'dialog' || kind == 'textbox'" data-event-click="ignore">Ignore</div>
+            <div class="ignore key" data-if="kind == 'pay' || kind == 'confirm' || (kind == 'sending' &amp;&amp; loading)" data-event-click="cancel">Cancel</div>
         </div>
     </div>
     </div>

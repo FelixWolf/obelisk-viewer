@@ -33,6 +33,17 @@ const ObjectInfo* ObjectProperties::get(session::Session& session, uint64_t regi
     return e.ready ? &e.info : nullptr;
 }
 
+void ObjectProperties::refresh(session::Session& session, uint64_t region, uint32_t localId,
+                               const Uuid& id)
+{
+    Entry& e = entries_[id];
+    e.region = region;
+    e.localId = localId;
+    e.askedAt = std::chrono::steady_clock::now();
+    const uint32_t ids[] = {localId};
+    session.selectObjects(region, ids);
+}
+
 void ObjectProperties::handle(session::Session& session, uint64_t region,
                               const protocol::CircuitEvent& event)
 {
@@ -55,6 +66,10 @@ void ObjectProperties::handle(session::Session& session, uint64_t region,
         e.info.description = protocol::toString(b.Description);
         e.info.touchName = protocol::toString(b.TouchName);
         e.info.sitName = protocol::toString(b.SitName);
+        e.info.owner = b.OwnerID;
+        e.info.group = b.GroupID;
+        e.info.saleType = b.SaleType;
+        e.info.salePrice = b.SalePrice;
         e.ready = true;
         e.receivedAt = now;
         if(e.region == region)

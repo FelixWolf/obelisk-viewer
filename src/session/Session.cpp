@@ -810,6 +810,88 @@ void Session::handleAgentMovementComplete(Region& region, const protocol::Circui
     }
 }
 
+void Session::requestBalance()
+{
+    const Region* main = mainRegion();
+    if(!main || !login_)
+    {
+        return;
+    }
+    msg::MoneyBalanceRequest request;
+    request.AgentData.AgentID = login_->agentId;
+    request.AgentData.SessionID = login_->sessionId;
+    send(*main, request, true);
+}
+
+void Session::requestPayPrice(uint64_t regionHandle, const Uuid& object)
+{
+    for(const auto& [id, region] : regions_)
+    {
+        if(region->handle == regionHandle && login_)
+        {
+            msg::RequestPayPrice request;
+            request.ObjectData.ObjectID = object;
+            send(*region, request, true);
+            return;
+        }
+    }
+}
+
+void Session::payObject(uint64_t regionHandle, const Uuid& object, int32_t amount,
+                        std::string_view description)
+{
+    // (lltransactiontypes.h)
+    constexpr int32_t kPayObject = 5008;
+    if(amount <= 0 || object.isNull() || !login_)
+    {
+        return;
+    }
+    for(const auto& [id, region] : regions_)
+    {
+        if(region->handle != regionHandle)
+        {
+            continue;
+        }
+        msg::MoneyTransferRequest request;
+        request.AgentData.AgentID = login_->agentId;
+        request.AgentData.SessionID = login_->sessionId;
+        request.MoneyData.SourceID = login_->agentId;
+        request.MoneyData.DestID = object;
+        request.MoneyData.Flags = 0; // neither side a group
+        request.MoneyData.Amount = amount;
+        request.MoneyData.TransactionType = kPayObject;
+        request.MoneyData.Description = protocol::fromString(std::string(description));
+        send(*region, request, true);
+        log::info("paying L${} to the object {}", amount, object.toString());
+        return;
+    }
+}
+
+void Session::buyObject(uint64_t regionHandle, uint32_t localId, uint8_t saleType, int32_t price,
+                        const Uuid& folder, const Uuid& group)
+{
+    if(saleType == 0 || price < 0 || !login_)
+    {
+        return;
+    }
+    for(const auto& [id, region] : regions_)
+    {
+        if(region->handle != regionHandle)
+        {
+            continue;
+        }
+        msg::ObjectBuy request;
+        request.AgentData.AgentID = login_->agentId;
+        request.AgentData.SessionID = login_->sessionId;
+        request.AgentData.GroupID = group;
+        request.AgentData.CategoryID = folder;
+        request.ObjectData.push_back({localId, saleType, price});
+        send(*region, request, true);
+        log::info("buying the object {} (sale type {}) for L${}", localId, saleType, price);
+        return;
+    }
+}
+
 void Session::teleportTo(const Location& location, std::optional<protocol::Vector3> lookAt)
 {
     const Region* main = mainRegion();

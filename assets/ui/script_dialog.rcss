@@ -131,3 +131,10 @@ input.field
     font-size: 15dp;
     padding: 5dp 14dp;
 }
+
+/* A payment or purchase: what's to be confirmed, what's wrong with what's
+   chosen, what happened. */
+.headline { font-size: 26dp; color: var(--text-bright); margin-bottom: 10dp; }
+.problem { font-size: 16dp; color: var(--poor); margin-top: 8dp; }
+.outcome { font-size: 19dp; color: var(--text-reading); }
+.outcome.failed { color: var(--poor); }

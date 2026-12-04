@@ -864,3 +864,65 @@ TEST_CASE("Session: look-at and point-at effects pack as the official 57 bytes")
     CHECK(data[54] == 0x90);
     CHECK(data[56] == 3);
 }
+
+TEST_CASE("Session: paying and buying objects, as asked and nothing more")
+{
+    FakeSimulator sim;
+    std::atomic<uint16_t> httpPort{0};
+    viewer::test::LoopbackHttpServer server(
+        [&](const LoopbackRequest& request) -> std::optional<LoopbackReply>
+        {
+            if(request.path == "/login")
+            {
+                return LoopbackReply{.body = loginSuccessXml(httpPort, sim.endpoint().port)};
+            }
+            return LoopbackReply{.body = llsd::toXml(llsd::Value(llsd::Map{}))};
+        });
+    httpPort = portOf(server.url(""));
+    auto http = viewer::net::createHttpClient();
+    Session session(*http, testParameters(server));
+    REQUIRE(pumpUntil(session, [&] { return sim.count<msg::CompleteAgentMovement>() > 0; }));
+    sim.send(handshake("Here"), true);
+    sim.send(movementComplete(1, 2, 3), true);
+    REQUIRE(pumpUntil(session, [&] { return settled(session) && session.arrivals() == 1; }));
+    const uint64_t here = session.mainRegion()->handle;
+    const viewer::Uuid jar = *viewer::Uuid::parse("12345678-0000-0000-0000-00000000abcd");
+    const viewer::Uuid folder = *viewer::Uuid::parse("12345678-0000-0000-0000-00000000f01d");
+
+    // What it takes.
+    session.requestPayPrice(here, jar);
+    const auto asked = sim.waitFor<msg::RequestPayPrice>();
+    REQUIRE(asked);
+    CHECK(asked->second.ObjectData.ObjectID == jar);
+
+    // Nothing for nothing, or for less, or to no one.
+    session.payObject(here, jar, 0, "Tip jar");
+    session.payObject(here, jar, -5, "Tip jar");
+    session.payObject(here, viewer::Uuid(), 5, "Tip jar");
+    session.payObject(here + 1, jar, 5, "Tip jar"); // not a region we're in
+    session.payObject(here, jar, 25, "Tip jar");
+    const auto paid = sim.waitFor<msg::MoneyTransferRequest>();
+    REQUIRE(paid);
+    const auto& money = paid->second.MoneyData;
+    CHECK(paid->second.AgentData.AgentID == kAgent);
+    CHECK(money.SourceID == kAgent);
+    CHECK(money.DestID == jar);
+    CHECK(money.Amount == 25);
+    CHECK(money.TransactionType == 5008); // paying an object
+    CHECK(money.Flags == 0);
+    CHECK(viewer::protocol::toString(money.Description) == "Tip jar");
+    CHECK(sim.count<msg::MoneyTransferRequest>() == 1);
+
+    // Not for sale: nothing.
+    session.buyObject(here, 77, 0, 10, folder, viewer::Uuid());
+    session.buyObject(here, 77, 2, 150, folder, kAgent);
+    const auto bought = sim.waitFor<msg::ObjectBuy>();
+    REQUIRE(bought);
+    CHECK(bought->second.AgentData.CategoryID == folder);
+    CHECK(bought->second.AgentData.GroupID == kAgent);
+    REQUIRE(bought->second.ObjectData.size() == 1);
+    CHECK(bought->second.ObjectData[0].ObjectLocalID == 77);
+    CHECK(bought->second.ObjectData[0].SaleType == 2);
+    CHECK(bought->second.ObjectData[0].SalePrice == 150);
+    CHECK(sim.count<msg::ObjectBuy>() == 1);
+}

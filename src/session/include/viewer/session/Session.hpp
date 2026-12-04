@@ -280,6 +280,23 @@ public:
     // Our L$ (MoneyBalanceReply: asked for on arriving at login, then sent
     // whenever it changes). Nothing: not heard yet.
     std::optional<int32_t> balance() const { return balance_; }
+    // Asks for it again (MoneyBalanceReply).
+    void requestBalance();
+
+    // Paying and buying. Their answers come with the region's messages
+    // (drainRegionMessages): PayPriceReply; MoneyBalanceReply with the
+    // transaction's outcome, or AlertMessage refusing it.
+    // What an object asks to be paid (its llSetPayPrice).
+    void requestPayPrice(uint64_t regionHandle, const Uuid& object);
+    // `amount` L$ to an object (its money event; TRANS_PAY_OBJECT).
+    // Nothing if it isn't positive.
+    void payObject(uint64_t regionHandle, const Uuid& object, int32_t amount,
+                   std::string_view description);
+    // A root prim, as it's for sale: its sale type and price as shown (the
+    // region refuses it if they're no longer so), into `folder`, bought as
+    // `group` (our active group; null: none).
+    void buyObject(uint64_t regionHandle, uint32_t localId, uint8_t saleType, int32_t price,
+                   const Uuid& folder, const Uuid& group);
 
     // Teleports. Ignored unless Connected and no teleport is under way; the
     // outcome shows in teleport() and, on success, arrivals().

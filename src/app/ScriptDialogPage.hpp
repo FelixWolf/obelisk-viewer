@@ -7,9 +7,12 @@
 // teleport, friendship, inventory, ...: two answers, or one). Over the
 // window's top right on the desktop; on a panel beside the view in first
 // person and in a headset (VrControls' notice). What's clicked is taken by
-// the app (takeAction), which answers.
+// the app (takeAction), which answers. Before all those, a payment or
+// purchase we started (Purchases): its amounts, then what it is and to
+// whom, to confirm, then what happened.
 
 #include "Offers.hpp"
+#include "Purchases.hpp"
 #include "ScriptDialogs.hpp"
 #include "TextLinks.hpp"
 
@@ -28,6 +31,22 @@
 
 namespace viewer
 {
+
+// A payment or purchase to show (Purchases' current), with what the app
+// knows besides.
+struct PurchaseShown
+{
+    const Purchases::Purchase* purchase = nullptr;
+    std::string owner; // whom it's paid to, by name (empty while not known)
+    std::optional<int32_t> balance;
+    bool armed = false; // Confirm counts now
+    uint64_t version = 0;
+    bool operator==(const PurchaseShown& o) const
+    {
+        return version == o.version && owner == o.owner && balance == o.balance &&
+               armed == o.armed && (purchase != nullptr) == (o.purchase != nullptr);
+    }
+};
 
 class ScriptDialogPage
 {
@@ -49,8 +68,8 @@ public:
     // before render(). `headset`: links open on the desktop (the page says
     // so); `keyboard`: text is typed on the VR keyboard (a button opens
     // it); `pointHint`: first person on the desktop (hold Tab to point).
-    void update(const ScriptDialogs& dialogs, const Offers& offers, bool headset, bool keyboard,
-                bool pointHint);
+    void update(const ScriptDialogs& dialogs, const Offers& offers, const PurchaseShown& purchase,
+                bool headset, bool keyboard, bool pointHint);
     void render(SDL_GPUCommandBuffer* commands) { surface_->render(commands); }
     void reload() { surface_->reload(); }
     gui::Surface& surface() { return *surface_; }
@@ -68,9 +87,19 @@ public:
             Keyboard, // type the text box's text on the VR keyboard
             Accept,   // an offer's first answer
             Decline,  // its other
+            // A purchase's: an amount's button (`button`), a typed amount
+            // (`text`), Confirm, Back (to the amounts), Cancel, Close (its
+            // outcome).
+            Amount,
+            AmountTyped,
+            Confirm,
+            Back,
+            Cancel,
+            Close,
         };
         Kind kind = Kind::Ignore;
-        bool offer = false;  // about an offer (else a script's notice)
+        bool offer = false;    // about an offer (else a script's notice)
+        bool purchase = false; // about a purchase
         uint64_t serial = 0; // the notice it's about
         size_t button = 0;
         std::string text;
@@ -93,6 +122,7 @@ private:
     bool setUp();
     void fill(const ScriptNotice* notice, size_t waiting);
     void fill(const Offer& offer, size_t waiting);
+    void fill(const PurchaseShown& shown);
     // The name to show for an avatar, if known.
     std::string nameOf(const Uuid& id) const { return names_ ? names_(id) : std::string(); }
     void act(Action::Kind kind, size_t button = 0);
@@ -107,6 +137,22 @@ private:
     std::string shownOwner_; // a web page's owner's name as shown (it may arrive later)
     uint64_t serial_ = 0;    // the notice shown
     bool offer_ = false;     // it's an offer
+    bool purchase_ = false;  // it's a purchase
+    std::optional<PurchaseShown> shownPurchase_;
+    // A purchase: still asking what it takes; its amounts' buttons (as
+    // "L$5"); whether another may be typed; why what's chosen can't be;
+    // to confirm: what, to or from whom, the balance; what happened.
+    bool loading_ = false;
+    std::vector<Button> amounts_;
+    bool payOther_ = false;
+    Rml::String problem_;
+    Rml::String headline_;
+    Rml::String party_;
+    Rml::String balanceLine_;
+    bool armed_ = false;
+    bool canGoBack_ = false;
+    Rml::String outcome_;
+    bool failed_ = false;
     std::optional<std::pair<uint64_t, uint64_t>> shownVersions_; // scripts', offers'
     std::optional<Action> action_;
 
