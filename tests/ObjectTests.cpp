@@ -140,9 +140,11 @@ TEST_CASE("Terse updates decode motion")
     // A texture entry in a terse update carries a 4-byte length first.
     // Every field's default and no overrides: texture, color, repeats u/v,
     // offsets u/v, rotation, bump, media, glow (last: no terminator).
-    std::vector<uint8_t> fields(16, 0x5A);
-    fields.push_back(0);
-    fields.insert(fields.end(), {0, 0, 0, 0, 0});
+    // (Built up from empty: GCC 16 misreads growing a sized vector as an
+    // overrun, -Warray-bounds.)
+    std::vector<uint8_t> fields;
+    fields.insert(fields.end(), 16, 0x5A);
+    fields.insert(fields.end(), {0, 0, 0, 0, 0, 0});
     for(int i = 0; i < 2; i++)
     {
         fields.insert(fields.end(), {0, 0, 0x80, 0x3F, 0}); // 1.0f
@@ -152,7 +154,9 @@ TEST_CASE("Terse updates decode motion")
         fields.insert(fields.end(), {0, 0, 0});
     }
     fields.insert(fields.end(), {0, 0, 0, 0, 0});
-    std::vector<uint8_t> te = {static_cast<uint8_t>(fields.size()), 0, 0, 0};
+    std::vector<uint8_t> te;
+    te.reserve(4 + fields.size());
+    te.insert(te.end(), {static_cast<uint8_t>(fields.size()), 0, 0, 0});
     te.insert(te.end(), fields.begin(), fields.end());
     const auto withTexture = decodeTerseObject(data, te);
     REQUIRE(withTexture.has_value());
