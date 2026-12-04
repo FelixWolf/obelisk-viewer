@@ -52,6 +52,7 @@ add_executable(viewer
   VoiceCalls.cpp
   ObjectContents.cpp
   ControllerModel.cpp
+  ControllerModels.cpp
   LoginPanel.cpp
   LoginScreen.cpp
   LoginFlow.cpp
@@ -173,6 +174,7 @@ target_link_libraries(viewer PRIVATE
   viewer::xr
   viewer::media
   viewer::zlib
+  viewer::tinygltf
   viewer_warnings
 )
 

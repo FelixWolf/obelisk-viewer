@@ -11,6 +11,7 @@
 #include "CameraController.hpp"
 #include "CameraPage.hpp"
 #include "ChatLogs.hpp"
+#include "ControllerModels.hpp"
 #include "CurrentOutfit.hpp"
 #include "EnvironmentManager.hpp"
 #include "FrameProfile.hpp"
@@ -800,6 +801,34 @@ private:
     // (their stand-in's mesh, made when first needed).
     bool vrArmsAnimated() const { return settings_->get(setting::kVrArms) == "animated"; }
     std::optional<render::Mesh> controllerMesh_;
+    // Each controller's grip, as last tracked (where its model's drawn).
+    std::array<std::optional<SnapshotCamera::Pose>, 2> vrGripPoses_{};
+    // Each hand's controller's real model: the runtime's (glTF), else
+    // SteamVR's for its profile, read on the workers; the stand-in till
+    // then, or if there's none.
+    struct ControllerLook
+    {
+        std::vector<render::Mesh> meshes;
+        std::vector<render::GpuTexture> textures;
+        std::vector<render::BlinnPhongMaterial> materials; // one per mesh
+    };
+    struct ControllerLoad
+    {
+        std::mutex mutex;
+        bool done = false;
+        std::optional<LoadedController> model;
+    };
+    struct HandController
+    {
+        std::string profile; // what it's for
+        int runtimeTries = 0;
+        double askedAt = -1.0e9;
+        bool steamVrTried = false;
+        std::shared_ptr<ControllerLoad> load;
+        std::optional<ControllerLook> look;
+    };
+    std::array<HandController, 2> handControllers_;
+    void updateControllerModel(size_t hand);
     void addControllers(render::Scene& scene);
     std::optional<int> cameraDrag_;
     bool cameraOpening_ = false;                             // to be taken out (placeCamera)

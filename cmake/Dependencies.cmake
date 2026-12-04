@@ -230,6 +230,21 @@ if(stb_ADDED)
   add_library(viewer::stb ALIAS viewer_stb)
 endif()
 
+# --- tinygltf: glTF models (VR controllers' models: viewer app) ---------------
+# Header-only; its bundled json.hpp (nlohmann) parses. Images are decoded by
+# the viewer's own stb (TINYGLTF_NO_STB_IMAGE and an image loader).
+CPMAddPackage(
+  NAME tinygltf
+  GITHUB_REPOSITORY syoyo/tinygltf
+  GIT_TAG v2.9.7
+  DOWNLOAD_ONLY YES
+)
+if(tinygltf_ADDED)
+  add_library(viewer_tinygltf INTERFACE)
+  target_include_directories(viewer_tinygltf SYSTEM INTERFACE ${tinygltf_SOURCE_DIR})
+  add_library(viewer::tinygltf ALIAS viewer_tinygltf)
+endif()
+
 # --- SMAA: the antialiasing shaders and their lookup textures (viewer::render) -
 # SMAA.hlsl is compiled as GLSL (SMAA_GLSL_4); Textures/AreaTex.h and
 # SearchTex.h are the precomputed area and search textures.
@@ -617,6 +632,7 @@ viewer_license("curl" "${curl_SOURCE_DIR}/COPYING")
 viewer_license("TinyXML-2" "${tinyxml2_SOURCE_DIR}/LICENSE.txt")
 viewer_license("GLM" "${glm_SOURCE_DIR}/copying.txt")
 viewer_license("stb" "${stb_SOURCE_DIR}/LICENSE")
+viewer_license("tinygltf" "${tinygltf_SOURCE_DIR}/LICENSE")
 viewer_license("SMAA" "${smaa_SOURCE_DIR}/LICENSE.txt")
 viewer_license("miniaudio" "${miniaudio_SOURCE_DIR}/LICENSE")
 viewer_license("libogg" "${ogg_SOURCE_DIR}/COPYING")

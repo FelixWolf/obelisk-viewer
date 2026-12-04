@@ -33,6 +33,7 @@ add_executable(viewer_tests
   VoiceCallsTests.cpp
   ObjectContentsTests.cpp
   ControllerModelTests.cpp
+  ControllerModelsTests.cpp
   InventoryBrowserTests.cpp
   CurrentOutfitTests.cpp
   ParcelInfoTests.cpp
@@ -133,6 +134,7 @@ add_executable(viewer_tests
   ${PROJECT_SOURCE_DIR}/src/app/VoiceCalls.cpp
   ${PROJECT_SOURCE_DIR}/src/app/ObjectContents.cpp
   ${PROJECT_SOURCE_DIR}/src/app/ControllerModel.cpp
+  ${PROJECT_SOURCE_DIR}/src/app/ControllerModels.cpp
   ${PROJECT_SOURCE_DIR}/src/app/InventoryBrowser.cpp
   ${PROJECT_SOURCE_DIR}/src/app/CurrentOutfit.cpp
   ${PROJECT_SOURCE_DIR}/src/app/ParcelInfo.cpp
@@ -174,6 +176,7 @@ target_link_libraries(viewer_tests PRIVATE
   viewer::text
   viewer::gui
   viewer::zlib
+  viewer::tinygltf
   viewer_warnings
 )
 target_compile_definitions(viewer_tests PRIVATE
