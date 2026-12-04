@@ -126,6 +126,7 @@ void PeopleView::bind(Rml::DataModelConstructor& model)
     };
     bindAction("peopleMessage", Action::Kind::Message);
     bindAction("peopleProfile", Action::Kind::Profile);
+    bindAction("peopleCall", Action::Kind::Call);
     bindAction("peopleOfferTeleport", Action::Kind::OfferTeleport);
     bindAction("peopleRequestTeleport", Action::Kind::RequestTeleport);
     bindAction("peopleAddFriend", Action::Kind::OfferFriendship);

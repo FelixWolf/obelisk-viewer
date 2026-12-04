@@ -23,6 +23,11 @@
             <div class="name" data-if="displayName == ''">{{ appName }}</div>
             <div class="where">{{ tabName }}</div>
         </div>
+        <!-- A call: who with, what it's doing; Hang up. -->
+        <div id="call" data-if="callLine != ''">
+            <div class="call-line">{{ callLine }}</div>
+            <div class="well"><div class="key red" data-event-click="callHangUp">Hang up</div></div>
+        </div>
         <!-- Voice: what it's doing; pressed, the microphone on or off. -->
         <div id="voice" data-if="voice != ''">
             <div class="well"><div class="key" data-class-on="microphone"
@@ -429,6 +434,8 @@
                     <div class="chat-title">{{ chatTitle }}</div>
                     <div class="toggle key" data-if="chatOpen == 'nearby'" data-class-on="chatShowObjects"
                          data-event-click="chatShowObjects = !chatShowObjects">Objects' chat</div>
+                    <div class="toggle key" data-if="chatOpen != 'nearby' &amp;&amp; callable &amp;&amp; callSession != chatOpen"
+                         data-event-click="chatCall">Call</div>
                 </div>
                 <div id="chat-lines" class="chat-lines">
                     <div class="quiet" data-if="chatLines.size == 0">Nothing said nearby yet.</div>
@@ -477,6 +484,7 @@
                     <div data-attr-class="'person-status' + (peopleCard.online ? ' online' : '')">{{ peopleCard.status }}</div>
                     <div class="actions person-actions">
                         <div class="teleport key orange" data-event-click="peopleMessage">Message</div>
+                        <div class="teleport key" data-if="callable" data-event-click="peopleCall">Call</div>
                         <div class="teleport key" data-event-click="peopleProfile">Profile</div>
                         <div class="teleport key" data-if="peopleCard.online" data-event-click="peopleOfferTeleport">Offer teleport</div>
                         <div class="teleport key" data-if="peopleCard.online" data-event-click="peopleRequestTeleport">Ask to teleport</div>

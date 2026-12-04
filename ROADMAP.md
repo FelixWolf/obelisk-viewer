@@ -61,7 +61,7 @@ OSC, RLV, crash reports, and OpenXR with HUDs on their own panels.
   Chat tab)
 - [x] Instant messages, group chat, friends list, online and offline notices
 - [x] ★ VR keyboard
-- [ ] Voice (WebRTC): nearby done; group, ad-hoc and private calls later
+- [x] Voice (WebRTC): nearby, and group, ad-hoc and one-to-one calls
 
 - [x] RLV (RestrainedLove), off by default: the commands, chat, IMs,
   teleports, sitting, touching, names, what's worn and #RLV, the desktop
@@ -144,6 +144,6 @@ After 1.1:
 
 - The snapshot camera, as the next release's main feature (done).
 - Search, then a world map (done: Explore's Map and Search).
-- Group, ad-hoc and private voice calls; UI sounds (done).
+- Group, ad-hoc and private voice calls; UI sounds (both done).
 - Low priority: the scripted seated camera (desktop only), minidumps,
   native Metal or D3D12 shaders.

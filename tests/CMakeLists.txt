@@ -30,6 +30,7 @@ add_executable(viewer_tests
   WorldMapTests.cpp
   SearchTests.cpp
   ChatMentionTests.cpp
+  VoiceCallsTests.cpp
   InventoryBrowserTests.cpp
   CurrentOutfitTests.cpp
   ParcelInfoTests.cpp
@@ -127,6 +128,7 @@ add_executable(viewer_tests
   ${PROJECT_SOURCE_DIR}/src/app/WorldMap.cpp
   ${PROJECT_SOURCE_DIR}/src/app/Search.cpp
   ${PROJECT_SOURCE_DIR}/src/app/ChatMention.cpp
+  ${PROJECT_SOURCE_DIR}/src/app/VoiceCalls.cpp
   ${PROJECT_SOURCE_DIR}/src/app/InventoryBrowser.cpp
   ${PROJECT_SOURCE_DIR}/src/app/CurrentOutfit.cpp
   ${PROJECT_SOURCE_DIR}/src/app/ParcelInfo.cpp

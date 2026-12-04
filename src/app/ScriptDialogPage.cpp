@@ -38,6 +38,7 @@ void ScriptDialogPage::act(Action::Kind kind, size_t button)
         a.text = reply_;
     }
     a.purchase = purchase_;
+    a.call = call_;
     action_ = std::move(a);
 }
 
@@ -416,9 +417,34 @@ bool ScriptDialogPage::linkMessage()
     return true;
 }
 
+void ScriptDialogPage::fill(const VoiceCalls::Invitation& call)
+{
+    call_ = call.session;
+    offer_ = false;
+    purchase_ = false;
+    kind_ = "offer";
+    rows_.clear();
+    permissions_.clear();
+    details_.clear();
+    more_ = 0;
+    objectName_ = call.fromName.empty() ? std::string("Someone") : call.fromName;
+    owner_.clear();
+    message_.clear();
+    url_.clear();
+    subtitle_ =
+        call.kind == VoiceCalls::Kind::Direct
+            ? std::string("is calling you")
+            : "is calling " + (call.sessionName.empty() ? std::string("a chat") : call.sessionName);
+    details_.push_back("Answering leaves voice nearby for the call.");
+    acceptLabel_ = "Answer";
+    declineLabel_ = "Decline";
+    linkMessage();
+    model_.DirtyAllVariables();
+}
+
 void ScriptDialogPage::update(const ScriptDialogs& dialogs, const Offers& offers,
-                              const PurchaseShown& purchase, bool headset, bool keyboard,
-                              bool pointHint)
+                              const PurchaseShown& purchase, const VoiceCalls::Invitation* call,
+                              bool headset, bool keyboard, bool pointHint)
 {
     if(headset != headset_ || keyboard != keyboard_ || pointHint != pointHint_)
     {
@@ -445,6 +471,21 @@ void ScriptDialogPage::update(const ScriptDialogs& dialogs, const Offers& offers
     {
         purchase_ = false;
         shownPurchase_.reset();
+        shownVersions_.reset(); // what was under it, again
+    }
+    // A call to answer, next.
+    if(call)
+    {
+        if(call_ != call->session)
+        {
+            fill(*call);
+        }
+        surface_->update();
+        return;
+    }
+    if(!call_.isNull())
+    {
+        call_ = {};
         shownVersions_.reset(); // what was under it, again
     }
     // Scripts' first, then offers.

@@ -15,6 +15,7 @@
 #include "Purchases.hpp"
 #include "ScriptDialogs.hpp"
 #include "TextLinks.hpp"
+#include "VoiceCalls.hpp"
 
 #include "viewer/gui/Gui.hpp"
 
@@ -68,8 +69,9 @@ public:
     // before render(). `headset`: links open on the desktop (the page says
     // so); `keyboard`: text is typed on the VR keyboard (a button opens
     // it); `pointHint`: first person on the desktop (hold Tab to point).
+    // `call`: a call to answer (shown after a purchase, before the rest).
     void update(const ScriptDialogs& dialogs, const Offers& offers, const PurchaseShown& purchase,
-                bool headset, bool keyboard, bool pointHint);
+                const VoiceCalls::Invitation* call, bool headset, bool keyboard, bool pointHint);
     void render(SDL_GPUCommandBuffer* commands) { surface_->render(commands); }
     void reload() { surface_->reload(); }
     gui::Surface& surface() { return *surface_; }
@@ -100,6 +102,7 @@ public:
         Kind kind = Kind::Ignore;
         bool offer = false;    // about an offer (else a script's notice)
         bool purchase = false; // about a purchase
+        Uuid call;             // about a call to answer (its session; null: not)
         uint64_t serial = 0; // the notice it's about
         size_t button = 0;
         std::string text;
@@ -123,6 +126,7 @@ private:
     void fill(const ScriptNotice* notice, size_t waiting);
     void fill(const Offer& offer, size_t waiting);
     void fill(const PurchaseShown& shown);
+    void fill(const VoiceCalls::Invitation& call);
     // The name to show for an avatar, if known.
     std::string nameOf(const Uuid& id) const { return names_ ? names_(id) : std::string(); }
     void act(Action::Kind kind, size_t button = 0);
@@ -138,6 +142,7 @@ private:
     uint64_t serial_ = 0;    // the notice shown
     bool offer_ = false;     // it's an offer
     bool purchase_ = false;  // it's a purchase
+    Uuid call_;              // it's a call to answer (its session)
     std::optional<PurchaseShown> shownPurchase_;
     // A purchase: still asking what it takes; its amounts' buttons (as
     // "L$5"); whether another may be typed; why what's chosen can't be;

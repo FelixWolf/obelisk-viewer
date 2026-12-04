@@ -45,6 +45,7 @@ VoiceClient::~VoiceClient()
 
 void VoiceClient::stop()
 {
+    call_.reset();
     input_.setSinks({});
     input_.release();
     while(!links_.empty())
@@ -60,6 +61,62 @@ void VoiceClient::stop()
     nextUpdate_ = {};
     talking_ = false; // starts muted again
     state_ = State::Off;
+}
+
+void VoiceClient::joinCall(CallChannel channel, std::string name)
+{
+    if(call_ && call_->channel == channel)
+    {
+        return;
+    }
+    leaveCall();
+    log::info("voice: joining a call ({})", name);
+    call_ = Call{std::move(channel), std::move(name)};
+    nextUpdate_ = {}; // at once
+}
+
+void VoiceClient::leaveCall()
+{
+    if(!call_)
+    {
+        return;
+    }
+    log::info("voice: leaving the call ({})", call_->name);
+    call_.reset();
+    if(const auto it = links_.find(Key{0, -1, true}); it != links_.end())
+    {
+        drop(it);
+    }
+    nextUpdate_ = {};
+}
+
+bool VoiceClient::callUp() const
+{
+    const auto it = links_.find(Key{0, -1, true});
+    return it != links_.end() && it->second.connection->up();
+}
+
+bool VoiceClient::callRefused() const
+{
+    const auto it = links_.find(Key{0, -1, true});
+    return it != links_.end() && it->second.connection->refused();
+}
+
+std::vector<Uuid> VoiceClient::callParticipants() const
+{
+    std::vector<Uuid> ids;
+    const auto it = links_.find(Key{0, -1, true});
+    if(it != links_.end())
+    {
+        for(const auto& [id, p] : it->second.connection->participants())
+        {
+            if(id != self_)
+            {
+                ids.push_back(id);
+            }
+        }
+    }
+    return ids;
 }
 
 void VoiceClient::setVolume(float volume)
@@ -228,8 +285,12 @@ void VoiceClient::update(const World& world, Clock::time_point now)
     stun_ = stunServers(world.loginUri);
     updateFeatures(world, now);
 
-    // Connections there should be, and not.
-    const auto keys = wanted(world, now);
+    // Connections there should be, and not: in a call, its alone.
+    auto keys = wanted(world, now);
+    if(call_)
+    {
+        keys = std::vector<Key>{Key{0, -1, true}};
+    }
     const auto regionOf = [&](uint64_t handle)
     {
         const auto it = std::ranges::find(world.regions, handle, &Region::handle);
@@ -239,7 +300,7 @@ void VoiceClient::update(const World& world, Clock::time_point now)
     {
         const auto next = std::next(it);
         if((keys && std::ranges::find(*keys, it->first) == keys->end()) ||
-           !regionOf(it->first.region))
+           (!it->first.call && !regionOf(it->first.region)))
         {
             log::info("voice: leaving a channel");
             drop(it);
@@ -252,6 +313,12 @@ void VoiceClient::update(const World& world, Clock::time_point now)
         {
             if(links_.contains(key))
             {
+                continue;
+            }
+            if(key.call)
+            {
+                links_[key].connection =
+                    std::make_unique<VoiceConnection>(http_, peers_, call_->name, call_->channel);
                 continue;
             }
             const Region* r = regionOf(key.region);
@@ -268,9 +335,13 @@ void VoiceClient::update(const World& world, Clock::time_point now)
     for(auto& [key, link] : links_)
     {
         VoiceConnection& c = *link.connection;
-        const Region* r = regionOf(key.region);
-        c.setCapabilities(r->provision, r->signaling);
-        c.setPrimary(key.region == world.agentRegion);
+        // A call's asked for through the region we're in (it hears us).
+        const Region* r = regionOf(key.call ? world.agentRegion : key.region);
+        if(r)
+        {
+            c.setCapabilities(r->provision, r->signaling);
+        }
+        c.setPrimary(key.call || key.region == world.agentRegion);
         c.update(now);
         if(c.up() && (c.takeCameUp() || moved))
         {

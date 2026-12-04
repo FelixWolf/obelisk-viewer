@@ -62,6 +62,7 @@
 #include "ViewerConfig.hpp"
 #include "ViewerEffects.hpp"
 #include "ViewerSettings.hpp"
+#include "VoiceCalls.hpp"
 #include "VoiceIndicators.hpp"
 #include "VrControls.hpp"
 #include "VrPointerSmoothing.hpp"
@@ -576,10 +577,33 @@ private:
         bool menuOpen = false;
         bool profileOpen = false;
         size_t notices = 0;
+        size_t calls = 0;      // invitations to answer
+        double ringedAt = 0.0; // the alert for one last played
         std::optional<int32_t> balance;
         bool teleporting = false;
     };
     UiSoundState uiSoundState_;
+
+    // Voice calls (AppCalls.cpp): one to one, groups', ad-hoc chats'.
+    VoiceCalls calls_;
+    struct CallAnswer
+    {
+        uint64_t id = 0;
+        int status = 0;
+        std::string body;
+    };
+    std::shared_ptr<MessageQueue<CallAnswer>> callAnswers_ =
+        std::make_shared<MessageQueue<CallAnswer>>();
+    std::unique_ptr<net::HttpRequestGroup> callRequests_;
+    // Once a frame in the world: the grid asked, the voice client kept in
+    // step, what happened told.
+    void updateCalls();
+    // Calls someone (one to one), or a conversation's chat (its session).
+    void callPerson(const Uuid& who, const std::string& name);
+    void callSession(const Uuid& session);
+    // Out of the world: no call, no invitations.
+    void endCalls();
+    double callNow() const { return static_cast<double>(SDL_GetTicksNS()) * 1e-9; }
     // Voice (after sounds_, whose output it plays through).
     std::unique_ptr<voice::VoiceClient> voice_;
     std::unique_ptr<MicrophoneList> microphones_; // for the Settings tab
