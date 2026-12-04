@@ -596,6 +596,18 @@ std::unique_ptr<App> App::create(const AppOptions& options, std::unique_ptr<Sett
                 }
                 return;
             }
+            // A payment's amount (it's then to be confirmed).
+            if(const auto forPurchase = std::exchange(app->keyboardForPurchase_, std::nullopt))
+            {
+                const Purchases::Purchase* p = app->purchases_.current();
+                if(p && p->serial == *forPurchase)
+                {
+                    app->purchases_.chooseTyped(
+                        text, app->session_ ? app->session_->balance() : std::nullopt,
+                        static_cast<double>(SDL_GetTicksNS()) * 1e-9);
+                }
+                return;
+            }
             const ScriptNotice* notice = app->scriptDialogs_.front();
             const auto forDialog = std::exchange(app->keyboardForDialog_, std::nullopt);
             if(forDialog && notice && notice->serial == *forDialog)
@@ -1577,6 +1589,7 @@ void App::oscChatbox(const OscInput::Chat& chat, double now)
         if(headset_ && headset_->running())
         {
             keyboardForDialog_.reset();
+            keyboardForPurchase_.reset();
             keyboardForChat_.reset(); // local chat
             keyboardForSetting_.reset();
             keyboardForMedia_ = false;
@@ -2165,6 +2178,7 @@ int App::run()
             if(headset_ && headset_->running() && media_->editing())
             {
                 keyboardForDialog_.reset();
+                keyboardForPurchase_.reset();
                 keyboardForChat_.reset();
                 keyboardForSetting_.reset();
                 controls_.openKeyboard();
@@ -2851,6 +2865,65 @@ void App::updateSession()
         else if(m.event.is<protocol::msg::ObjectProperties>())
         {
             objectProperties_.handle(*session_, m.regionHandle, m.event);
+            // (as they are now: a purchase under way waits for them)
+            if(const auto props = m.event.decode<protocol::msg::ObjectProperties>())
+            {
+                const double now = static_cast<double>(SDL_GetTicksNS()) * 1e-9;
+                for(const auto& b : props->ObjectData)
+                {
+                    purchases_.properties(b.ObjectID, protocol::toString(b.Name), b.OwnerID,
+                                          b.GroupID, b.SaleType, b.SalePrice, now);
+                }
+            }
+        }
+        else if(m.event.is<protocol::msg::PayPriceReply>())
+        {
+            if(const auto reply = m.event.decode<protocol::msg::PayPriceReply>())
+            {
+                std::vector<int32_t> buttons;
+                for(const auto& b : reply->ButtonData)
+                {
+                    buttons.push_back(b.PayButton);
+                }
+                purchases_.payPrices(reply->ObjectData.ObjectID, reply->ObjectData.DefaultPayPrice,
+                                     buttons, static_cast<double>(SDL_GetTicksNS()) * 1e-9);
+            }
+        }
+        else if(m.event.is<protocol::msg::MoneyBalanceReply>())
+        {
+            // (the session keeps the balance) A transaction's outcome.
+            if(const auto reply = m.event.decode<protocol::msg::MoneyBalanceReply>();
+               reply && !reply->MoneyData.TransactionID.isNull())
+            {
+                purchases_.transaction(reply->MoneyData.TransactionSuccess,
+                                       reply->TransactionInfo.Amount,
+                                       protocol::toString(reply->MoneyData.Description));
+            }
+        }
+        else if(m.event.is<protocol::msg::AlertMessage>() ||
+                m.event.is<protocol::msg::AgentAlertMessage>())
+        {
+            // The region telling us something (or refusing a purchase).
+            std::string text;
+            if(const auto alert = m.event.decode<protocol::msg::AlertMessage>())
+            {
+                text = protocol::toString(alert->AlertData.Message);
+                if(text.empty() && !alert->AlertInfo.empty())
+                {
+                    text = protocol::toString(alert->AlertInfo[0].Message);
+                }
+            }
+            else if(const auto agentAlert = m.event.decode<protocol::msg::AgentAlertMessage>())
+            {
+                text = protocol::toString(agentAlert->AlertData.Message);
+            }
+            if(!text.empty())
+            {
+                log::info("the region says: {}", text);
+                purchases_.alert(text);
+                localChat_.handle(ChatSource::System, ChatType::Normal, 1, Uuid(), Uuid(),
+                                  "Second Life", text, nullptr, LocalChat::Clock::now());
+            }
         }
         else if(m.event.is<protocol::msg::ChatFromSimulator>())
         {
@@ -2861,6 +2934,7 @@ void App::updateSession()
             if(const auto data = m.event.decode<protocol::msg::AgentDataUpdate>())
             {
                 activeGroupName_ = protocol::toString(data->AgentData.GroupName);
+                activeGroupId_ = data->AgentData.ActiveGroupID;
             }
         }
         else if(m.event.is<protocol::msg::ImprovedInstantMessage>())
@@ -3019,6 +3093,7 @@ void App::updateSession()
                 for(const auto& block : reply->UUIDNameBlock)
                 {
                     parcel_.groupName(block.ID, protocol::toString(block.GroupName));
+                    groupNames_[block.ID] = protocol::toString(block.GroupName);
                 }
             }
         }
@@ -3773,7 +3848,9 @@ void App::endSession()
     avatarNames_ = std::make_unique<AvatarNames>(*http_); // the next login may be another grid
     localChat_.clear();
     scriptDialogs_.clear();
+    purchases_ = Purchases{}; // (one sent: its outcome isn't coming here)
     keyboardForDialog_.reset();
+    keyboardForPurchase_.reset();
     keyboardForChat_.reset();
     ims_->clear();
     chatLogs_.close();
@@ -4676,6 +4753,29 @@ void App::pressPointer()
         }
     }
     media_->unfocus();
+    // Its click action paying or buying: that (once confirmed), not a
+    // touch. Buying something known not to be for sale is a touch.
+    if(const auto& pressed = pointer_.pressed(); pressed && !pressed->hud && world_ && session_)
+    {
+        const world::Object* o = world_->object(pressed->key.region, pressed->key.localId);
+        if(o && pressed->clickAction == world::ClickAction::Pay && takesMoney(*o))
+        {
+            startPay(*o);
+            return;
+        }
+        if(o && pressed->clickAction == world::ClickAction::Buy &&
+           o->type == world::ObjectType::Prim)
+        {
+            const world::Object& root = ObjectView::linkRoot(*o, *world_);
+            const ObjectInfo* info =
+                objectProperties_.get(*session_, root.region, root.localId, root.id);
+            if(!(info && info->saleType == 0) && root.parentId == 0)
+            {
+                startBuy(*o);
+                return;
+            }
+        }
+    }
     // (Picking up is touching, to RLV.)
     if(const auto& pressed = pointer_.pressed();
        pressed && (pressed->touchable || pressed->movable) && !rlvTouch(*pressed))
@@ -4742,6 +4842,37 @@ MenuItem App::radialMenu()
                 items.push_back(std::move(**item));
             }
         }
+        // Paying it (a money event), buying it (for sale): each confirmed
+        // on the page first.
+        if(prim && !target.attachment && !target.hud)
+        {
+            const auto key = target.key;
+            auto find = [this, key]
+            { return world_ ? world_->object(key.region, key.localId) : nullptr; };
+            if(takesMoney(*object))
+            {
+                items.push_back(MenuItem::run("Pay...",
+                                              [this, find]
+                                              {
+                                                  if(const world::Object* o = find())
+                                                  {
+                                                      startPay(*o);
+                                                  }
+                                              }));
+            }
+            if(const auto price = forSale(*object))
+            {
+                items.push_back(MenuItem::run(*price > 0 ? std::format("Buy (L${})...", *price)
+                                                         : std::string("Take (free)..."),
+                                              [this, find]
+                                              {
+                                                  if(const world::Object* o = find())
+                                                  {
+                                                      startBuy(*o);
+                                                  }
+                                              }));
+            }
+        }
         // On someone (their body, name tag, or what they wear), their
         // profile: the nearest avatar up from it (not past it to a seat).
         const world::Object* someone = object;
@@ -4782,6 +4913,7 @@ MenuItem App::radialMenu()
                       [this]
                       {
                           keyboardForDialog_.reset();
+                          keyboardForPurchase_.reset();
                           keyboardForChat_.reset(); // local chat
                           keyboardForSetting_.reset();
                           keyboardForMedia_ = false;
@@ -5618,12 +5750,13 @@ void App::say(std::string_view typed)
 
 bool App::noticeWaiting() const
 {
-    return scriptDialogs_.front() || (offers_ && offers_->front());
+    return purchases_.current() || scriptDialogs_.front() || (offers_ && offers_->front());
 }
 
 void App::updateScriptDialogs()
 {
     updateOfferAnswers();
+    updatePurchases();
     if(!dialogPage_)
     {
         return;
@@ -5633,7 +5766,17 @@ void App::updateScriptDialogs()
     const bool onPanel = shown && (camera_.firstPerson() || headset);
     if(shown)
     {
-        dialogPage_->update(scriptDialogs_, *offers_, headset, headset,
+        PurchaseShown purchase;
+        if(const Purchases::Purchase* p = purchases_.current())
+        {
+            const double now = static_cast<double>(SDL_GetTicksNS()) * 1e-9;
+            purchase.purchase = p;
+            purchase.owner = purchaseOwner();
+            purchase.balance = session_ ? session_->balance() : std::nullopt;
+            purchase.armed = p->stage == Purchases::Stage::Confirming && now >= p->confirmFrom;
+            purchase.version = purchases_.version();
+        }
+        dialogPage_->update(scriptDialogs_, *offers_, purchase, headset, headset,
                             camera_.firstPerson() && !headset && !cursorFree());
     }
     if(onPanel != controls_.noticeOpen())
@@ -5646,6 +5789,11 @@ void App::updateScriptDialogs()
     }
 
     const auto action = dialogPage_->takeAction();
+    if(action && action->purchase)
+    {
+        purchaseAction(*action);
+        return;
+    }
     if(action && action->offer)
     {
         // An offer's answer (if it's still the one shown).
@@ -5714,6 +5862,7 @@ void App::updateScriptDialogs()
         break;
     case Kind::Keyboard:
         keyboardForDialog_ = action->serial;
+        keyboardForPurchase_.reset();
         keyboardForSetting_.reset();
         keyboardForMedia_ = false;
         controls_.openKeyboard();
@@ -5721,6 +5870,194 @@ void App::updateScriptDialogs()
     case Kind::Accept:
     case Kind::Decline:
         break; // offers' (above)
+    case Kind::Amount:
+    case Kind::AmountTyped:
+    case Kind::Confirm:
+    case Kind::Back:
+    case Kind::Cancel:
+    case Kind::Close:
+        break; // purchases' (above)
+    }
+}
+
+bool App::takesMoney(const world::Object& prim) const
+{
+    if(!world_ || prim.type != world::ObjectType::Prim)
+    {
+        return false;
+    }
+    // Not what's worn: paying that pays its wearer (not here yet).
+    const world::Object& root = ObjectView::linkRoot(prim, *world_);
+    if(root.parentId != 0)
+    {
+        return false;
+    }
+    return ((prim.updateFlags | root.updateFlags) & world::kFlagTakesMoney) != 0;
+}
+
+std::optional<int32_t> App::forSale(const world::Object& prim)
+{
+    if(!session_ || !world_ || prim.type != world::ObjectType::Prim)
+    {
+        return std::nullopt;
+    }
+    const world::Object& root = ObjectView::linkRoot(prim, *world_);
+    if(root.parentId != 0)
+    {
+        return std::nullopt;
+    }
+    const ObjectInfo* info = objectProperties_.get(*session_, root.region, root.localId, root.id);
+    if(!info || info->saleType == 0 || info->salePrice < 0)
+    {
+        return std::nullopt;
+    }
+    return info->salePrice;
+}
+
+void App::startPay(const world::Object& prim)
+{
+    if(!session_ || !takesMoney(prim))
+    {
+        return;
+    }
+    const double now = static_cast<double>(SDL_GetTicksNS()) * 1e-9;
+    if(!purchases_.pay({prim.region, prim.id, prim.localId}, now))
+    {
+        rlvTell("Wait for the last payment's answer first.");
+        return;
+    }
+    // What it takes, whose it is (as now), and our balance.
+    session_->requestPayPrice(prim.region, prim.id);
+    objectProperties_.refresh(*session_, prim.region, prim.localId, prim.id);
+    session_->requestBalance();
+    log::info("[pay] asking what {} takes", prim.id.toString());
+}
+
+void App::startBuy(const world::Object& prim)
+{
+    if(!session_ || !world_ || prim.type != world::ObjectType::Prim)
+    {
+        return;
+    }
+    const world::Object& root = ObjectView::linkRoot(prim, *world_);
+    if(root.parentId != 0)
+    {
+        return;
+    }
+    const double now = static_cast<double>(SDL_GetTicksNS()) * 1e-9;
+    if(!purchases_.buy({root.region, root.id, root.localId}, now))
+    {
+        rlvTell("Wait for the last purchase's answer first.");
+        return;
+    }
+    // Its price as it is now, not as last seen.
+    objectProperties_.refresh(*session_, root.region, root.localId, root.id);
+    session_->requestBalance();
+    log::info("[buy] asking the price of {}", root.id.toString());
+}
+
+std::string App::purchaseOwner()
+{
+    const Purchases::Purchase* p = purchases_.current();
+    if(!p || p->owner.isNull())
+    {
+        return {};
+    }
+    if(p->groupOwned)
+    {
+        const auto [it, added] = groupNames_.try_emplace(p->owner);
+        if(added && session_)
+        {
+            const Uuid groups[] = {p->owner};
+            session_->requestGroupNames(groups);
+        }
+        return it->second;
+    }
+    const AvatarName* name = avatarNames_ ? avatarNames_->get(p->owner) : nullptr;
+    return name ? name->userName() : std::string();
+}
+
+void App::updatePurchases()
+{
+    purchases_.update(static_cast<double>(SDL_GetTicksNS()) * 1e-9);
+    const Purchases::Purchase* p = purchases_.current();
+    if(!p || purchaseReported_ == p->serial ||
+       (p->stage != Purchases::Stage::Done && p->stage != Purchases::Stage::Failed))
+    {
+        return;
+    }
+    // What happened, kept in local chat too; the balance as it is now.
+    purchaseReported_ = p->serial;
+    log::info("[pay] {}", p->outcome);
+    localChat_.handle(ChatSource::System, ChatType::Normal, 1, Uuid(), Uuid(),
+                      p->kind == Purchases::Kind::Pay ? "Payment" : "Purchase", p->outcome, nullptr,
+                      LocalChat::Clock::now());
+    if(session_)
+    {
+        session_->requestBalance();
+    }
+}
+
+void App::purchaseAction(const ScriptDialogPage::Action& action)
+{
+    const Purchases::Purchase* p = purchases_.current();
+    if(!p || p->serial != action.serial)
+    {
+        return; // about one that's gone
+    }
+    const double now = static_cast<double>(SDL_GetTicksNS()) * 1e-9;
+    const std::optional<int32_t> balance = session_ ? session_->balance() : std::nullopt;
+    using Kind = ScriptDialogPage::Action::Kind;
+    switch(action.kind)
+    {
+    case Kind::Amount:
+        if(action.button < p->amounts.size())
+        {
+            purchases_.choose(p->amounts[action.button], balance, now);
+        }
+        break;
+    case Kind::AmountTyped:
+        purchases_.chooseTyped(action.text, balance, now);
+        break;
+    case Kind::Keyboard:
+        keyboardForDialog_.reset();
+        keyboardForChat_.reset();
+        keyboardForSetting_.reset();
+        keyboardForMedia_ = false;
+        keyboardForPurchase_ = p->serial;
+        controls_.openKeyboard();
+        break;
+    case Kind::Back:
+        purchases_.back();
+        break;
+    case Kind::Cancel:
+        purchases_.cancel();
+        break;
+    case Kind::Close:
+        purchases_.dismiss();
+        break;
+    case Kind::Confirm:
+        if(const auto request = purchases_.confirm(balance, now); request && session_)
+        {
+            const PurchaseTarget& t = request->target;
+            if(request->kind == Purchases::Kind::Pay)
+            {
+                session_->payObject(t.region, t.object, request->amount, request->name);
+            }
+            else
+            {
+                // A copy or the object into Objects; its contents into a
+                // folder of their own (the region makes it) in the root.
+                constexpr int kObjectsFolder = 6; // llfoldertype.h FT_OBJECT
+                const std::optional<Uuid> folder = systemFolder(
+                    request->saleType == Purchases::kSaleContents ? -1 : kObjectsFolder, 1e9);
+                session_->buyObject(t.region, t.localId, request->saleType, request->amount,
+                                    folder.value_or(Uuid()), activeGroupId_);
+            }
+        }
+        break;
+    default:
+        break;
     }
 }
 
@@ -6936,6 +7273,7 @@ void App::updateMainMenu()
     if(const auto into = mainMenu_->chat().takeKeyboard())
     {
         keyboardForDialog_.reset();
+        keyboardForPurchase_.reset();
         keyboardForChat_ = *into;
         keyboardForSetting_.reset();
         keyboardForMedia_ = false;
@@ -6945,6 +7283,7 @@ void App::updateMainMenu()
     if(const auto setting = mainMenu_->settings().takeKeyboard())
     {
         keyboardForDialog_.reset();
+        keyboardForPurchase_.reset();
         keyboardForChat_.reset();
         keyboardForSetting_ = *setting;
         keyboardForMedia_ = false;

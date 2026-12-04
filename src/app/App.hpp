@@ -39,6 +39,7 @@
 #include "PeopleView.hpp"
 #include "PointerController.hpp"
 #include "ProfilePage.hpp"
+#include "Purchases.hpp"
 #include "RegionMap.hpp"
 #include "Rlv.hpp"
 #include "SceneAssets.hpp"
@@ -373,6 +374,7 @@ private:
     // The VR keyboard types a text box's reply (that notice's serial), not
     // local chat.
     std::optional<uint64_t> keyboardForDialog_;
+    std::optional<uint64_t> keyboardForPurchase_; // its amount, typed (the serial)
     // Or into a chat conversation (ChatView::kNearby, or a session's id).
     std::optional<std::string> keyboardForChat_;
     // Or a setting's (its name), asked for on the Settings tab.
@@ -677,6 +679,27 @@ private:
     PointerController pointer_;
     // Names and touch text of what the pointer rests on.
     ObjectProperties objectProperties_;
+    // Paying and buying objects (Purchases): the one under way; groups'
+    // names (who group-owned objects' money goes to); our active group
+    // (what we buy as); the last outcome put in local chat.
+    Purchases purchases_;
+    std::unordered_map<Uuid, std::string> groupNames_;
+    Uuid activeGroupId_;
+    uint64_t purchaseReported_ = 0;
+    // Pays the prim (its money event, or its root's), or buys its link set
+    // (as its root's for sale): asks what it takes, then the page shows it.
+    void startPay(const world::Object& prim);
+    void startBuy(const world::Object& prim);
+    // Whether the prim (or its root) takes money (a money event), not worn.
+    bool takesMoney(const world::Object& prim) const;
+    // Its root's price, if it's known to be for sale.
+    std::optional<int32_t> forSale(const world::Object& prim);
+    // Each frame: time running out on one sent, its outcome in local chat.
+    void updatePurchases();
+    // What the page answered about one (ScriptDialogPage's).
+    void purchaseAction(const ScriptDialogPage::Action& action);
+    // Whom it's paid to, by name (empty while not known).
+    std::string purchaseOwner();
     std::optional<world::ObjectKey> hoverKey_;
     uint64_t hoverSinceTicks_ = 0;
     const ObjectInfo* hoverInfo_ = nullptr;

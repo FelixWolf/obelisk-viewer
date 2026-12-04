@@ -47,6 +47,7 @@ add_executable(viewer
   TextLinks.cpp
   HudLayout.cpp
   Bindings.cpp
+  Purchases.cpp
   SavedLogins.cpp
   LegacyMaterialManager.cpp
   MaterialManager.cpp
