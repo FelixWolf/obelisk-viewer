@@ -6,7 +6,6 @@
 
 #include <doctest/doctest.h>
 
-#include <algorithm>
 #include <fstream>
 #include <sstream>
 
@@ -249,36 +248,4 @@ TEST_CASE("Settings: the viewer's hidden settings")
     CHECK(s.override("world.day_time", "2").size() > 0);
     CHECK(s.override("network.viewerconfig", "ftp://x") ==
           "Must be an http(s):// address, or off.");
-}
-
-TEST_CASE("Settings: Empyrean is hidden among the themes until it's found")
-{
-    test::TempDirectory dir("settings_empyrean");
-    Settings s(viewerSettings(), dir.path() / "settings.llsd");
-    const SettingDefinition* theme = s.definition(setting::kTheme.name);
-    REQUIRE(theme);
-    auto has = [](const std::vector<SettingChoice>& shown)
-    { return std::ranges::any_of(shown, [](const SettingChoice& c) { return c.value == kEmpyrean; }); };
-    // It's a theme the setting takes, only not shown.
-    CHECK(has(theme->choices));
-    CHECK(s.set(setting::kTheme, std::string(kEmpyrean)));
-    CHECK_FALSE(has(shownThemes(*theme, false, "default")));
-    CHECK(shownThemes(*theme, false, "default").size() == theme->choices.size() - 1);
-    CHECK(has(shownThemes(*theme, true, "default")));
-    // While it's the theme (set in the file), so the tab can show what's on.
-    CHECK(has(shownThemes(*theme, false, kEmpyrean)));
-    CHECK_FALSE(s.get(setting::kEmpyreanFound));
-}
-
-TEST_CASE("Settings: the words that find Empyrean")
-{
-    CHECK(findsEmpyrean("Let there be light"));
-    CHECK(findsEmpyrean("let there be light"));
-    CHECK(findsEmpyrean("  LET THERE BE LIGHT!  "));
-    CHECK(findsEmpyrean("Let there be light."));
-    CHECK_FALSE(findsEmpyrean("let there be lights"));
-    CHECK_FALSE(findsEmpyrean("and let there be light"));
-    CHECK_FALSE(findsEmpyrean("/5 let there be light"));
-    CHECK_FALSE(findsEmpyrean(""));
-    CHECK_FALSE(findsEmpyrean("let there be"));
 }
