@@ -109,9 +109,11 @@ OSC, RLV, crash reports, and OpenXR with HUDs on their own panels.
   outline, HUD panels
 - [x] HUDs: each on its own panel, placed and snapped by hand (to the
   main menu's edges, wrists, hands), hidden ones listed in the main menu
-- [ ] Full-screen HUDs (blindfolds, fades, screen effects): a HUD covering
+- [x] Full-screen HUDs (blindfolds, fades, screen effects): a HUD covering
   about 85% or more of the screen, whatever its attachment point, fixed
   to the head and stretched over the whole view instead of on a panel
+  (under the menus; title bars above the main menu; placed by hand, a
+  panel again)
 - Not touching with the hand (poking prims and panels with a fingertip):
   too easy to click things by accident
 
@@ -130,7 +132,7 @@ OSC, RLV, crash reports, and OpenXR with HUDs on their own panels.
 For 1.1:
 
 1. VR comfort: the vignette and seated mode (done).
-2. Full-screen HUDs.
+2. Full-screen HUDs (done).
 3. Teleporting to landmarks.
 4. Controller bindings (and key bindings).
 5. Pay and buy, last so they get the most testing (on Aditi first).

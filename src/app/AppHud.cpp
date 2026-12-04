@@ -77,6 +77,11 @@ constexpr float kHandAhead = 0.07f;
 // (seconds), then fades away over this long.
 constexpr double kBarLinger = 2.5;
 constexpr double kBarFade = 0.4;
+// A HUD with a prim covering this much of the screen (its bounds, on the
+// screen) is full-screen (a blindfold, a fade, a screen effect): over the
+// eyes, stretched to fill the view, unless it's been placed.
+constexpr float kFullScreenCover = 0.85f;
+
 // The size keys make a HUD this much bigger or smaller.
 constexpr float kSizeStep = 1.25f;
 // A controller's stick pushes or pulls what it drags this fast (m/s).
@@ -452,8 +457,11 @@ std::optional<uint16_t> App::hudSurfaceOf(const world::Object& root)
     }
     const HudPlace place = hudPlaceOf(hudKey(root));
     const bool dragged = hudDrag_ && hudDrag_->root == root.id;
-    if(!dragged && (place.attachment == HudAttachment::Never ||
-                    (place.attachment == HudAttachment::MainMenu && !hudBars_)))
+    // (one where new ones go, with the main menu while it's closed: drawn
+    // only if it's full-screen, which placeHud finds)
+    if(!dragged &&
+       (place.attachment == HudAttachment::Never ||
+        (place.attachment == HudAttachment::MainMenu && !hudBars_ && !hudUnplaced(hudKey(root)))))
     {
         return std::nullopt;
     }
@@ -471,6 +479,14 @@ std::optional<uint16_t> App::hudSurfaceOf(const world::Object& root)
         hudShown_.push_back(std::move(shown));
     }
     return it->second;
+}
+
+bool App::hudUnplaced(const Uuid& key) const
+{
+    const HudPlace place = hudPlaceOf(key);
+    HudPlace fresh;
+    fresh.attachment = hudDefault_;
+    return place.attachment != HudAttachment::Never && (place == fresh || place == HudPlace{});
 }
 
 void App::beginHuds()
@@ -626,8 +642,10 @@ void App::placeHud(render::Scene& scene)
     }
     hudHandScale_ = kHandScreenHeight / screen.extent().y;
 
-    // Each HUD's part of the screen: what it draws, cut off at the edges.
+    // Each HUD's part of the screen: what it draws, cut off at the edges;
+    // and how much of the screen its biggest face covers.
     std::vector<std::optional<render::HudSurface::Rect>> bounds(hudShown_.size());
+    std::vector<float> biggest(hudShown_.size(), 0.0f);
     for(const render::ObjectDraw& draw : scene.objects)
     {
         if(!draw.hud || draw.pickOnly || draw.hudSurface == 0 ||
@@ -636,6 +654,7 @@ void App::placeHud(render::Scene& scene)
             continue;
         }
         auto& b = bounds[draw.hudSurface - 1];
+        std::optional<render::HudSurface::Rect> face;
         for(int c = 0; c < 8; c++)
         {
             const glm::vec3 corner((c & 1) ? draw.mesh->boundsMax.x : draw.mesh->boundsMin.x,
@@ -649,8 +668,21 @@ void App::placeHud(render::Scene& scene)
             }
             b->min = glm::min(b->min, point);
             b->max = glm::max(b->max, point);
+            if(!face)
+            {
+                face = render::HudSurface::Rect{point, point};
+            }
+            face->min = glm::min(face->min, point);
+            face->max = glm::max(face->max, point);
         }
+        const glm::vec2 covered =
+            glm::max(glm::min(face->max, screen.max) - glm::max(face->min, screen.min), 0.0f);
+        float& most = biggest[draw.hudSurface - 1];
+        most = std::max(most, covered.x * covered.y);
     }
+    const float screenArea = screen.extent().x * screen.extent().y;
+    hud.eyesOverscan = vrOverscan_;
+    size_t fullScreens = 0; // their title bars, stacked above the main menu
 
     const double now = static_cast<double>(SDL_GetTicksNS()) * 1e-9;
     if(!hudBars_)
@@ -691,76 +723,127 @@ void App::placeHud(render::Scene& scene)
         }
         const glm::vec2 rootPoint((*rootFrame)[3].y, (*rootFrame)[3].z);
         const glm::vec2 offset = seen.center() - rootPoint;
-
-        // Its root's point in the scene: being dragged, where it's dragged;
-        // placed by hand, there relative to what it's attached to; else
-        // where its point puts it on that one's screen (in front, if that
-        // one isn't there), its size changed about its middle.
         const HudPlace& place = shown.place;
-        const std::optional<glm::mat4> anchor = hudAnchor(place.attachment);
-        float base = hudBaseScale(place.attachment);
-        glm::mat4 laidOn = hudFront_; // the screen it's laid out on
-        switch(anchor ? place.attachment : HudAttachment::Always)
-        {
-        case HudAttachment::MainMenu:
-            laidOn = menuScreen;
-            break;
-        case HudAttachment::LeftArm:
-            laidOn = *anchor * watchSlot(0);
-            break;
-        case HudAttachment::RightArm:
-            laidOn = *anchor * watchSlot(1);
-            break;
-        case HudAttachment::LeftHand:
-            laidOn = *anchor * handSlot(0);
-            break;
-        case HudAttachment::RightHand:
-            laidOn = *anchor * handSlot(1);
-            break;
-        default:
-            base = hudFrontScale_;
-            break;
-        }
-        float scale = base * place.size;
-        glm::mat4 frame(1.0f);
         const bool dragged = hudDrag_ && hudDrag_->root == shown.id;
-        if(dragged)
+        // The panel it's on (its title bar over it): its frame (its
+        // middle), how tall and wide (m).
+        glm::mat4 panel(1.0f);
+        float panelHeight = 0.0f;
+        float panelWidth = 0.0f;
+        bool barAlways = false;
+
+        if(!dragged && biggest[i] >= kFullScreenCover * screenArea && hudUnplaced(shown.key))
         {
-            frame = hudDrag_->frame;
-            scale = hudDrag_->scale;
-            hudDrag_->offset = offset;
-            hudDrag_->extent = seen.extent();
-        }
-        else if(place.attachment == HudAttachment::MainMenu && place.edge != HudEdge::None &&
-                hudMenu_)
-        {
-            // Against its edge (as big as it is now, the sides folded as
-            // they are now), its middle as far along as it was.
-            const float along =
-                place.edge == HudEdge::Below || place.edge == HudEdge::Above ? place.position.y
-                                                                             : place.position.z;
-            frame = *hudMenu_ *
-                    menuEdgeSlot(place.edge, hudMenuSize_ * 0.5f, seen.extent() * scale, along,
-                                 hudMenuFold_) *
-                    glm::translate(glm::mat4(1.0f), glm::vec3(0.0f, -offset * scale));
-        }
-        else if(place.posed() && anchor)
-        {
-            frame = *anchor * rigid(place.position, place.rotation);
+            // Full-screen: over the eyes, all of the screen (where it is on
+            // it counts). Its title bar while the main menu's open, above
+            // it (with any others'), always shown: it has no panel to point
+            // at. Picked up by it, it's a panel hanging from it.
+            surface.placement = render::HudSurface::Placement::Eyes;
+            surface.crop.reset();
+            if(!hudBars_ || !hudMenu_)
+            {
+                continue;
+            }
+            const float scale = hudMenuScale_;
+            panelHeight = screen.extent().y * scale;
+            const glm::vec3 menuUp = glm::vec3((*hudMenu_)[2]);
+            const glm::vec3 menuTop =
+                glm::vec3((*hudMenu_)[3]) + menuUp * (0.5f * hudMenuSize_.y + kMenuScreenGap);
+            const float metersPerPixel =
+                std::max(kBarMinMetersPerPixel,
+                         glm::distance(menuTop, camera.position) * kBarRadiansPerPixel);
+            const float stack = static_cast<float>(fullScreens++) * (kBarHeight + kBarGap);
+            panel = *hudMenu_;
+            panel[3] =
+                glm::vec4(menuTop + menuUp * (stack * metersPerPixel - 0.5f * panelHeight), 1.0f);
+            const glm::mat4 frame =
+                panel * glm::translate(glm::mat4(1.0f), glm::vec3(0.0f, -offset * scale));
+            shown.frame = frame;
+            shown.scale = scale;
+            shown.offset = offset;
+            shown.extent = seen.extent();
+            barAlways = true;
         }
         else
         {
-            frame = laidOn * glm::translate(glm::mat4(1.0f),
+            if(place.attachment == HudAttachment::MainMenu && !hudBars_)
+            {
+                continue; // (where new ones go, but not full-screen)
+            }
+
+            // Its root's point in the scene: being dragged, where it's dragged;
+            // placed by hand, there relative to what it's attached to; else
+            // where its point puts it on that one's screen (in front, if that
+            // one isn't there), its size changed about its middle.
+            const std::optional<glm::mat4> anchor = hudAnchor(place.attachment);
+            float base = hudBaseScale(place.attachment);
+            glm::mat4 laidOn = hudFront_; // the screen it's laid out on
+            switch(anchor ? place.attachment : HudAttachment::Always)
+            {
+            case HudAttachment::MainMenu:
+                laidOn = menuScreen;
+                break;
+            case HudAttachment::LeftArm:
+                laidOn = *anchor * watchSlot(0);
+                break;
+            case HudAttachment::RightArm:
+                laidOn = *anchor * watchSlot(1);
+                break;
+            case HudAttachment::LeftHand:
+                laidOn = *anchor * handSlot(0);
+                break;
+            case HudAttachment::RightHand:
+                laidOn = *anchor * handSlot(1);
+                break;
+            default:
+                base = hudFrontScale_;
+                break;
+            }
+            float scale = base * place.size;
+            glm::mat4 frame(1.0f);
+            if(dragged)
+            {
+                frame = hudDrag_->frame;
+                scale = hudDrag_->scale;
+                hudDrag_->offset = offset;
+                hudDrag_->extent = seen.extent();
+            }
+            else if(place.attachment == HudAttachment::MainMenu && place.edge != HudEdge::None &&
+                    hudMenu_)
+            {
+                // Against its edge (as big as it is now, the sides folded as
+                // they are now), its middle as far along as it was.
+                const float along = place.edge == HudEdge::Below || place.edge == HudEdge::Above
+                                        ? place.position.y
+                                        : place.position.z;
+                frame = *hudMenu_ *
+                        menuEdgeSlot(place.edge, hudMenuSize_ * 0.5f, seen.extent() * scale, along,
+                                     hudMenuFold_) *
+                        glm::translate(glm::mat4(1.0f), glm::vec3(0.0f, -offset * scale));
+            }
+            else if(place.posed() && anchor)
+            {
+                frame = *anchor * rigid(place.position, place.rotation);
+            }
+            else
+            {
+                frame =
+                    laidOn * glm::translate(glm::mat4(1.0f),
                                             glm::vec3(0.0f, seen.center() * base - offset * scale));
+            }
+            shown.frame = frame;
+            shown.scale = scale;
+            shown.offset = offset;
+            shown.extent = seen.extent();
+            surface.placement = render::HudSurface::Placement::World;
+            surface.crop = seen;
+            surface.panel =
+                frame * glm::translate(glm::mat4(1.0f), glm::vec3(0.0f, offset * scale));
+            surface.panelHeight = seen.extent().y * scale;
+            panel = surface.panel;
+            panelHeight = surface.panelHeight;
+            panelWidth = seen.extent().x * scale;
         }
-        shown.frame = frame;
-        shown.scale = scale;
-        shown.offset = offset;
-        shown.extent = seen.extent();
-        surface.placement = render::HudSurface::Placement::World;
-        surface.crop = seen;
-        surface.panel = frame * glm::translate(glm::mat4(1.0f), glm::vec3(0.0f, offset * scale));
-        surface.panelHeight = seen.extent().y * scale;
 
         if(!hudBars_)
         {
@@ -770,9 +853,9 @@ void App::placeHud(render::Scene& scene)
         // dragged), and a while after, fading away.
         const uint64_t id = gripId(shown.id);
         std::optional<glm::vec2> hovered; // where on its bar
-        bool pointed = dragged;
-        const glm::vec2 halfPanel = 0.5f * seen.extent() * scale;
-        const glm::mat4 toPanel = glm::inverse(surface.panel);
+        bool pointed = dragged || barAlways;
+        const glm::vec2 halfPanel = 0.5f * glm::vec2(panelWidth, panelHeight);
+        const glm::mat4 toPanel = glm::inverse(panel);
         for(int p = 0; p < VrControls::kPointers; p++)
         {
             if(const auto on = controls_.gripPointed(p); on && on->first == id)
@@ -808,8 +891,7 @@ void App::placeHud(render::Scene& scene)
             continue;
         }
         // Its title bar: over it, at least as wide; its name, then its keys.
-        const glm::vec3 panelTop =
-            glm::vec3(surface.panel[3]) + glm::vec3(surface.panel[2]) * (0.5f * surface.panelHeight);
+        const glm::vec3 panelTop = glm::vec3(panel[3]) + glm::vec3(panel[2]) * (0.5f * panelHeight);
         const float metersPerPixel = std::max(
             kBarMinMetersPerPixel, glm::distance(panelTop, camera.position) * kBarRadiansPerPixel);
         float keysWidth = 0.0f;
@@ -817,10 +899,10 @@ void App::placeHud(render::Scene& scene)
         {
             keysWidth += k.extent.x + kKeyGap;
         }
-        const float width = std::max({kBarMinWidth, keysWidth + kKeyGap + kNameMinWidth,
-                                      seen.extent().x * scale / metersPerPixel});
+        const float width = std::max(
+            {kBarMinWidth, keysWidth + kKeyGap + kNameMinWidth, panelWidth / metersPerPixel});
         render::Panel bar;
-        bar.frame = panelFrameOf(surface.panel);
+        bar.frame = panelFrameOf(panel);
         bar.frame[3] = glm::vec4(panelTop + glm::vec3(bar.frame[1]) *
                                                 ((kBarGap + 0.5f * kBarHeight) * metersPerPixel),
                                  1.0f);

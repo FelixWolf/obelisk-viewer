@@ -425,7 +425,9 @@ std::unique_ptr<App> App::create(const AppOptions& options, std::unique_ptr<Sett
     }
     if(vr)
     {
-        app->headset_ = xr::Headset::prepare(static_cast<float>(config.get(kVrOverscan) / 100.0));
+        app->vrOverscan_ =
+            std::clamp(static_cast<float>(config.get(kVrOverscan) / 100.0), 0.0f, 0.5f);
+        app->headset_ = xr::Headset::prepare(app->vrOverscan_);
         renderOptions.deviceProperties = [headset = app->headset_.get()](SDL_PropertiesID props)
         { headset->addDeviceProperties(props); };
     }

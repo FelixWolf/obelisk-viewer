@@ -318,6 +318,8 @@ private:
     };
     Vr vr_;
     std::optional<float> vrEyeHeight_; // vr.eye_height (nothing: measured)
+    // vr.overscan, as the headset was prepared with (a fraction a side).
+    float vrOverscan_ = 0.0f;
     // vr.position: seated, the wearer's height isn't measured as they go
     // (vrEyeHeight_, or unscaled).
     bool vrSeated_ = false;
@@ -1145,6 +1147,9 @@ private:
     // (nothing: back to the default), kept unless it's temporary.
     // By hudKey().
     HudPlace hudPlaceOf(const Uuid& key) const;
+    // Where new HUDs go (nothing kept for it, or reset), and not hidden: a
+    // full-screen one is over the eyes only then.
+    bool hudUnplaced(const Uuid& key) const;
     void setHudPlace(const Uuid& key, bool temporary, std::optional<HudPlace> place);
     // What a HUD's place is kept by: the inventory item it's worn from (an
     // attachment's own id changes each time it's rezzed: every login);

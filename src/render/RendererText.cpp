@@ -97,6 +97,7 @@ void Renderer::uploadLabels(SDL_GPUCommandBuffer* commands, const Scene& scene,
                             const glm::mat4& viewProjection, uint32_t width, uint32_t height)
 {
     labelVertices_ = 0;
+    labelPanelsFirst_ = 0;
     hudLabelFirst_.assign(scene.hud.surfaces.size(), 0);
     hudLabelCount_.assign(scene.hud.surfaces.size(), 0);
     labelImages_.clear();
@@ -695,6 +696,7 @@ void Renderer::uploadLabels(SDL_GPUCommandBuffer* commands, const Scene& scene,
             }
             if(list == &world)
             {
+                labelPanelsFirst_ = static_cast<uint32_t>(vertices.size());
                 complete = drawPanels() && complete;
                 labelVertices_ = static_cast<uint32_t>(vertices.size());
             }
@@ -752,13 +754,16 @@ void Renderer::uploadLabels(SDL_GPUCommandBuffer* commands, const Scene& scene,
 }
 
 void Renderer::drawLabels(SDL_GPUCommandBuffer* commands, SDL_GPUTexture* target, bool hud,
-                          size_t hudSurface)
+                          size_t hudSurface, LabelPart part)
 {
     if(hud && hudSurface >= hudLabelCount_.size())
     {
         return;
     }
-    const uint32_t count = hud ? hudLabelCount_[hudSurface] : labelVertices_;
+    // The view's: from the start, or its panels'; up to its end, or theirs.
+    const uint32_t from = hud || part != LabelPart::Panels ? 0 : labelPanelsFirst_;
+    const uint32_t to = hud || part != LabelPart::Labels ? labelVertices_ : labelPanelsFirst_;
+    const uint32_t count = hud ? hudLabelCount_[hudSurface] : to - from;
     if(count == 0 || !target || !glyphTexture_)
     {
         return;
@@ -788,13 +793,17 @@ void Renderer::drawLabels(SDL_GPUCommandBuffer* commands, SDL_GPUTexture* target
         SDL_BindGPUFragmentSamplers(pass, 0, &glyphs, 1);
         SDL_DrawGPUPrimitives(pass, end - first, 1, first, 0);
     };
-    const uint32_t start = hud ? hudLabelFirst_[hudSurface] : 0;
+    const uint32_t start = hud ? hudLabelFirst_[hudSurface] : from;
     uint32_t at = start;
     if(!hud)
     {
         // Panels' images (only among the view's), each in its place.
         for(const LabelImage& image : labelImages_)
         {
+            if(image.first < from || image.first + image.count > to)
+            {
+                continue;
+            }
             glyphRun(at, image.first);
             SDL_BindGPUGraphicsPipeline(pass, pipelines_->panelImage);
             const SDL_GPUTextureSamplerBinding binding = {image.texture, pipelines_->clampSampler};

@@ -346,7 +346,7 @@ bool Renderer::createPipelines()
     SDL_GPUShader* hudPbrFrag =
         createShader(device_, {kHudPbrFrag, SDL_GPU_SHADERSTAGE_FRAGMENT, 2, 0, 1}, "hud_pbr.frag");
     SDL_GPUShader* hudCompositeFrag = createShader(
-        device_, {kHudCompositeFrag, SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 0}, "hud_composite.frag");
+        device_, {kHudCompositeFrag, SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 1}, "hud_composite.frag");
     SDL_GPUShader* hudPanelVert =
         createShader(device_, {kHudPanelVert, SDL_GPU_SHADERSTAGE_VERTEX, 0, 1}, "hud_panel.vert");
     SDL_GPUShader* hudPanelFrag = createShader(
@@ -1429,9 +1429,37 @@ void Renderer::drawViews(SDL_GPUCommandBuffer* commands, const Scene& scene,
             drawLabels(commands, hudImages_[h].image, true, h);
         }
     }
-    // The HUDs over the view (each surface placed there) on `onto`.
-    auto compositeHuds = [&](SDL_GPUTexture* onto)
+    // Over the view on `onto`: its labels and panels, and the HUDs placed
+    // over it. Those over a headset's eyes go between the labels and the
+    // panels (the menus stay usable over a blindfold), stretched over what
+    // the display shows of the eye, not its overscan.
+    bool overEyes = false;
+    for(size_t h = 0; h < hudSurfaces; h++)
     {
+        overEyes =
+            overEyes || (hud[h] && scene.hud.surfaces[h].placement == HudSurface::Placement::Eyes);
+    }
+    const float overscan = std::clamp(scene.hud.eyesOverscan, 0.0f, 0.5f);
+    const float shown = 1.0f / (1.0f + 2.0f * overscan); // of the eye, across and up
+    const glm::vec4 eyeArea(overscan * shown, overscan * shown, shown, shown);
+    auto overView = [&](SDL_GPUTexture* onto)
+    {
+        if(overEyes)
+        {
+            drawLabels(commands, onto, false, 0, LabelPart::Labels);
+            for(size_t h = 0; h < hudSurfaces; h++)
+            {
+                if(hud[h] && scene.hud.surfaces[h].placement == HudSurface::Placement::Eyes)
+                {
+                    compositeHud(commands, onto, h, eyeArea);
+                }
+            }
+            drawLabels(commands, onto, false, 0, LabelPart::Panels);
+        }
+        else
+        {
+            drawLabels(commands, onto, false);
+        }
         for(size_t h = 0; h < hudSurfaces; h++)
         {
             if(hud[h] && scene.hud.surfaces[h].placement == HudSurface::Placement::Screen)
@@ -1765,8 +1793,7 @@ void Renderer::drawViews(SDL_GPUCommandBuffer* commands, const Scene& scene,
         drawTonemap(commands, target, light, scene.sight, glm::inverse(projection * view),
                     scene.resolutionDivisor, true);
         drawOutline(commands, scene, target, width, height, frameVs);
-        drawLabels(commands, target, false);
-        compositeHuds(target);
+        overView(target);
 
         if(v == 0 && screenshotRequested_)
         {
@@ -1801,8 +1828,7 @@ void Renderer::drawViews(SDL_GPUCommandBuffer* commands, const Scene& scene,
                 drawTonemap(commands, screenshotTexture_, light, scene.sight,
                             glm::inverse(projection * view), scene.resolutionDivisor, true);
                 drawOutline(commands, scene, screenshotTexture_, width, height, frameVs);
-                drawLabels(commands, screenshotTexture_, false);
-                compositeHuds(screenshotTexture_);
+                overView(screenshotTexture_);
                 // Read back at the frame's end (endFrame), after what's
                 // drawn over the window is drawn over it too.
                 screenshotDrawn_ = true;

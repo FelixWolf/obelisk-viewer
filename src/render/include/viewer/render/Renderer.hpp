@@ -330,7 +330,9 @@ private:
     // it's hidden); that image over `target`, or on its panel in the scene.
     bool drawHud(SDL_GPUCommandBuffer* commands, const Scene& scene, size_t surface,
                  bool drawsReady);
-    void compositeHud(SDL_GPUCommandBuffer* commands, SDL_GPUTexture* target, size_t surface);
+    // Over `area` of `target` (its corner and size, in texture coordinates).
+    void compositeHud(SDL_GPUCommandBuffer* commands, SDL_GPUTexture* target, size_t surface,
+                      const glm::vec4& area = glm::vec4(0.0f, 0.0f, 1.0f, 1.0f));
     void drawHudPanel(ScenePass& pass, const Hud& hud, size_t surface,
                       const glm::mat4& viewProjection);
 
@@ -367,8 +369,16 @@ private:
     // (depth tested against the view), or into the HUD image.
     void uploadLabels(SDL_GPUCommandBuffer* commands, const Scene& scene,
                       const glm::mat4& viewProjection, uint32_t width, uint32_t height);
+    // The view's: its labels, then its panels and pointer lines (all, or
+    // either part).
+    enum class LabelPart : uint8_t
+    {
+        All,
+        Labels,
+        Panels,
+    };
     void drawLabels(SDL_GPUCommandBuffer* commands, SDL_GPUTexture* target, bool hud,
-                    size_t hudSurface = 0);
+                    size_t hudSurface = 0, LabelPart part = LabelPart::All);
 
     // Water (RendererWater.cpp): this frame's squares up to the GPU; the
     // view so far copied for it to show through; drawn into a view.
@@ -570,6 +580,7 @@ private:
     SDL_GPUTransferBuffer* glyphTransfer_ = nullptr;
     FrameBuffer labelBuffer_;
     uint32_t labelVertices_ = 0;
+    uint32_t labelPanelsFirst_ = 0; // the view's panels', after its labels
     // Each HUD surface's, after the scene's: where they start, how many.
     std::vector<uint32_t> hudLabelFirst_;
     std::vector<uint32_t> hudLabelCount_;
