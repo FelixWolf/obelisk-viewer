@@ -140,6 +140,8 @@ struct TestOptions
     uint32_t stereoSize = 0;
     // --search KIND:TEXT: looked for in Explore's search once in the world.
     std::string search;
+    // --map-destination Region/X/Y/Z: as if a script showed it (llMapDestination).
+    std::string mapDestination;
     // --snapshot-camera [photo|stream|selfie]: the snapshot camera out from the
     // start (and a photo taken and saved with it, or the window its).
     bool snapshotCamera = false;
@@ -444,6 +446,10 @@ private:
     // until it's known.
     std::string agentLinkLabel(const Uuid& who, std::string_view verb);
     // A pick's Teleport (where: meters on the grid).
+    // llMapDestination (ScriptTeleportRequest): Explore's map opened on
+    // `region`'s place (meters in it), chosen, to teleport to if wanted.
+    void showMapDestination(const std::string& object, const std::string& region,
+                            const glm::dvec3& position);
     // (RLV: a pick, a landmark's kind; the map's, Location)
     void teleportToPick(const glm::dvec3& global, rlv::Teleport kind = rlv::Teleport::Landmark);
     void updateProfilePage();
@@ -764,6 +770,7 @@ private:
     bool streamAtStart_ = false; // --snapshot-camera stream
     bool selfieAtStart_ = false; // --snapshot-camera selfie
     std::string searchAtStart_;  // --search, until it's asked
+    std::string mapDestinationAtStart_; // --map-destination, until it's shown
     // The photo's pixels (once they're back), kept to save or upload.
     std::optional<image::MipLevel> photoPixels_;
     double developingSince_ = 0.0;

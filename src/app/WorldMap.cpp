@@ -270,11 +270,12 @@ bool sameName(std::string_view a, std::string_view b)
 
 } // namespace
 
-void WorldMap::choose(std::optional<glm::dvec2> global)
+void WorldMap::choose(std::optional<glm::dvec2> global, std::optional<double> height)
 {
-    if(chosen_ != global)
+    if(chosen_ != global || chosenHeight_ != height)
     {
         chosen_ = global;
+        chosenHeight_ = global ? height : std::nullopt;
         version_++;
     }
     // Its region's name, if it's not been asked for.
@@ -290,9 +291,10 @@ void WorldMap::choose(std::optional<glm::dvec2> global)
     }
 }
 
-void WorldMap::lookFor(std::string name)
+void WorldMap::lookFor(std::string name, std::optional<glm::dvec3> at)
 {
     lookingFor_ = std::move(name);
+    lookingAt_ = at;
     notFound_ = false;
     version_++;
 }
@@ -313,12 +315,16 @@ void WorldMap::mapBlocks(std::span<const Block> blocks)
         }
         if(!lookingFor_.empty() && sameName(block.name, lookingFor_))
         {
-            // Found: there, its middle chosen.
-            const glm::dvec2 middle((static_cast<double>(block.x) + 0.5) * MapView::kRegionWidth,
-                                    (static_cast<double>(block.y) + 0.5) * MapView::kRegionWidth);
-            view_.centreOn(middle);
+            // Found: there, its middle (or the place in it) chosen.
+            const glm::dvec2 corner(static_cast<double>(block.x) * MapView::kRegionWidth,
+                                    static_cast<double>(block.y) * MapView::kRegionWidth);
+            const glm::dvec2 spot = corner + (lookingAt_ ? glm::dvec2(*lookingAt_)
+                                                         : glm::dvec2(MapView::kRegionWidth * 0.5));
+            view_.centreOn(spot);
             view_.setRegionPixels(std::max(view_.regionPixels(), 128.0f));
-            chosen_ = middle;
+            chosen_ = spot;
+            chosenHeight_ = lookingAt_ ? std::optional(lookingAt_->z) : std::nullopt;
+            lookingAt_.reset();
             lookingFor_.clear();
             notFound_ = false;
             version_++;

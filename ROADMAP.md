@@ -46,8 +46,8 @@ OSC, RLV, crash reports, and OpenXR with HUDs on their own panels.
   or vertical, field of view, a timer; photos saved as PNG or uploaded
   (asked first: L$10, powers of two up to 2048); the window as its view,
   to stream (also with the headset off)
-- [ ] Script dialogs: `llDialog`, `llTextBox`, permission requests,
-  `llLoadURL`, `llMapDestination` (all done but `llMapDestination`)
+- [x] Script dialogs: `llDialog`, `llTextBox`, permission requests,
+  `llLoadURL`, `llMapDestination` (the map opened on the place)
 - [x] ★ Radial menu, the same on desktop and in VR
 - [x] Teleport UI: map, search, landmarks, home, a minimap (home, the
   Destination Guide, Home's map of our region and its neighbours,

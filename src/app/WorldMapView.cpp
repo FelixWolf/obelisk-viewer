@@ -170,8 +170,9 @@ void WorldMapView::bind(Rml::DataModelConstructor& model)
        {
            if(const auto& chosen = map_->chosen(); chosen && canTeleport_)
            {
-               // On the ground, wherever that is (the region finds it).
-               teleport_ = glm::dvec3(chosen->x, chosen->y, 0.0);
+               // At its height if it has one (a script's), else on the
+               // ground, wherever that is (the region finds it).
+               teleport_ = glm::dvec3(chosen->x, chosen->y, map_->chosenHeight().value_or(0.0));
            }
        });
     on("mapClear", [this](Rml::Event&) { map_->choose(std::nullopt); });
