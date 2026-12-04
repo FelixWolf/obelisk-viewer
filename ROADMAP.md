@@ -6,7 +6,7 @@ building tools are out of scope. Desktop and VR should work alike (the
 same interactions in both). Items marked ★ were asked for directly;
 checked items are done.
 
-As of November 2026 the viewer has: login, movement and camera,
+1.0.0 was released on 2 December 2026. As of then the viewer has: login, movement and camera,
 teleports and region crossings, avatars (appearance, animation, attachments,
 rigged mesh), prims, sculpts and mesh, legacy and PBR materials, local
 lights and projectors, sun shadows, reflection probes, the windlight sky
@@ -16,13 +16,16 @@ touching with a hover outline and touch text, floating text, name tags,
 chat bubbles, texture animation, glow, flexible prims, IK for our
 avatar's head and hand (desktop) and others' look-at and point-at, and
 first person (desktop), sitting, chat and IM, voice nearby, sound and
-media, inventory and outfits, and OpenXR.
+media (web pages on prims on Linux and Windows), inventory and outfits,
+OSC, RLV, crash reports, and OpenXR with HUDs on their own panels.
 
 ## Avatars and animation
 
 - [ ] Sitting and standing (done: sitting by click or the radial menu,
   the sit response, seated avatars on their seats, standing up; left: the
-  scripted seated camera, llSetCameraEyeOffset and llSetCameraAtOffset)
+  scripted seated camera, llSetCameraEyeOffset and llSetCameraAtOffset,
+  for the desktop only: a camera moved by scripts is disorienting in a
+  headset. Low priority)
 - [x] Complexity limits and "jelly dolls" for crowded places (done: the
   official viewer's complexity, a limit and friends modes in Settings,
   per-person choices on the People tab, reports to and from regions),
@@ -33,14 +36,22 @@ media, inventory and outfits, and OpenXR.
 
 - [ ] Click actions besides touch and sit: pay, buy, open, play media (touch,
   sit, the hover outline with touch text, clicking HUDs, and the radial
-  menu's touch and sit, the click's first, are done)
+  menu's touch and sit, the click's first, are done). Pay and buy move
+  real money, so they must be right: a confirmation showing the amount,
+  who is paid (the owner by name, not the object's name) and our
+  balance; the amounts the object offers; no confirming by a stray
+  trigger pull; tested on Aditi before Agni
+- [ ] Hand-held snapshot camera, in VR and on the desktop: the photo
+  rendered once, at full size, on the frame the shutter is pressed, then
+  shown on the camera's screen; saved or uploaded. Maybe later a small
+  viewfinder (~256 px, a few times a second) while it's held
 - [ ] Script dialogs: `llDialog`, `llTextBox`, permission requests,
   `llLoadURL`, `llMapDestination` (all done but `llMapDestination`)
 - [x] ★ Radial menu, the same on desktop and in VR
 - [ ] Teleport UI: map, search, landmarks, home; maybe a minimap (done:
   home, the Destination Guide, Home's map of our region and its
-  neighbours; left: a world map, search, teleporting to landmarks, a
-  minimap)
+  neighbours; left: teleporting to landmarks from the inventory, search,
+  a world map, a minimap)
 
 ## Communication
 
@@ -78,30 +89,56 @@ media, inventory and outfits, and OpenXR.
 - [x] ★ Login screen: an island with trees, and Second Life grid stats
 - [ ] Settings in a config file instead of hard-coded parameters (done:
   settings.llsd beside accounts.llsd, defined in ViewerSettings.cpp, on the
-  main menu's Settings tab), and key bindings (left: key bindings)
+  main menu's Settings tab), and key and controller bindings (left: key
+  and controller bindings)
 
 ## VR
 
-- [ ] OpenXR: stereo rendering, controllers, locomotion (smooth and
-  teleport), comfort options (done: stereo with the head tracked from the
-  avatar's eyes, controllers, smooth walking, snap or smooth turning;
-  left: teleport locomotion and other comfort options)
+- [ ] OpenXR: stereo rendering, controllers, locomotion, comfort options
+  (done: stereo with the head tracked from the avatar's eyes,
+  controllers, smooth walking, snap or smooth turning with a snap angle;
+  left: a vignette, darkening the edges of the view while moving or
+  turning (off, light, strong), and a seated mode with height
+  calibration)
+- Not teleport locomotion: real teleports would run into the region's
+  teleports-per-minute limit. If smooth walking makes people sick, an
+  alternative: point at a spot and the avatar walks there by itself (we
+  hold the movement controls, like the official viewer's autopilot),
+  with the view faded out on the way
 - [x] Built from the items above: radial menu, VR keyboard, IK, hover
   outline, HUD panels
+- [x] HUDs: each on its own panel, placed and snapped by hand (to the
+  main menu's edges, wrists, hands), hidden ones listed in the main menu
+- [ ] Full-screen HUDs (blindfolds, fades, screen effects): a HUD covering
+  about 85% or more of the screen, whatever its attachment point, fixed
+  to the head and stretched over the whole view instead of on a panel
+- Not touching with the hand (poking prims and panels with a fingertip):
+  too easy to click things by accident
 
 ## Platform
 
 - [ ] Shaders beyond SPIR-V (Metal, D3D12), if macOS or Windows-native
   rendering matters
-- [ ] Crash logging (the log is unbuffered and the last run's kept as
-  .old.log; no crash reports or minidumps)
+- [x] Crash reports: the launcher watches the viewer and, only if asked,
+  sends a text report with the log, symbolized by viewerconfig (Linux and
+  Windows)
+- [ ] Minidumps, for crashes our handler can't report (stack overflows,
+  heap corruption). Only if reports come in empty or garbled
 
 ## Suggested order
 
-1. The config file and the UI foundation: every user-facing item depends
-   on them.
-2. Touch and click, hover outlines, script dialogs and chat: what makes
-   the viewer usable day to day.
-3. First person and IK, then OpenXR, so desktop and VR grow together.
-4. The rendering items (glow, flexiprims, particles, texture animation)
-   fit in anywhere: they're mostly self-contained.
+For 1.1:
+
+1. VR comfort: the vignette and seated mode.
+2. Full-screen HUDs.
+3. Teleporting to landmarks.
+4. Controller bindings (and key bindings).
+5. Pay and buy, last so they get the most testing (on Aditi first).
+
+After 1.1:
+
+- The snapshot camera, as the next release's main feature.
+- Search, then a world map.
+- Group, ad-hoc and private voice calls; UI sounds.
+- Low priority: the scripted seated camera (desktop only), minidumps,
+  native Metal or D3D12 shaders.
