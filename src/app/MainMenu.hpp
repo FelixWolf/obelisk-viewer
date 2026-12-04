@@ -135,6 +135,7 @@ public:
         const Friends* friends = nullptr;
         const Nearby* nearby = nullptr;
         PeopleView::Names names;
+        const Search* peopleFound = nullptr; // People, Search's
         std::optional<glm::dvec3> here;
         // Profiles (ours on the Profile tab).
         const AvatarProfiles* profiles = nullptr;

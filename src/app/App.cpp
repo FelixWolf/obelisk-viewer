@@ -112,7 +112,7 @@ void printUsage()
         "[--teleport LOCATION] [--walk DEGREES] [--pointer X,Y] [--point-at UUID] "
         "[--click-at SECONDS] [--say TEXT] [--say-at SECONDS] [--dump-avatar NAME|self|UUID] "
         "[--dump-at SECONDS] [--front-view] [--stereo-benchmark [SIZE]] [--snapshot-camera "
-        "[photo|stream|selfie]] [--search places|events|groups:TEXT] "
+        "[photo|stream|selfie]] [--search places|events|groups|people:TEXT] "
         "[--without shadows,lights,probes,glow,exposure,clusters,particles,water] "
         "[--crash segv|abort|throw]");
 #endif
@@ -743,6 +743,8 @@ std::unique_ptr<App> App::create(const AppOptions& options, std::unique_ptr<Sett
         app->destinations_ = std::make_unique<Destinations>(*app->http_, *app->jobs_, *app->gui_);
         app->regionMap_ = std::make_unique<RegionMap>(*app->http_, *app->jobs_, *app->gui_);
         app->worldMap_ = std::make_unique<WorldMap>(*app->http_, *app->jobs_, *app->gui_);
+        app->minimapMap_ = std::make_unique<WorldMap>(*app->http_, *app->jobs_, *app->gui_);
+        app->minimapPage_ = MinimapPage::create(*app->gui_);
         app->mainMenu_ = MainMenu::create(*app->gui_, *app->destinations_, app->population_,
                                           *app->inventoryBrowser_, *app->settings_);
         if(app->mainMenu_)
@@ -777,6 +779,10 @@ std::unique_ptr<App> App::create(const AppOptions& options, std::unique_ptr<Sett
                 if(tab.substr(0, slash) == "explore")
                 {
                     app->mainMenu_->showExplore(std::string(tab.substr(slash + 1)));
+                }
+                else if(tab.substr(0, slash) == "people")
+                {
+                    app->mainMenu_->people().showList(std::string(tab.substr(slash + 1)));
                 }
                 else
                 {
@@ -2548,6 +2554,10 @@ int App::run()
                 {
                     cameraPage_->render(frame->commands);
                 }
+                if(minimapShown_)
+                {
+                    minimapPage_->render(frame->commands);
+                }
                 if(h.render)
                 {
                     renderer_->drawEyes(*frame, scene_, eyeCameras_, h.width, h.height);
@@ -2617,6 +2627,10 @@ int App::run()
             {
                 cameraPage_->render(frame->commands);
             }
+            if(minimapShown_)
+            {
+                minimapPage_->render(frame->commands);
+            }
             if(stereoSize_ > 0)
             {
                 renderer_->drawStereo(*frame, scene_, stereoSize_, 0.064f);
@@ -2666,6 +2680,11 @@ int App::run()
             if(dialogOverWindow())
             {
                 drawOver(dialogPage_->surface(), dialogRect());
+            }
+            // The minimap, in the top left.
+            if(minimapShown_ && !loginScreenShown())
+            {
+                drawOver(minimapPage_->surface(), minimapRect());
             }
             // The snapshot camera's page, in the bottom right.
             if(cameraOverWindow())
@@ -2851,15 +2870,26 @@ void App::updateSession()
             {
                 const size_t colon = searchAtStart_.find(':');
                 const auto kind = Search::kindFrom(searchAtStart_.substr(0, colon));
-                directory_.find(kind.value_or(Search::Kind::Places),
-                                colon == std::string::npos ? std::string()
-                                                           : searchAtStart_.substr(colon + 1),
-                                maturityPreference(*session_->login()),
-                                static_cast<double>(SDL_GetTicksNS()) * 1e-9);
+                Search& target = kind == Search::Kind::People ? peopleSearch_ : directory_;
+                target.find(kind.value_or(Search::Kind::Places),
+                            colon == std::string::npos ? std::string()
+                                                       : searchAtStart_.substr(colon + 1),
+                            maturityPreference(*session_->login()),
+                            static_cast<double>(SDL_GetTicksNS()) * 1e-9);
                 searchAtStart_.clear();
             }
             // Explore's search: what to look for, what's chosen, groups
             // to join.
+            // People, Search: a name looked for.
+            if(const auto name = mainMenu_->people().takeSearch())
+            {
+                peopleSearch_.find(Search::Kind::People, *name, "g", callNow());
+            }
+            if(const auto query = peopleSearch_.takeQuery())
+            {
+                peopleSearch_.sent(
+                    session_->searchDirectory(query->text, query->flags, query->start));
+            }
             if(const auto query = directory_.takeQuery())
             {
                 directory_.sent(
@@ -2880,6 +2910,8 @@ void App::updateSession()
                 case Search::Kind::Groups:
                     session_->requestGroupProfile(details->id);
                     break;
+                case Search::Kind::People:
+                    break; // (their card's)
                 }
             }
             if(const auto join = mainMenu_->search().takeJoin())
@@ -3306,6 +3338,19 @@ void App::updateSession()
                                     protocol::toString(r.Date), r.UnixTime});
                 }
                 directory_.events(reply->QueryData.QueryID, rows);
+            }
+        }
+        else if(m.event.is<protocol::msg::DirPeopleReply>())
+        {
+            if(const auto reply = m.event.decode<protocol::msg::DirPeopleReply>())
+            {
+                std::vector<Search::PersonRow> rows;
+                for(const auto& r : reply->QueryReplies)
+                {
+                    rows.push_back({r.AgentID, protocol::toString(r.FirstName),
+                                    protocol::toString(r.LastName), r.Online});
+                }
+                peopleSearch_.people(reply->QueryData.QueryID, rows);
             }
         }
         else if(m.event.is<protocol::msg::DirGroupsReply>())
@@ -4123,7 +4168,12 @@ void App::endSession()
     {
         worldMap_->clear();
     }
+    if(minimapMap_)
+    {
+        minimapMap_->clear();
+    }
     directory_ = Search{};
+    peopleSearch_ = Search{};
     if(regionMap_)
     {
         regionMap_->clear();
@@ -5223,6 +5273,16 @@ MenuItem App::radialMenu()
             .named([this]
                    { return std::string(snapshot_.isOpen() ? "Put camera away" : "Camera"); })
             .when([this] { return cameraPage_ != nullptr; }),
+        MenuItem::run("Minimap", [this]
+                      { settings_->set(setting::kMinimap, !settings_->get(setting::kMinimap)); })
+            .named(
+                [this]
+                {
+                    return std::string(settings_->get(setting::kMinimap) ? "Minimap: on"
+                                                                         : "Minimap: off");
+                })
+            .when([this] { return minimapPage_ != nullptr; })
+            .staying(),
         MenuItem::run("Microphone", [this] { setMicrophone(!voice_->talking()); })
             .named([this] { return voiceText(); })
             .when([this] { return voice_->state() == voice::VoiceClient::State::Connected; })
@@ -7405,6 +7465,11 @@ void App::updateMainMenu()
     status.friends = &friends_;
     status.nearby = &nearby_;
     status.names = [this](const Uuid& id) { return avatarNames_->get(id); };
+    if(session_ && session_->login())
+    {
+        peopleSearch_.update(callNow());
+        status.peopleFound = &peopleSearch_;
+    }
     status.profiles = profiles_.get();
     status.rendering = [this](const Uuid& id) -> std::optional<PeopleView::Rendering>
     {
@@ -7851,6 +7916,7 @@ void App::updateControls(render::Scene& scene)
         {
             const xr::HeadsetFrame::Hand& hand = headsetFrame_->hands[h];
             VrControls::Pointer& p = input.pointers[h];
+            vrHandTracked_[h] = hand.tracked;
             if(!hand.tracked)
             {
                 vrTrigger_[h] = false;
@@ -8058,6 +8124,28 @@ void App::updateControls(render::Scene& scene)
     }
     controls_.addTo(scene, headset, worldHits);
     scene.panels.insert(scene.panels.end(), cameraPanels_.begin(), cameraPanels_.end());
+    // The minimap on the wrist of the hand that walks, as a watch: on the
+    // back of the hand, its top toward the fingers.
+    // (only while that controller's tracked: its last pose would hang there)
+    if(minimapShown_ && headset && vrHandTracked_[controllerBindings_.offHand()])
+    {
+        if(const auto& hand = vrHandPoses_[controllerBindings_.offHand()])
+        {
+            const glm::vec3 forward = hand->forward();
+            const glm::vec3 up = hand->up();
+            glm::mat4 frame(1.0f);
+            frame[0] = glm::vec4(glm::normalize(glm::cross(forward, up)), 0.0f);
+            frame[1] = glm::vec4(forward, 0.0f);
+            frame[2] = glm::vec4(up, 0.0f);
+            frame[3] = glm::vec4(hand->position - forward * 0.07f + up * 0.04f, 1.0f);
+            render::Panel watch;
+            watch.frame = frame;
+            watch.size = glm::vec2(MinimapPage::kSize);
+            watch.metersPerPixel = MinimapPage::kMetersPerPixel;
+            watch.image = minimapPage_->surface().texture();
+            scene.panels.push_back(std::move(watch));
+        }
+    }
 }
 
 bool App::clickSits(const PointerController::Hover& hover) const
@@ -9312,6 +9400,7 @@ void App::drawUi()
     updateScriptDialogs();
     updateProfilePage();
     updateCamera();
+    updateMinimap();
     if(boards_ && homeShown())
     {
         boards_->setHeadset(headset_ && headset_->running());

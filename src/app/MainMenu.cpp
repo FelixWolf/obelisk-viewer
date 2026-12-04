@@ -1443,7 +1443,7 @@ void MainMenu::update(const Status& status)
     if(tab_ == "people" && status.friends && status.nearby && status.names)
     {
         people_.update(*status.friends, *status.nearby, status.names, status.here,
-                       status.voiceStatus, status.rendering);
+                       status.voiceStatus, status.rendering, status.peopleFound);
     }
     if(tab_ == "profile")
     {

@@ -1126,3 +1126,7 @@ input.field.invalid, input.field.invalid:focus { border-color: var(--poor); }
 .search-join { font-size: 15dp; color: var(--text-warm); margin: 8dp 0; }
 .search .place-page { flex: 1; overflow-y: auto; }
 .search .place-side .teleport { margin-top: 8dp; }
+
+/* People, Search: the name to look for over the list. */
+.people-find { display: flex; flex-direction: row; align-items: center; margin-bottom: 8dp; }
+.people-find .field { flex: 1; margin: 0 8dp 0 0; }

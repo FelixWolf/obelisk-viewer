@@ -1,0 +1,27 @@
+<rml>
+<head>
+    <title>Minimap</title>
+    <link type="text/rcss" href="theme.rcss"/>
+    <link type="text/rcss" href="themes.rcss"/>
+    <link type="text/rcss" href="minimap.rcss"/>
+</head>
+<body>
+<div class="mini" data-model="minimap">
+    <!-- The map round us, turned so the way we face is up (north marked
+         at its edge); those around as dots; us in the middle. -->
+    <div class="disc">
+        <div class="layer" data-style-transform="turn">
+            <div class="tile" data-for="t : tiles"
+                 data-style-left="t.left" data-style-top="t.top"
+                 data-style-width="t.size" data-style-height="t.size"
+                 data-style-decorator="'image(' + t.image + ')'"></div>
+            <div class="dot" data-for="d : dots" data-class-friend="d.isFriend"
+                 data-style-left="d.left" data-style-top="d.top"></div>
+            <div class="north">N</div>
+        </div>
+        <div class="self"></div>
+    </div>
+    <div class="mini-rim"></div>
+</div>
+</body>
+</rml>

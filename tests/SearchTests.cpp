@@ -131,3 +131,22 @@ TEST_CASE("Search: one chosen, in full")
     CHECK(s.details()->fee == 50);
     CHECK_FALSE(s.details()->global);
 }
+
+TEST_CASE("Search: people, by name")
+{
+    Search s;
+    REQUIRE(s.find(Search::Kind::People, "coyote", "g", 0.0));
+    const auto q = s.takeQuery();
+    REQUIRE(q);
+    CHECK(q->flags == 1u); // DFQ_PEOPLE alone
+    const Uuid query = Uuid::random();
+    s.sent(query);
+    const Uuid a = Uuid::random();
+    const Uuid b = Uuid::random();
+    s.people(query, {{a, "coyote", "Resident", true}, {b, "Coyote", "Enthusiast", false}});
+    REQUIRE(s.results().size() == 2);
+    CHECK(s.results()[0].name == "coyote"); // a username alone
+    CHECK(s.results()[0].detail == "Online");
+    CHECK(s.results()[1].name == "Coyote Enthusiast");
+    CHECK(s.ids() == std::vector<Uuid>{a, b});
+}

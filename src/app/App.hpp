@@ -28,6 +28,7 @@
 #include "MaterialManager.hpp"
 #include "MediaManager.hpp"
 #include "MicrophoneList.hpp"
+#include "MinimapPage.hpp"
 #include "MusicStream.hpp"
 #include "ObjectMedia.hpp"
 #include "ObjectProperties.hpp"
@@ -520,7 +521,8 @@ private:
     std::unique_ptr<Destinations> destinations_; // the main menu's (it goes after this)
     std::unique_ptr<RegionMap> regionMap_;
     std::unique_ptr<WorldMap> worldMap_; // Explore's
-    Search directory_;                   // Explore's search       // the main menu's map (likewise)
+    Search directory_;                   // Explore's search
+    Search peopleSearch_;                // People, Search's       // the main menu's map (likewise)
     // viewerconfig (news, grid status, the home scene, flags), and the
     // lobby's boards showing its news and status.
     std::unique_ptr<ViewerConfig> viewerConfig_;
@@ -746,6 +748,13 @@ private:
     // right on the desktop), uploads, and what it costs to upload.
     SnapshotCamera snapshot_;
     std::unique_ptr<CameraPage> cameraPage_;
+    // The minimap (MinimapPage), its own map's tiles, and whether it's
+    // shown this frame (in the world, turned on, RLV letting it).
+    std::unique_ptr<MinimapPage> minimapPage_;
+    std::unique_ptr<WorldMap> minimapMap_;
+    bool minimapShown_ = false;
+    void updateMinimap();
+    glm::vec4 minimapRect() const;
     std::unique_ptr<PhotoUpload> photoUpload_;
     bool cameraPressed_ = false; // the mouse's button went down on its page
     int32_t uploadPrice_ = 10;   // EconomyData's PriceUpload
@@ -769,6 +778,7 @@ private:
     // dragging it, while one does.
     std::array<std::optional<SnapshotCamera::Pose>, 2> vrHandPoses_{};
     std::optional<SnapshotCamera::Pose> mousePose_; // the mouse's ray, pointing at pages
+    std::array<bool, 2> vrHandTracked_{};           // each controller, this frame
     std::optional<int> cameraDrag_;
     bool cameraOpening_ = false;                             // to be taken out (placeCamera)
     std::optional<SnapshotCamera::Placement> cameraPlacing_; // to be put there (placeCamera)
