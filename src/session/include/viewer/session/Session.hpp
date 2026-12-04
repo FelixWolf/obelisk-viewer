@@ -282,6 +282,9 @@ public:
     std::optional<int32_t> balance() const { return balance_; }
     // Asks for it again (MoneyBalanceReply).
     void requestBalance();
+    // The grid's prices (EconomyData: what an upload costs), from the
+    // main region.
+    void requestEconomy();
 
     // Paying and buying. Their answers come with the region's messages
     // (drainRegionMessages): PayPriceReply; MoneyBalanceReply with the

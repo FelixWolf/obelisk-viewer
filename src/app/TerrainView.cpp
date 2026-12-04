@@ -223,9 +223,9 @@ void TerrainView::addTo(render::Scene& scene, uint64_t originHandle,
         constexpr float kWidth = static_cast<float>(world::kRegionWidth);
         // Out of view, hills may still shade what's in view, and reflection
         // probes see all around.
-        const bool inView =
-            scene.frustum.containsBox(offset + glm::vec3(0.0f, 0.0f, region.minHeight),
-                                      offset + glm::vec3(kWidth, kWidth, region.maxHeight));
+        const glm::vec3 low = offset + glm::vec3(0.0f, 0.0f, region.minHeight);
+        const glm::vec3 high = offset + glm::vec3(kWidth, kWidth, region.maxHeight);
+        const bool inView = scene.frustum.containsBox(low, high) || scene.inSnapshot(low, high);
         scene.terrain.push_back(
             {&region.mesh, glm::translate(glm::mat4(1.0f), offset), materialFor(handle), !inView});
     }

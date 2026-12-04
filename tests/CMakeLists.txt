@@ -22,6 +22,7 @@ add_executable(viewer_tests
   VrControlsTests.cpp
   BindingsTests.cpp
   PurchasesTests.cpp
+  SnapshotCameraTests.cpp
   CircuitTests.cpp
   DestinationsTests.cpp
   GridPopulationTests.cpp
@@ -104,6 +105,8 @@ add_executable(viewer_tests
   ${PROJECT_SOURCE_DIR}/src/app/HudLayout.cpp
   ${PROJECT_SOURCE_DIR}/src/app/Bindings.cpp
   ${PROJECT_SOURCE_DIR}/src/app/Purchases.cpp
+  ${PROJECT_SOURCE_DIR}/src/app/SnapshotCamera.cpp
+  ${PROJECT_SOURCE_DIR}/src/app/PhotoUpload.cpp
   ${PROJECT_SOURCE_DIR}/src/app/CrashReport.cpp
   ${PROJECT_SOURCE_DIR}/src/app/Programs.cpp
   ${PROJECT_SOURCE_DIR}/src/app/SavedLogins.cpp

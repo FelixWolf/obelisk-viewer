@@ -101,6 +101,18 @@ inline constexpr SettingKey<double> kVrViewOffsetZ{"vr.view_offset_z"};
 // they're laid out on (pixels; cut off at its edges, as on a monitor that
 // size). The panel in front this far ahead and this tall (m).
 inline constexpr SettingKey<std::string> kVrHudDefault{"vr.hud_default"};
+// The snapshot camera (SnapshotCamera): lines ("720" .. "4320"),
+// "landscape" or "portrait", frames a second ("1", "5" .. "30"), degrees
+// across its short side, the timer (seconds, "0": none), where it is
+// ("world", "avatar") and where photos are saved (empty:
+// the platform's pictures folder's Obelisk Viewer).
+inline constexpr SettingKey<std::string> kCameraResolution{"camera.resolution"};
+inline constexpr SettingKey<std::string> kCameraOrientation{"camera.orientation"};
+inline constexpr SettingKey<std::string> kCameraRate{"camera.rate"};
+inline constexpr SettingKey<double> kCameraFov{"camera.fov"};
+inline constexpr SettingKey<std::string> kCameraTimer{"camera.timer"};
+inline constexpr SettingKey<std::string> kCameraPlacement{"camera.placement"};
+inline constexpr SettingKey<std::string> kCameraFolder{"camera.folder"};
 inline constexpr SettingKey<int32_t> kVrHudScreenWidth{"vr.hud_screen_width"};
 inline constexpr SettingKey<int32_t> kVrHudScreenHeight{"vr.hud_screen_height"};
 inline constexpr SettingKey<double> kVrHudDistance{"vr.hud_distance"};

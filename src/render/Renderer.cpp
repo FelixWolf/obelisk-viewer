@@ -96,6 +96,7 @@ Renderer::~Renderer()
             SDL_ReleaseGPUTransferBuffer(device_, slot.transfer);
         }
     }
+    releaseSnapshot();
     // Everything created on the device goes before the device itself.
     pipelines_.reset();
     emptyStorage_.reset();
@@ -391,7 +392,7 @@ void Renderer::endFrame()
         SDL_EndGPUCopyPass(copy);
         screenshotPending_ = true;
     }
-    if(screenshotPending_ || pickSubmitted_ || occlusionSlot_ >= 0)
+    if(screenshotPending_ || pickSubmitted_ || occlusionSlot_ >= 0 || photoSubmitted_)
     {
         // A pick and the occlusion map are read once this frame is done
         // (pollFrames); a screenshot (rare) simply waits for it.
@@ -402,10 +403,11 @@ void Renderer::endFrame()
             SDL_WaitForGPUFences(device_, true, &fence, 1);
             finishScreenshot();
         }
-        if(fence && (pickSubmitted_ || occlusionSlot_ >= 0))
+        if(fence && (pickSubmitted_ || occlusionSlot_ >= 0 || photoSubmitted_))
         {
-            inFlight_.push_back({fence, pickSubmitted_, occlusionSlot_});
+            inFlight_.push_back({fence, pickSubmitted_, occlusionSlot_, photoSubmitted_});
             pickInFlight_ = pickInFlight_ || pickSubmitted_;
+            photoInFlight_ = photoInFlight_ || photoSubmitted_;
         }
         else
         {
@@ -420,6 +422,7 @@ void Renderer::endFrame()
         }
         screenshotPending_ = false;
         pickSubmitted_ = false;
+        photoSubmitted_ = false;
         occlusionSlot_ = -1;
         meshPool_->endFrame();
         return;

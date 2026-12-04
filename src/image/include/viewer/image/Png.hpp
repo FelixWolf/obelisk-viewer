@@ -7,8 +7,8 @@
 namespace viewer::image
 {
 
-// Writes RGBA8 pixels as a PNG (uncompressed deflate blocks: simple, large;
-// meant for screenshots and debugging). Returns false on I/O failure.
-bool writePng(const std::filesystem::path& path, const MipLevel& rgba);
+// Writes RGBA8 pixels as a PNG (compressed), with their alpha or (`alpha`
+// false) without: RGB. Returns false on I/O failure.
+bool writePng(const std::filesystem::path& path, const MipLevel& rgba, bool alpha = true);
 
 } // namespace viewer::image

@@ -153,6 +153,12 @@ struct ObjectDraw
     // Not drawn into shadow maps (a shadowOnly draw casts its shadow
     // instead: our avatar in first person, its head shrunk in view only).
     bool castsShadow = true;
+    // The snapshot camera (Scene::snapshot) sees our avatar whole in first
+    // person: it draws a shadowOnly draw that's this (the whole avatar,
+    // what's worn at the eyes), and not one that's firstPersonShrunk (the
+    // avatar with its head shrunk, as the view sees it).
+    bool cameraSees = false;
+    bool firstPersonShrunk = false;
     // A HUD attachment: in HUD space (render::Hud), drawn only into its
     // surface's HUD image.
     bool hud = false;
@@ -620,6 +626,19 @@ struct SightLimit
     glm::vec3 color{0.0f}; // as displayed (sRGB)
 };
 
+// The snapshot camera's view (Scene::snapshot): drawn after the view's
+// into an image of its own (Renderer::snapshotImage), without what's drawn
+// over the view (labels, panels, HUDs, outlines), at its own size.
+struct SnapshotView
+{
+    Camera camera;
+    uint32_t width = 0;
+    uint32_t height = 0;
+    // Also kept as a photo: copied (Renderer::photoImage) and read back
+    // (Renderer::takePhoto).
+    bool photo = false;
+};
+
 struct Scene
 {
     // Global position (meters) of the scene's origin. Terrain textures are
@@ -639,6 +658,11 @@ struct Scene
     Reflections reflections;
     Hud hud;
     std::optional<PickRequest> pick;
+    // The snapshot camera's view this frame, if it's drawn; and what it
+    // sees (snapshotFrustum), which counts as in view too (visibility):
+    // the views draw only what's in their own frustum then.
+    std::optional<SnapshotView> snapshot;
+    std::optional<Frustum> snapshotFrustum;
     // The prim to outline (any of its draws' pickId; 0: none), such as the
     // one the pointer is on when clicking it does something.
     uint64_t highlight = 0;
@@ -677,6 +701,16 @@ struct Scene
         return occlusion && occlusion->origin() == worldOrigin && occlusion->hidden(center, radius);
     }
 
+    // Whether the snapshot camera sees this sphere (not if it isn't drawn).
+    bool inSnapshot(const glm::vec3& center, float radius) const
+    {
+        return snapshotFrustum && snapshotFrustum->containsSphere(center, radius);
+    }
+    bool inSnapshot(const glm::vec3& min, const glm::vec3& max) const
+    {
+        return snapshotFrustum && snapshotFrustum->containsBox(min, max);
+    }
+
     // Whatever is within this sphere: in view, only its shadow in view (or
     // near enough for reflection probes), or neither (frustum, shadows and
     // reflections must be set). In view but hidden behind something counts
@@ -685,7 +719,7 @@ struct Scene
     {
         const bool inView = frustum.containsSphere(center, radius);
         const bool hidden = inView && occluded(center, radius);
-        if(inView && !hidden)
+        if((inView && !hidden) || inSnapshot(center, radius))
         {
             return Visibility::Visible;
         }

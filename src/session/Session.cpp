@@ -163,6 +163,8 @@ std::vector<std::string> defaultCapabilityNames()
         // viewer tells the simulator it handles PBR materials, which then
         // streams their per-face overrides (GenericStreamingMessage).
         "ModifyMaterialParams",
+        // Uploading photos (as textures) into inventory.
+        "NewFileAgentInventory",
         // Never fetched: asking for it is how a viewer tells the simulator
         // it handles animated objects, which then sends ObjectAnimation.
         "ObjectAnimation",
@@ -821,6 +823,16 @@ void Session::requestBalance()
     request.AgentData.AgentID = login_->agentId;
     request.AgentData.SessionID = login_->sessionId;
     send(*main, request, true);
+}
+
+void Session::requestEconomy()
+{
+    const Region* main = mainRegion();
+    if(!main || !login_)
+    {
+        return;
+    }
+    send(*main, msg::EconomyDataRequest{}, true);
 }
 
 void Session::requestPayPrice(uint64_t regionHandle, const Uuid& object)

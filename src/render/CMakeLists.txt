@@ -77,6 +77,7 @@ add_library(viewer_render STATIC
   RendererWater.cpp
   RendererOcclusion.cpp
   RendererEyes.cpp
+  RendererSnapshot.cpp
   RendererSmaa.cpp
   OcclusionMap.cpp
   Clusters.cpp

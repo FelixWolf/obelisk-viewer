@@ -1,0 +1,99 @@
+/* The snapshot camera: its title (grabbed in VR), the viewfinder sunk
+   into the frame, and its keys below (theme.rcss's look). */
+
+body
+{
+    width: 100%;
+    height: 100%;
+}
+
+.camera
+{
+    width: 100%;
+    height: 100%;
+    padding: 0 14dp 14dp 14dp;
+    display: flex;
+    flex-direction: column;
+}
+
+.title
+{
+    height: 56dp;
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    padding: 0 6dp;
+}
+.name { font-size: 22dp; color: var(--text-title); font-effect: shadow(0 2dp var(--frame-emboss)); }
+.grab { flex: 1; text-align: right; font-size: 12dp; color: var(--text-muted); }
+
+.finder-box
+{
+    flex-shrink: 0;
+    height: 316dp;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+.finder
+{
+    position: relative;
+    background-color: #000;
+}
+.finder img
+{
+    width: 100%;
+    height: 100%;
+}
+.countdown
+{
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 30%;
+    text-align: center;
+    font-size: 96dp;
+    color: #fff;
+    font-effect: shadow(0 3dp #000);
+}
+.developing
+{
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 40%;
+    text-align: center;
+    font-size: 40dp;
+    color: #fff;
+}
+
+.controls { margin-top: 12dp; flex: 1; display: flex; flex-direction: column; }
+.row { display: flex; flex-direction: row; align-items: center; margin-bottom: 10dp; }
+
+.shutter
+{
+    flex: 1;
+    padding: 16dp 10dp;
+    margin-right: 12dp;
+    font-size: 22dp;
+    text-align: center;
+}
+
+.stepper { flex: 1; display: flex; flex-direction: row; align-items: center; flex-wrap: wrap; }
+.stepper .label { width: 100%; }
+.label { font-size: 13dp; color: var(--text-subtitle); margin-bottom: 4dp; }
+.label.section { margin-top: 4dp; }
+.step { width: 34dp; padding: 6dp 0; text-align: center; font-size: 17dp; }
+.value { width: 96dp; text-align: center; font-size: 17dp; color: var(--text-bright); }
+.wide { padding: 6dp 14dp; font-size: 16dp; }
+
+.places .place { flex: 1; margin-right: 6dp; padding: 8dp 4dp; font-size: 14dp; text-align: center; }
+.foot { margin-top: auto; margin-bottom: 0; }
+.toggle { flex: 1; margin-right: 10dp; padding: 8dp 10dp; font-size: 15dp; text-align: center; }
+.close { padding: 8dp 16dp; font-size: 15dp; }
+
+.action { flex: 1; margin-right: 10dp; padding: 12dp 10dp; font-size: 18dp; text-align: center; }
+.status { font-size: 16dp; color: var(--text-reading); margin-bottom: 10dp; word-break: break-all; }
+.problem { font-size: 14dp; color: var(--poor); margin-bottom: 8dp; }
+.ask { font-size: 18dp; color: var(--text-bright); margin-bottom: 14dp; }

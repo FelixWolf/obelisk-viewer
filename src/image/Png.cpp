@@ -2,10 +2,15 @@
 
 #include <algorithm>
 #include <array>
+#include <climits>
+#include <cstdint>
+#include <cstdlib>
 #include <fstream>
 #include <span>
 #include <string_view>
 #include <vector>
+
+#include <zlib.h>
 
 namespace viewer::image
 {
@@ -58,7 +63,7 @@ void writeChunk(std::ofstream& out, std::string_view type, const std::vector<uin
 
 } // namespace
 
-bool writePng(const std::filesystem::path& path, const MipLevel& rgba)
+bool writePng(const std::filesystem::path& path, const MipLevel& rgba, bool alpha)
 {
     std::ofstream out(path, std::ios::binary | std::ios::trunc);
     if(!out)
@@ -68,51 +73,95 @@ bool writePng(const std::filesystem::path& path, const MipLevel& rgba)
     constexpr uint8_t kSignature[] = {0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n'};
     out.write(reinterpret_cast<const char*>(kSignature), sizeof(kSignature));
 
+    const uint32_t channels = alpha ? 4 : 3;
     std::vector<uint8_t> header;
     putBig32(header, rgba.width);
     putBig32(header, rgba.height);
-    header.insert(header.end(), {8, 6, 0, 0, 0}); // 8-bit RGBA, no interlace
+    // 8-bit RGBA or RGB, no interlace.
+    header.insert(header.end(), {8, static_cast<uint8_t>(alpha ? 6 : 2), 0, 0, 0});
     writeChunk(out, "IHDR", header);
 
-    // Raw scanlines, each prefixed with filter type 0.
-    std::vector<uint8_t> raw;
-    const size_t rowBytes = static_cast<size_t>(rgba.width) * 4;
-    raw.reserve((rowBytes + 1) * rgba.height);
+    // Scanlines, each filtered as whichever of PNG's filters leaves the
+    // smallest values (the usual guess at what deflates best).
+    const size_t rowBytes = static_cast<size_t>(rgba.width) * channels;
+    std::vector<uint8_t> raw((rowBytes + 1) * rgba.height);
+    std::vector<uint8_t> row(rowBytes);
+    std::vector<uint8_t> previous(rowBytes, 0);
+    std::array<std::vector<uint8_t>, 5> tries;
+    for(auto& t : tries)
+    {
+        t.resize(rowBytes);
+    }
+    auto paeth = [](int a, int b, int c)
+    {
+        const int p = a + b - c;
+        const int pa = std::abs(p - a);
+        const int pb = std::abs(p - b);
+        const int pc = std::abs(p - c);
+        return pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
+    };
     for(uint32_t y = 0; y < rgba.height; y++)
     {
-        raw.push_back(0);
-        const auto row = rgba.pixels.begin() + static_cast<ptrdiff_t>(y * rowBytes);
-        raw.insert(raw.end(), row, row + static_cast<ptrdiff_t>(rowBytes));
+        const uint8_t* source = rgba.pixels.data() + static_cast<size_t>(y) * rgba.width * 4;
+        for(uint32_t x = 0; x < rgba.width; x++)
+        {
+            for(uint32_t c = 0; c < channels; c++)
+            {
+                row[x * channels + c] = source[x * 4 + c];
+            }
+        }
+        size_t best = 0;
+        uint64_t bestSum = UINT64_MAX;
+        for(size_t f = 0; f < tries.size(); f++)
+        {
+            uint64_t sum = 0;
+            for(size_t i = 0; i < rowBytes; i++)
+            {
+                const int a = i >= channels ? row[i - channels] : 0;
+                const int b = previous[i];
+                const int c = i >= channels ? previous[i - channels] : 0;
+                int predicted = 0;
+                switch(f)
+                {
+                case 1:
+                    predicted = a;
+                    break;
+                case 2:
+                    predicted = b;
+                    break;
+                case 3:
+                    predicted = (a + b) / 2;
+                    break;
+                case 4:
+                    predicted = paeth(a, b, c);
+                    break;
+                default:
+                    break;
+                }
+                const auto v = static_cast<uint8_t>(row[i] - predicted);
+                tries[f][i] = v;
+                sum += static_cast<uint64_t>(v < 128 ? v : 256 - v);
+            }
+            if(sum < bestSum)
+            {
+                bestSum = sum;
+                best = f;
+            }
+        }
+        uint8_t* into = raw.data() + static_cast<size_t>(y) * (rowBytes + 1);
+        into[0] = static_cast<uint8_t>(best);
+        std::copy(tries[best].begin(), tries[best].end(), into + 1);
+        std::swap(previous, row);
     }
 
-    // zlib stream of stored deflate blocks.
-    std::vector<uint8_t> zlib = {0x78, 0x01};
-    uint32_t a = 1;
-    uint32_t b = 0;
-    for(const uint8_t v : raw)
+    uLongf size = compressBound(static_cast<uLong>(raw.size()));
+    std::vector<uint8_t> packed(size);
+    if(compress2(packed.data(), &size, raw.data(), static_cast<uLong>(raw.size()), 6) != Z_OK)
     {
-        a = (a + v) % 65521;
-        b = (b + a) % 65521;
+        return false;
     }
-    for(size_t offset = 0; offset < raw.size() || offset == 0;)
-    {
-        const size_t size = std::min<size_t>(raw.size() - offset, 65535);
-        const bool last = offset + size >= raw.size();
-        zlib.push_back(last ? 1 : 0);
-        zlib.push_back(static_cast<uint8_t>(size));
-        zlib.push_back(static_cast<uint8_t>(size >> 8));
-        zlib.push_back(static_cast<uint8_t>(~size));
-        zlib.push_back(static_cast<uint8_t>(~size >> 8));
-        zlib.insert(zlib.end(), raw.begin() + static_cast<ptrdiff_t>(offset),
-                    raw.begin() + static_cast<ptrdiff_t>(offset + size));
-        offset += size;
-        if(last)
-        {
-            break;
-        }
-    }
-    putBig32(zlib, (b << 16) | a);
-    writeChunk(out, "IDAT", zlib);
+    packed.resize(size);
+    writeChunk(out, "IDAT", packed);
     writeChunk(out, "IEND", {});
     return static_cast<bool>(out);
 }

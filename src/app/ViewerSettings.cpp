@@ -627,6 +627,74 @@ std::vector<SettingDefinition> viewerSettings()
                        .unit = "m",
                        .decimals = 1}),
 
+        // --- Camera (the snapshot camera: SnapshotCamera) ---------------------------
+        defineSetting(kCameraResolution, std::string("1080"),
+                      {.page = "Camera",
+                       .section = "Pictures",
+                       .label = "Resolution",
+                       .description = "How many lines the camera's pictures have, 16:9 (its "
+                                      "long side in portrait). Bigger costs more to draw, "
+                                      "every frame the camera draws.",
+                       .choices = {{"720", "720p"},
+                                   {"1080", "1080p"},
+                                   {"1440", "1440p"},
+                                   {"2160", "2160p (4K)"},
+                                   {"4320", "4320p (8K)"}}}),
+        defineSetting(kCameraOrientation, std::string("landscape"),
+                      {.page = "Camera",
+                       .label = "Orientation",
+                       .description = "Pictures wider than tall, or taller than wide.",
+                       .choices = {{"landscape", "Horizontal"}, {"portrait", "Vertical"}}}),
+        defineSetting(kCameraRate, std::string("15"),
+                      {.page = "Camera",
+                       .label = "Update rate",
+                       .description = "How many times a second the camera's view is drawn "
+                                      "(its viewfinder, and the window when it's the camera's). "
+                                      "A photo is always drawn when it's taken.",
+                       .choices = {{"1", "1 FPS"},
+                                   {"5", "5 FPS"},
+                                   {"10", "10 FPS"},
+                                   {"15", "15 FPS"},
+                                   {"20", "20 FPS"},
+                                   {"25", "25 FPS"},
+                                   {"30", "30 FPS"}}}),
+        defineSetting(kCameraFov, 60.0,
+                      {.page = "Camera",
+                       .label = "Field of view",
+                       .description = "How much the camera sees across its short side: less "
+                                      "zooms in.",
+                       .minimum = 10.0,
+                       .maximum = 120.0,
+                       .step = 5.0,
+                       .unit = "°",
+                       .decimals = 0}),
+        defineSetting(kCameraTimer, std::string("0"),
+                      {.page = "Camera",
+                       .label = "Timer",
+                       .description = "How long after the shutter's pressed the photo is "
+                                      "taken (time to get in the picture).",
+                       .choices = {{"0", "Off"},
+                                   {"3", "3 seconds"},
+                                   {"5", "5 seconds"},
+                                   {"10", "10 seconds"},
+                                   {"20", "20 seconds"}}}),
+        defineSetting(kCameraPlacement, std::string("world"),
+                      {.page = "Camera",
+                       .section = "Where it is",
+                       .label = "Placement",
+                       .description = "In the world: it stays where it's put. On your avatar: "
+                                      "it moves and turns with you. Either way it's taken out in "
+                                      "front of you, and moved by grabbing its top (its title "
+                                      "and viewfinder) or its back.",
+                       .choices = {{"world", "In the world"}, {"avatar", "On your avatar"}}}),
+        defineSetting(kCameraFolder, std::string(),
+                      {.page = "Camera",
+                       .section = "Saving",
+                       .label = "Photo folder",
+                       .description = "Where saved photos go (empty: Obelisk Viewer in your "
+                                      "Pictures folder).",
+                       .maxLength = 1000}),
+
         // --- RLV -------------------------------------------------------------------
         defineSetting(kRlv, false,
                       {.page = "RLV",

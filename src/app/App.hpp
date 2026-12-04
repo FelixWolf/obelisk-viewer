@@ -9,6 +9,7 @@
 #include "AvatarRenderInfo.hpp"
 #include "AvatarView.hpp"
 #include "CameraController.hpp"
+#include "CameraPage.hpp"
 #include "ChatLogs.hpp"
 #include "CurrentOutfit.hpp"
 #include "EnvironmentManager.hpp"
@@ -37,6 +38,7 @@
 #include "ParcelSounds.hpp"
 #include "People.hpp"
 #include "PeopleView.hpp"
+#include "PhotoUpload.hpp"
 #include "PointerController.hpp"
 #include "ProfilePage.hpp"
 #include "Purchases.hpp"
@@ -46,6 +48,7 @@
 #include "ScriptDialogPage.hpp"
 #include "ScriptDialogs.hpp"
 #include "Settings.hpp"
+#include "SnapshotCamera.hpp"
 #include "SoundAssets.hpp"
 #include "SoundManager.hpp"
 #include "TerrainTextures.hpp"
@@ -86,6 +89,7 @@
 #include <chrono>
 #include <filesystem>
 #include <memory>
+#include <mutex>
 #include <optional>
 #include <span>
 #include <string_view>
@@ -131,6 +135,12 @@ struct TestOptions
     // --stereo-benchmark [SIZE]: draw both eyes of a headset view, SIZE
     // pixels square each (2160), and log what it costs.
     uint32_t stereoSize = 0;
+    // --snapshot-camera [photo|stream]: the snapshot camera out from the
+    // start (and a photo taken and saved with it, or the window its).
+    bool snapshotCamera = false;
+    bool snapshotPhoto = false;
+    bool snapshotStream = false;
+    bool snapshotSelfie = false; // turned to face us
     // --without shadows,lights,probes,glow,exposure,clusters,particles,water:
     // leave passes out, to measure what they cost.
     std::vector<std::string> without;
@@ -683,6 +693,59 @@ private:
     // names (who group-owned objects' money goes to); our active group
     // (what we buy as); the last outcome put in local chat.
     Purchases purchases_;
+
+    // The snapshot camera (AppCamera.cpp): where it is and its photos
+    // (SnapshotCamera), its page (on it in VR, over the window's bottom
+    // right on the desktop), uploads, and what it costs to upload.
+    SnapshotCamera snapshot_;
+    std::unique_ptr<CameraPage> cameraPage_;
+    std::unique_ptr<PhotoUpload> photoUpload_;
+    bool cameraPressed_ = false; // the mouse's button went down on its page
+    int32_t uploadPrice_ = 10;   // EconomyData's PriceUpload
+    bool economyAsked_ = false;  // this session
+    bool cameraAtStart_ = false; // --snapshot-camera, until it's out
+    bool photoAtStart_ = false;  // --snapshot-camera photo, until it's saved
+    bool streamAtStart_ = false; // --snapshot-camera stream
+    bool selfieAtStart_ = false; // --snapshot-camera selfie
+    // The photo's pixels (once they're back), kept to save or upload.
+    std::optional<image::MipLevel> photoPixels_;
+    double developingSince_ = 0.0;
+    struct PhotoSave
+    {
+        std::mutex mutex;
+        std::optional<std::pair<bool, std::string>> result;
+    };
+    std::shared_ptr<PhotoSave> photoSave_;
+    // Each controller's pose (its grip's place, its aim's turn) as last
+    // tracked, and the mouse's ray: what drags the camera; the pointer
+    // dragging it, while one does.
+    std::array<std::optional<SnapshotCamera::Pose>, 2> vrHandPoses_{};
+    std::optional<SnapshotCamera::Pose> mousePose_; // the mouse's ray, pointing at pages
+    std::optional<int> cameraDrag_;
+    bool cameraOpening_ = false;                             // to be taken out (placeCamera)
+    std::optional<SnapshotCamera::Placement> cameraPlacing_; // to be put there (placeCamera)
+    // Drawn over the controls' pages: its back (seen from its lens's
+    // side), and on the desktop in third person, its page.
+    std::vector<render::Panel> cameraPanels_;
+    static constexpr uint64_t kCameraGrip = 0xCA3E7A0000000001ull;     // its title and view
+    static constexpr uint64_t kCameraBackGrip = 0xCA3E7A0000000002ull; // its back
+    static constexpr uint64_t kCameraShutterGrip = 0xCA3E7A0000000003ull;
+    void setUpCamera();
+    // Opens or puts it away (the radial menu's, a key's).
+    void toggleCamera();
+    SnapshotCamera::Anchors cameraAnchors(const render::Scene& scene) const;
+    // In updateControls: its title grabbed or let go, then where it is
+    // this frame (its page there, its view into the scene if it's due).
+    void updateCameraGrab();
+    void placeCamera(render::Scene& scene);
+    // Once a frame: what its page asked, the photo coming back, saving,
+    // uploading; what the page shows.
+    void updateCamera();
+    void cameraAction(const CameraPage::Action& action);
+    bool cameraOverWindow() const;
+    glm::vec4 cameraRect() const;
+    bool cameraEvent(const SDL_Event& event);
+    std::filesystem::path photoFolder() const;
     std::unordered_map<Uuid, std::string> groupNames_;
     Uuid activeGroupId_;
     uint64_t purchaseReported_ = 0;

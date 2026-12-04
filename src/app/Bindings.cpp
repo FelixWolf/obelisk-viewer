@@ -36,6 +36,9 @@ constexpr std::array<KeyActionInfo, kKeyActions> kKeyActionInfo{{
      "Held in first person: the cursor's let go of, to point and click with.", "Tab"},
     {KeyAction::Recenter, "keys.recenter", "Recenter (headset)",
      "Puts a headset's view where your head is now.", "R"},
+    {KeyAction::Camera, "keys.camera", "Camera", "Takes out the camera, or puts it away.", "P"},
+    {KeyAction::Shutter, "keys.shutter", "Take a photo",
+     "The camera's shutter (once its timer's run, if it has one).", "PrintScreen"},
 }};
 
 constexpr std::array<std::pair<ButtonAction, std::string_view>, kButtonActions> kButtonKeys{{

@@ -172,6 +172,29 @@ void VrControls::closeProfile()
     pages_[kProfile].open = false;
 }
 
+void VrControls::setCameraPage(Page page)
+{
+    leave(pages_[kCamera]);
+    pages_[kCamera].page = std::move(page);
+}
+
+void VrControls::showCamera(std::optional<glm::mat4> frame)
+{
+    Slot& slot = pages_[kCamera];
+    if(!frame)
+    {
+        if(slot.open)
+        {
+            leave(slot);
+        }
+        slot.open = false;
+        return;
+    }
+    slot.open = true;
+    slot.standing = true;
+    slot.frame = *frame;
+}
+
 void VrControls::setStandingPages(std::vector<StandingPage> pages)
 {
     for(size_t i = kFirstStanding; i < pages_.size(); i++)
@@ -378,8 +401,18 @@ std::array<VrControls::Pointed, VrControls::kPointers> VrControls::update(const 
         // A grip (drawn over the pages: before them), the nearest, its
         // margin included.
         std::optional<PanelHit> onGrip;
+        std::vector<const Grip*> grips;
         for(const Grip& grip : grips_)
         {
+            grips.push_back(&grip);
+        }
+        for(const Grip& grip : cameraGrips_)
+        {
+            grips.push_back(&grip);
+        }
+        for(const Grip* gripOf : grips)
+        {
+            const Grip& grip = *gripOf;
             const auto hit = panelHit(grip.frame, grip.size, grip.metersPerPixel,
                                       pointer.origin, pointer.direction, true);
             if(!hit || hit->pixel.x < -grip.margin.x || hit->pixel.y < -grip.margin.y ||

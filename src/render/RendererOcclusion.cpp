@@ -158,6 +158,10 @@ void Renderer::pollFrames()
         {
             readOcclusion(f.occlusionSlot);
         }
+        if(f.photo)
+        {
+            readPhoto();
+        }
     }
 }
 
