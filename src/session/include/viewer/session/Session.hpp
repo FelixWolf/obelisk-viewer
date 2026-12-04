@@ -328,6 +328,28 @@ public:
     void requestAgentLocations(uint64_t regionHandle);
     static constexpr uint32_t kMapAgentLocations = 6; // MAP_ITEM_AGENT_LOCATIONS
 
+    // Search (the grid's directory): places (DirPlacesQuery, any
+    // category) or, by `flags` (kSearch*), events or groups (DirFindQuery);
+    // `start`: the first result wanted (pages of kSearchPage). The answers
+    // (DirPlacesReply, DirEventsReply, DirGroupsReply) come with the
+    // world's messages carrying the id returned (null: not sent).
+    static constexpr uint32_t kSearchEvents = 1u << 3;     // DFQ_EVENTS
+    static constexpr uint32_t kSearchGroups = 1u << 4;     // DFQ_GROUPS
+    static constexpr uint32_t kSearchDateEvents = 1u << 5; // DFQ_DATE_EVENTS
+    static constexpr uint32_t kSearchDwellSort = 1u << 10; // DFQ_DWELL_SORT
+    static constexpr uint32_t kSearchIncludeG = 1u << 24;  // DFQ_INC_PG
+    static constexpr uint32_t kSearchIncludeM = 1u << 25;  // DFQ_INC_MATURE
+    static constexpr uint32_t kSearchIncludeA = 1u << 26;  // DFQ_INC_ADULT
+    static constexpr int32_t kSearchPage = 100;
+    Uuid searchPlaces(std::string_view text, uint32_t flags, int32_t start);
+    Uuid searchDirectory(std::string_view text, uint32_t flags, int32_t start);
+    // A place's (ParcelInfoReply), an event's (EventInfoReply) and a
+    // group's (GroupProfileReply) details; joining a group (JoinGroupReply).
+    void requestParcelInfo(const Uuid& parcel);
+    void requestEventInfo(uint32_t event);
+    void requestGroupProfile(const Uuid& group);
+    void joinGroup(const Uuid& group);
+
     // Groups' names (UUIDGroupNameReply), and the main region's estate
     // (EstateCovenantReply: its name, owner and covenant), with the world's
     // messages. Ignored unless Connected.

@@ -32,6 +32,7 @@
 #include "PeopleView.hpp"
 #include "ProfileView.hpp"
 #include "RegionMap.hpp"
+#include "SearchView.hpp"
 #include "SettingsView.hpp"
 #include "TextLinks.hpp"
 #include "WorldMapView.hpp"
@@ -225,8 +226,16 @@ public:
     // Explore, Map: the world map it shows (the app's), and what it asked.
     void setWorldMap(WorldMap* map) { worldMap_.setMap(map); }
     WorldMapView& worldMap() { return worldMap_; }
+    // Explore, Search: what it looks among (the app's), and what it asked.
+    void setSearch(Search* search) { search_.setSearch(search); }
+    SearchView& search() { return search_; }
     // Explore's page shown ("map", "search", "guide").
     const std::string& exploreTab() const { return exploreTab_; }
+    void showExplore(const std::string& page)
+    {
+        exploreTab_ = page;
+        model_.DirtyVariable("exploreTab");
+    }
 
     // The Profile tab was just shown: ours should be asked for afresh, once.
     bool takeProfileWanted() { return std::exchange(profileWanted_, false); }
@@ -382,6 +391,7 @@ private:
     ChatView chat_;
     PeopleView people_;
     WorldMapView worldMap_;
+    SearchView search_;
     Rml::String exploreTab_ = "map";
     bool worldHidden_ = false; // RLV hides the map
     ProfileView profile_;

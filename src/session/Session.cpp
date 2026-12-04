@@ -974,6 +974,99 @@ void Session::requestAgentLocations(uint64_t regionHandle)
     send(*main, request, true);
 }
 
+Uuid Session::searchPlaces(std::string_view text, uint32_t flags, int32_t start)
+{
+    const Region* main = mainRegion();
+    if(state_ != SessionState::Connected || !main)
+    {
+        return {};
+    }
+    msg::DirPlacesQuery query;
+    query.AgentData.AgentID = login_->agentId;
+    query.AgentData.SessionID = login_->sessionId;
+    query.QueryData.QueryID = Uuid::random();
+    query.QueryData.QueryText = protocol::fromString(text);
+    query.QueryData.QueryFlags = flags;
+    query.QueryData.Category = -1; // any (LLParcel::C_ANY)
+    query.QueryData.QueryStart = std::max(start, 0);
+    send(*main, query, true);
+    return query.QueryData.QueryID;
+}
+
+Uuid Session::searchDirectory(std::string_view text, uint32_t flags, int32_t start)
+{
+    const Region* main = mainRegion();
+    if(state_ != SessionState::Connected || !main)
+    {
+        return {};
+    }
+    msg::DirFindQuery query;
+    query.AgentData.AgentID = login_->agentId;
+    query.AgentData.SessionID = login_->sessionId;
+    query.QueryData.QueryID = Uuid::random();
+    query.QueryData.QueryText = protocol::fromString(text);
+    query.QueryData.QueryFlags = flags;
+    query.QueryData.QueryStart = std::max(start, 0);
+    send(*main, query, true);
+    return query.QueryData.QueryID;
+}
+
+void Session::requestParcelInfo(const Uuid& parcel)
+{
+    const Region* main = mainRegion();
+    if(state_ != SessionState::Connected || !main || parcel.isNull())
+    {
+        return;
+    }
+    msg::ParcelInfoRequest request;
+    request.AgentData.AgentID = login_->agentId;
+    request.AgentData.SessionID = login_->sessionId;
+    request.Data.ParcelID = parcel;
+    send(*main, request, true);
+}
+
+void Session::requestEventInfo(uint32_t event)
+{
+    const Region* main = mainRegion();
+    if(state_ != SessionState::Connected || !main)
+    {
+        return;
+    }
+    msg::EventInfoRequest request;
+    request.AgentData.AgentID = login_->agentId;
+    request.AgentData.SessionID = login_->sessionId;
+    request.EventData.EventID = event;
+    send(*main, request, true);
+}
+
+void Session::requestGroupProfile(const Uuid& group)
+{
+    const Region* main = mainRegion();
+    if(state_ != SessionState::Connected || !main || group.isNull())
+    {
+        return;
+    }
+    msg::GroupProfileRequest request;
+    request.AgentData.AgentID = login_->agentId;
+    request.AgentData.SessionID = login_->sessionId;
+    request.GroupData.GroupID = group;
+    send(*main, request, true);
+}
+
+void Session::joinGroup(const Uuid& group)
+{
+    const Region* main = mainRegion();
+    if(state_ != SessionState::Connected || !main || group.isNull())
+    {
+        return;
+    }
+    msg::JoinGroupRequest request;
+    request.AgentData.AgentID = login_->agentId;
+    request.AgentData.SessionID = login_->sessionId;
+    request.GroupData.GroupID = group;
+    send(*main, request, true);
+}
+
 void Session::requestGroupNames(std::span<const Uuid> groups)
 {
     const Region* main = mainRegion();

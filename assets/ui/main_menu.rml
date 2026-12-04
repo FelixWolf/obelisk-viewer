@@ -172,9 +172,57 @@
                 </div>
             </div>
 
-            <div class="soon" data-if="exploreTab == 'search'">
-                <h2>Search</h2>
-                <p>Places, events and groups: coming next.</p>
+            <!-- Search: what, among what; the results; one in full. -->
+            <div class="search" data-if="exploreTab == 'search'">
+                <div class="world-head">
+                    <input type="text" class="field world-search" data-value="searchQuery" data-event-change="searchEnter(ev.linebreak)"/>
+                    <div class="button key orange" data-event-click="searchFind">Search</div>
+                    <div class="spacer"></div>
+                    <div class="well"><div class="key profile-tab" data-class-active="searchKind == 'places'" data-event-click="searchAmong('places')">Places</div></div>
+                    <div class="well"><div class="key profile-tab" data-class-active="searchKind == 'events'" data-event-click="searchAmong('events')">Events</div></div>
+                    <div class="well"><div class="key profile-tab" data-class-active="searchKind == 'groups'" data-event-click="searchAmong('groups')">Groups</div></div>
+                </div>
+
+                <div class="search-results" data-class-hidden="searchChosen >= 0">
+                    <div class="note" data-if="searchBusy">Searching...</div>
+                    <div class="note" data-if="!searchBusy &amp;&amp; searchProblem != ''">{{ searchProblem }}</div>
+                    <div class="search-row" data-for="r : searchRows" data-event-click="searchPick(it_index)">
+                        <div class="search-name">{{ r.name }}</div>
+                        <div class="search-detail">{{ r.detail }}</div>
+                    </div>
+                    <div class="more key" data-if="searchMore" data-event-click="searchNext">Show more</div>
+                </div>
+
+                <div class="place-page" data-if="searchChosen >= 0">
+                    <div class="button key back" data-event-click="searchBack">‹ Back</div>
+                    <div class="note" data-if="!searchDetailShown">Asking about it...</div>
+                    <div class="place-top" data-if="searchDetailShown">
+                        <div class="shot hero" data-if="searchPicture != ''"
+                             data-style-decorator="'image(' + searchPicture + ' cover)'"></div>
+                        <div class="shot hero empty" data-if="searchPicture == ''"></div>
+                        <div class="place-side">
+                            <div class="detail-name">{{ searchDetailName }}</div>
+                            <div class="search-fact" data-for="f : searchFacts">{{ f }}</div>
+                            <div class="spacer"></div>
+                            <div class="search-join" data-if="searchJoinNote != ''">{{ searchJoinNote }}</div>
+                            <div data-if="searchHasPlace">
+                                <div class="teleport key orange" data-if="searchInWorld" data-event-click="searchTeleport">Teleport</div>
+                                <div class="teleport key off" data-if="!searchInWorld">Log in to teleport</div>
+                                <div class="teleport key" data-event-click="searchShowOnMap">Show on map</div>
+                            </div>
+                            <div data-if="searchCanJoin &amp;&amp; !searchJoinAsked">
+                                <div class="teleport key orange" data-if="searchInWorld" data-event-click="searchJoin">Join</div>
+                                <div class="teleport key off" data-if="!searchInWorld">Log in to join</div>
+                            </div>
+                            <div data-if="searchJoinAsked">
+                                <div class="search-join">{{ searchJoinLine }}</div>
+                                <div class="teleport key orange" data-class-off="!searchJoinArmed" data-event-click="searchJoinConfirm">Join and pay</div>
+                                <div class="teleport key" data-event-click="searchJoinBack">Back</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="description" data-if="searchDetailShown"><div class="text">{{ searchDetailText }}</div></div>
+                </div>
             </div>
 
             <div class="destinations" data-if="exploreTab == 'guide'">

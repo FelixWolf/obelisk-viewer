@@ -1083,3 +1083,29 @@ input.field.invalid, input.field.invalid:focus { border-color: var(--poor); }
 .world-foot { display: flex; flex-direction: row; align-items: center; margin-top: 10dp; flex-shrink: 0; }
 .world-foot .button { margin-right: 10dp; }
 .world-foot .spacer { flex: 1; }
+
+/* Search: its field and kinds, the results as rows (scrolling), one in
+   full as a destination is (.place-page). */
+.explore > .search { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.search .world-head .well { margin-left: 8dp; }
+.search-results { flex: 1; overflow-y: auto; }
+.search-row
+{
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    padding: 10dp 14dp;
+    margin-bottom: 6dp;
+    border-radius: 8dp;
+    background-color: var(--card-bg);
+    border-width: 1dp;
+    border-color: transparent;
+    cursor: pointer;
+}
+.search-row:hover { border-color: var(--card-edges); }
+.search-name { flex: 1; font-size: 17dp; color: var(--text-bright); }
+.search-detail { font-size: 14dp; color: var(--text-muted); margin-left: 12dp; }
+.search-fact { font-size: 15dp; color: var(--text-reading); margin-top: 6dp; }
+.search-join { font-size: 15dp; color: var(--text-warm); margin: 8dp 0; }
+.search .place-page { flex: 1; overflow-y: auto; }
+.search .place-side .teleport { margin-top: 8dp; }

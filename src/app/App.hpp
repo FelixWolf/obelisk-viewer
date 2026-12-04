@@ -47,6 +47,7 @@
 #include "SceneAssets.hpp"
 #include "ScriptDialogPage.hpp"
 #include "ScriptDialogs.hpp"
+#include "Search.hpp"
 #include "Settings.hpp"
 #include "SnapshotCamera.hpp"
 #include "SoundAssets.hpp"
@@ -135,7 +136,9 @@ struct TestOptions
     // --stereo-benchmark [SIZE]: draw both eyes of a headset view, SIZE
     // pixels square each (2160), and log what it costs.
     uint32_t stereoSize = 0;
-    // --snapshot-camera [photo|stream]: the snapshot camera out from the
+    // --search KIND:TEXT: looked for in Explore's search once in the world.
+    std::string search;
+    // --snapshot-camera [photo|stream|selfie]: the snapshot camera out from the
     // start (and a photo taken and saved with it, or the window its).
     bool snapshotCamera = false;
     bool snapshotPhoto = false;
@@ -515,7 +518,8 @@ private:
     std::unique_ptr<net::HttpClient> http_;
     std::unique_ptr<Destinations> destinations_; // the main menu's (it goes after this)
     std::unique_ptr<RegionMap> regionMap_;
-    std::unique_ptr<WorldMap> worldMap_; // Explore's       // the main menu's map (likewise)
+    std::unique_ptr<WorldMap> worldMap_; // Explore's
+    Search directory_;                   // Explore's search       // the main menu's map (likewise)
     // viewerconfig (news, grid status, the home scene, flags), and the
     // lobby's boards showing its news and status.
     std::unique_ptr<ViewerConfig> viewerConfig_;
@@ -709,6 +713,7 @@ private:
     bool photoAtStart_ = false;  // --snapshot-camera photo, until it's saved
     bool streamAtStart_ = false; // --snapshot-camera stream
     bool selfieAtStart_ = false; // --snapshot-camera selfie
+    std::string searchAtStart_;  // --search, until it's asked
     // The photo's pixels (once they're back), kept to save or upload.
     std::optional<image::MipLevel> photoPixels_;
     double developingSince_ = 0.0;
