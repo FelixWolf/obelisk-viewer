@@ -4,6 +4,7 @@
 #include "VrKeyboard.hpp"
 #include "VrPointerSmoothing.hpp"
 #include "VrTurning.hpp"
+#include "VrVignette.hpp"
 
 #include <doctest/doctest.h>
 
@@ -572,6 +573,95 @@ TEST_CASE("VrTurning: a step a flick, or smoothly")
     CHECK(turning.update(1.0f, 0.01f) == 0.0f);
     turning.update(0.0f, 0.01f);
     CHECK(turning.update(1.0f, 0.01f) == -45.0f);
+}
+
+TEST_CASE("VrVignette: closes in while moved, not for jumps or snaps")
+{
+    constexpr float kFrame = 1.0f / 90.0f;
+    // `seconds` of frames moving at `velocity` (m/s) and turning `turn`
+    // (degrees a second), from `base` and `yaw`, left where they end.
+    glm::vec3 base(0.0f);
+    float yaw = 0.0f;
+    auto run = [&](VrVignette& v, float seconds, glm::vec3 velocity, float turn = 0.0f)
+    {
+        for(float t = 0.0f; t < seconds; t += kFrame)
+        {
+            base += velocity * kFrame;
+            yaw += turn * kFrame;
+            v.update(base, yaw, kFrame);
+        }
+    };
+
+    SUBCASE("standing: open; walking: closed in; stopping: open again")
+    {
+        VrVignette v;
+        run(v, 1.0f, glm::vec3(0.0f));
+        CHECK(v.amount() < 0.01f);
+        CHECK_FALSE(v.shape());
+        run(v, 0.1f, glm::vec3(3.0f, 0.0f, 0.0f)); // closing quickly
+        CHECK(v.amount() > 0.3f);
+        run(v, 1.0f, glm::vec3(3.0f, 0.0f, 0.0f));
+        CHECK(v.amount() > 0.95f);
+        const auto shape = v.shape();
+        REQUIRE(shape);
+        CHECK(glm::degrees(shape->inner) == doctest::Approx(40.0f).epsilon(0.05));
+        CHECK(glm::degrees(shape->outer - shape->inner) == doctest::Approx(25.0f));
+        run(v, 2.0f, glm::vec3(0.0f));
+        CHECK_FALSE(v.shape());
+    }
+    SUBCASE("slow drifts don't count, falling does")
+    {
+        VrVignette v;
+        run(v, 1.0f, glm::vec3(0.2f, 0.0f, 0.0f));
+        CHECK(v.amount() < 0.01f);
+        run(v, 1.0f, glm::vec3(0.0f, 0.0f, -5.0f));
+        CHECK(v.amount() > 0.95f);
+    }
+    SUBCASE("strong closes in further; off shows nothing")
+    {
+        VrVignette v;
+        v.strength = VrVignette::Strength::Strong;
+        run(v, 1.0f, glm::vec3(3.0f, 0.0f, 0.0f));
+        REQUIRE(v.shape());
+        CHECK(glm::degrees(v.shape()->inner) == doctest::Approx(25.0f).epsilon(0.05));
+        v.strength = VrVignette::Strength::Off;
+        CHECK_FALSE(v.shape());
+    }
+    SUBCASE("a teleport is a cut")
+    {
+        VrVignette v;
+        run(v, 0.5f, glm::vec3(0.0f));
+        base += glm::vec3(200.0f, 0.0f, 0.0f);
+        v.update(base, yaw, kFrame);
+        run(v, 0.1f, glm::vec3(0.0f));
+        CHECK(v.amount() < 0.01f);
+    }
+    SUBCASE("turning counts only when it's smooth, and a snap never")
+    {
+        VrVignette v;
+        run(v, 1.0f, glm::vec3(0.0f), 90.0f);
+        CHECK(v.amount() < 0.01f); // snap turning: the heading's turns aren't ours
+        v.smoothTurning = true;
+        run(v, 1.0f, glm::vec3(0.0f), 90.0f);
+        CHECK(v.amount() > 0.95f);
+        run(v, 2.0f, glm::vec3(0.0f));
+        CHECK(v.amount() < 0.01f);
+        for(int i = 0; i < 4; i++) // snaps of 30 degrees, round past 180
+        {
+            yaw += 30.0f;
+            v.update(base, yaw, kFrame);
+            run(v, 0.3f, glm::vec3(0.0f));
+        }
+        CHECK(v.amount() < 0.01f);
+    }
+    SUBCASE("a hitch isn't taken as speed")
+    {
+        VrVignette v;
+        run(v, 0.5f, glm::vec3(0.0f));
+        base += glm::vec3(1.5f, 0.0f, 0.0f); // walking through half a second's hitch
+        v.update(base, yaw, 0.5f);
+        CHECK(v.amount() < 0.01f);
+    }
 }
 
 TEST_CASE("VrPointerSmoothing: steadies a shake, keeps up with a swing")

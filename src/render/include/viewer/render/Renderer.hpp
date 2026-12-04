@@ -126,8 +126,16 @@ public:
     // way in. Apart, so the headset's images are needed only at the end.
     void drawEyes(const Frame& frame, const Scene& scene, const std::array<Camera, 2>& cameras,
                   uint32_t width, uint32_t height);
+    // The comfort vignette, darkening the headset's view round its edges
+    // as it's copied (copyEyes): clear within `inner` of each eye's axis,
+    // black past `outer` (radians). Only the headset's: not the mirror.
+    struct Vignette
+    {
+        float inner = 0.0f;
+        float outer = 0.0f;
+    };
     void copyEyes(const Frame& frame, const std::array<SDL_GPUTexture*, 2>& targets,
-                  SDL_GPUTextureFormat format);
+                  SDL_GPUTextureFormat format, std::optional<Vignette> vignette = std::nullopt);
     // The left eye image last drawn, filling the frame's target (cropped to
     // its shape); black before there is one.
     void drawMirror(const Frame& frame);
@@ -579,6 +587,10 @@ private:
     // made or remade at this size; false if they couldn't be.
     bool ensureEyeImages(uint32_t width, uint32_t height);
     std::array<SDL_GPUTexture*, 2> eyeImages_{};
+    // The eyes' edges as tangents (Camera::edges), as drawEyes last drew
+    // them: the vignette's angles across each image.
+    std::array<glm::vec4, 2> eyeEdges_{glm::vec4(-1.0f, 1.0f, -1.0f, 1.0f),
+                                       glm::vec4(-1.0f, 1.0f, -1.0f, 1.0f)};
     uint32_t eyeWidth_ = 0;
     uint32_t eyeHeight_ = 0;
     // Into a headset's image of this format (made when first needed).

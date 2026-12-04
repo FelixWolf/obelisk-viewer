@@ -61,6 +61,7 @@
 #include "VrControls.hpp"
 #include "VrPointerSmoothing.hpp"
 #include "VrTurning.hpp"
+#include "VrVignette.hpp"
 
 #include "viewer/assets/TextureCache.hpp"
 #include "viewer/core/DiskCache.hpp"
@@ -298,6 +299,8 @@ private:
         uint64_t headTicks = 0;
         VrTurning turning; // vr.turning, vr.snap_angle, vr.turn_speed
         uint64_t turnTicks = 0;
+        VrVignette vignette; // vr.vignette; follows vr.turning
+        uint64_t vignetteTicks = 0;
         bool recentering = false; // the right stick held down
         // The avatar's eye height over the wearer's: the headset's
         // movements (and the eyes' distance apart) scaled by it, so a

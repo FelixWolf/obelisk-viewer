@@ -373,6 +373,15 @@ std::vector<SettingDefinition> viewerSettings()
                        .maximum = 360,
                        .step = 15,
                        .unit = "deg/s"}),
+        defineSetting(kVrVignette, std::string("light"),
+                      {.page = "VR",
+                       .section = "Comfort",
+                       .label = "Vignette",
+                       .description = "Darkens the edges of your view while the stick moves or "
+                                      "turns you (or something you ride does), as movement at "
+                                      "the edges of sight is what makes most people feel sick. "
+                                      "Strong leaves less to see round the middle.",
+                       .choices = {{"off", "Off"}, {"light", "Light"}, {"strong", "Strong"}}}),
         defineSetting(kVrOverscan, 10.0,
                       {.page = "VR",
                        .section = "Display",
