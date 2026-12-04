@@ -16,14 +16,14 @@ constexpr int kKeepMargin = 1;
 
 } // namespace
 
-std::string mapTileUrl(std::string_view server, uint32_t x, uint32_t y)
+std::string mapTileUrl(std::string_view server, uint32_t x, uint32_t y, int level)
 {
     std::string url(server);
     if(!url.empty() && url.back() != '/')
     {
         url += '/';
     }
-    return url + std::format("map-1-{}-{}-objects.jpg", x, y);
+    return url + std::format("map-{}-{}-{}-objects.jpg", level, x, y);
 }
 
 std::optional<glm::vec2> mapPlace(glm::uvec2 centre, glm::ivec2 span, glm::dvec2 global)

@@ -34,6 +34,7 @@
 #include "RegionMap.hpp"
 #include "SettingsView.hpp"
 #include "TextLinks.hpp"
+#include "WorldMapView.hpp"
 
 #include "viewer/core/Branding.hpp"
 #include "viewer/gui/Gui.hpp"
@@ -79,7 +80,7 @@ public:
     bool isOpen() const { return open_; }
     void setOpen(bool open);
     void toggle() { setOpen(!open_); }
-    // Shows a tab (its id: "home", "destinations", ...).
+    // Shows a tab (its id: "home", "explore", ...).
     void showTab(const std::string& id)
     {
         tab_ = id;
@@ -220,6 +221,12 @@ public:
     {
         return std::exchange(mediaAction_, std::nullopt);
     }
+
+    // Explore, Map: the world map it shows (the app's), and what it asked.
+    void setWorldMap(WorldMap* map) { worldMap_.setMap(map); }
+    WorldMapView& worldMap() { return worldMap_; }
+    // Explore's page shown ("map", "search", "guide").
+    const std::string& exploreTab() const { return exploreTab_; }
 
     // The Profile tab was just shown: ours should be asked for afresh, once.
     bool takeProfileWanted() { return std::exchange(profileWanted_, false); }
@@ -374,6 +381,9 @@ private:
     Rml::DataModelHandle model_;
     ChatView chat_;
     PeopleView people_;
+    WorldMapView worldMap_;
+    Rml::String exploreTab_ = "map";
+    bool worldHidden_ = false; // RLV hides the map
     ProfileView profile_;
     bool profileWanted_ = false;
     Rml::String lastTab_; // the tab shown at the last update

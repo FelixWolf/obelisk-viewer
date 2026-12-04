@@ -40,7 +40,9 @@ namespace viewer
 
 // The map server's tile of a region (grid coordinates, in regions); the
 // server's address as the login gives it (with or without its last '/').
-std::string mapTileUrl(std::string_view server, uint32_t x, uint32_t y);
+// At `level` 2 and up a tile covers 2^(level-1) regions each way, from the
+// south-west one, which (x, y) must be (multiples of that).
+std::string mapTileUrl(std::string_view server, uint32_t x, uint32_t y, int level = 1);
 
 // Where a global position (meters) is on a map of span.x by span.y regions
 // (odd numbers) with `centre` (grid coordinates, in regions) in the middle:

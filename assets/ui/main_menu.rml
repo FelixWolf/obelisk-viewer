@@ -124,7 +124,60 @@
             </div>
         </div>
 
-        <div data-if="tab == 'destinations'" class="destinations">
+        <div data-if="tab == 'explore'" class="explore">
+            <!-- Explore: the world map, search, and the Destination Guide. -->
+            <div class="profile-tabs explore-tabs">
+                <div class="well"><div class="key profile-tab" data-class-active="exploreTab == 'map'" data-event-click="exploreTab = 'map'">Map</div></div>
+                <div class="well"><div class="key profile-tab" data-class-active="exploreTab == 'search'" data-event-click="exploreTab = 'search'">Search</div></div>
+                <div class="well"><div class="key profile-tab" data-class-active="exploreTab == 'guide'" data-event-click="exploreTab = 'guide'">Guide</div></div>
+            </div>
+
+            <!-- The map: dragged to move, the wheel to zoom, a click to
+                 choose a spot; us and the spot chosen on it. -->
+            <div class="world" data-if="exploreTab == 'map'">
+                <div class="world-head">
+                    <input type="text" class="field world-search" data-value="worldQuery" data-event-change="mapEnter(ev.linebreak)"/>
+                    <div class="button key" data-event-click="mapSearch">Find region</div>
+                    <div class="spacer"></div>
+                    <div class="button key" data-event-click="mapFindMe">Where I am</div>
+                    <div class="button key zoom" data-event-click="mapOutZoom">-</div>
+                    <div class="button key zoom" data-event-click="mapIn">+</div>
+                </div>
+                <div class="world-note" data-if="worldNote != ''">{{ worldNote }}</div>
+                <div class="world-note" data-if="worldHidden">The map is hidden at the moment.</div>
+                <div id="worldmap" class="world-map" data-if="!worldHidden"
+                     data-event-mousedown="mapDown" data-event-mousemove="mapMove"
+                     data-event-mouseup="mapUp" data-event-mouseout="mapOut"
+                     data-event-mousescroll="mapWheel">
+                    <div class="world-tile" data-for="t : worldTiles"
+                         data-style-left="t.left" data-style-top="t.top"
+                         data-style-width="t.size" data-style-height="t.size"
+                         data-style-decorator="'image(' + t.image + ')'"></div>
+                    <div class="world-label" data-for="l : worldLabels"
+                         data-style-left="l.left" data-style-top="l.top">{{ l.name }}</div>
+                    <div class="world-self" data-if="worldSelf"
+                         data-style-left="worldSelfLeft" data-style-top="worldSelfTop"></div>
+                    <div class="world-chosen" data-if="worldChosen"
+                         data-style-left="worldChosenLeft" data-style-top="worldChosenTop"></div>
+                </div>
+                <div class="world-foot" data-if="worldHasChosen">
+                    <div class="head-text">
+                        <div class="detail-name">{{ worldChosenName }}</div>
+                        <div class="muted">{{ worldChosenWhere }}</div>
+                    </div>
+                    <div class="spacer"></div>
+                    <div class="button key" data-event-click="mapClear">Clear</div>
+                    <div class="teleport key orange" data-if="worldCanTeleport" data-event-click="mapTeleport">Teleport</div>
+                    <div class="teleport key off" data-if="!worldCanTeleport">Log in to teleport</div>
+                </div>
+            </div>
+
+            <div class="soon" data-if="exploreTab == 'search'">
+                <h2>Search</h2>
+                <p>Places, events and groups: coming next.</p>
+            </div>
+
+            <div class="destinations" data-if="exploreTab == 'guide'">
             <!-- Three views: the categories, a category's places, a place.
                  Each stays (hidden) while the next is shown, so going back
                  finds it where it was scrolled to. -->
@@ -190,6 +243,7 @@
                     </div>
                 </div>
                 <div class="description"><div class="text">{{ pick.description }}</div></div>
+            </div>
             </div>
         </div>
 
@@ -652,7 +706,7 @@
             </div>
         </div>
 
-        <div data-if="tab != 'home' &amp;&amp; tab != 'profile' &amp;&amp; tab != 'chat' &amp;&amp; tab != 'people' &amp;&amp; tab != 'destinations' &amp;&amp; tab != 'inventory' &amp;&amp; tab != 'outfits' &amp;&amp; tab != 'parcel' &amp;&amp; tab != 'media' &amp;&amp; tab != 'settings' &amp;&amp; tab != 'about'" class="soon">
+        <div data-if="tab != 'home' &amp;&amp; tab != 'profile' &amp;&amp; tab != 'chat' &amp;&amp; tab != 'people' &amp;&amp; tab != 'explore' &amp;&amp; tab != 'inventory' &amp;&amp; tab != 'outfits' &amp;&amp; tab != 'parcel' &amp;&amp; tab != 'media' &amp;&amp; tab != 'settings' &amp;&amp; tab != 'about'" class="soon">
             <h2>{{ tabName }}</h2>
             <p>Not built yet.</p>
         </div>

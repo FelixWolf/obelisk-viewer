@@ -1026,3 +1026,60 @@ input.field.invalid, input.field.invalid:focus { border-color: var(--poor); }
 .hud-label { max-width: 170dp; margin-right: 6dp; }
 .hud-name { font-size: 15dp; white-space: nowrap; overflow: hidden; }
 .hud-point { font-size: 12dp; color: var(--text-muted); }
+
+/* Explore: its pages' keys along the top; the world map filling the rest,
+   its tiles and names placed in it, us and the spot chosen on it. */
+.explore { height: 100%; display: flex; flex-direction: column; }
+.explore > .destinations, .explore > .world, .explore > .soon { flex: 1; min-height: 0; }
+.world { display: flex; flex-direction: column; }
+.world-head { display: flex; flex-direction: row; align-items: center; margin-bottom: 10dp; flex-shrink: 0; }
+.world-head .button { margin-left: 8dp; }
+.world-head .zoom { width: 36dp; text-align: center; padding-left: 0; padding-right: 0; }
+.world-head .spacer { flex: 1; }
+.world-search { width: 260dp; margin: 0; }
+.world-note { font-size: 15dp; color: var(--text-muted); margin-bottom: 8dp; flex-shrink: 0; }
+.world-map
+{
+    position: relative;
+    flex: 1;
+    overflow: hidden;
+    background-color: #1d4a7a;
+    border-radius: 12dp;
+    border-width: 2dp;
+    border-color: var(--sunk-edges);
+    cursor: move;
+}
+.world-tile { position: absolute; }
+.world-label
+{
+    position: absolute;
+    margin: 4dp 0 0 6dp;
+    font-size: 13dp;
+    color: #fff;
+    font-effect: shadow(1dp 1dp #000);
+    white-space: nowrap;
+}
+.world-self
+{
+    position: absolute;
+    width: 14dp;
+    height: 14dp;
+    margin: -7dp 0 0 -7dp;
+    border-radius: 7dp;
+    background-color: #fff;
+    border-width: 2dp;
+    border-color: #000;
+}
+.world-chosen
+{
+    position: absolute;
+    width: 18dp;
+    height: 18dp;
+    margin: -9dp 0 0 -9dp;
+    border-radius: 9dp;
+    border-width: 3dp;
+    border-color: #ff4040;
+}
+.world-foot { display: flex; flex-direction: row; align-items: center; margin-top: 10dp; flex-shrink: 0; }
+.world-foot .button { margin-right: 10dp; }
+.world-foot .spacer { flex: 1; }

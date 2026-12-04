@@ -84,6 +84,8 @@ add_executable(viewer
   ViewerConfig.cpp
   GridPopulation.cpp
   RegionMap.cpp
+  WorldMap.cpp
+  WorldMapView.cpp
   InstantMessages.cpp
   Offers.cpp
   InventoryBrowser.cpp
