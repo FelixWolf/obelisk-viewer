@@ -8,13 +8,13 @@ using namespace viewer::image;
 
 TEST_CASE("toRgba8 expands 1, 2 and 3 component images")
 {
-    Image gray{.width = 1, .height = 1, .components = 1, .pixels = {77}};
+    Image gray{.width = 1, .height = 1, .components = 1, .pixels = {77}, .aux = {}};
     CHECK((toRgba8(gray).pixels == std::vector<uint8_t>{77, 77, 77, 255}));
 
-    Image grayAlpha{.width = 1, .height = 1, .components = 2, .pixels = {77, 9}};
+    Image grayAlpha{.width = 1, .height = 1, .components = 2, .pixels = {77, 9}, .aux = {}};
     CHECK((toRgba8(grayAlpha).pixels == std::vector<uint8_t>{77, 77, 77, 9}));
 
-    Image rgb{.width = 1, .height = 1, .components = 3, .pixels = {1, 2, 3}};
+    Image rgb{.width = 1, .height = 1, .components = 3, .pixels = {1, 2, 3}, .aux = {}};
     CHECK((toRgba8(rgb).pixels == std::vector<uint8_t>{1, 2, 3, 255}));
 }
 
