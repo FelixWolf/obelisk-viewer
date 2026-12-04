@@ -636,7 +636,7 @@ std::vector<SettingDefinition> viewerSettings()
                                    {"retro", "Retro"},
                                    {"silver", "Silver"},
                                    {"flat", "Flat"}}}),
-        defineSetting(kMinimap, true,
+        defineSetting(kMinimap, false,
                       {.page = "Interface",
                        .section = "Minimap",
                        .label = "Minimap",
