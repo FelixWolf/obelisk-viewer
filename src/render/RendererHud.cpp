@@ -184,8 +184,8 @@ bool Renderer::drawHud(SDL_GPUCommandBuffer* commands, const Scene& scene, size_
     return true;
 }
 
-void Renderer::compositeHud(SDL_GPUCommandBuffer* commands, SDL_GPUTexture* target,
-                            size_t surface)
+void Renderer::compositeHud(SDL_GPUCommandBuffer* commands, SDL_GPUTexture* target, size_t surface,
+                            const glm::vec4& area)
 {
     SDL_GPUColorTargetInfo color = {};
     color.texture = target;
@@ -196,6 +196,7 @@ void Renderer::compositeHud(SDL_GPUCommandBuffer* commands, SDL_GPUTexture* targ
     const SDL_GPUTextureSamplerBinding hud = {hudImages_[surface].image,
                                               pipelines_->clampSampler};
     SDL_BindGPUFragmentSamplers(pass, 0, &hud, 1);
+    pushFragmentUniforms(commands, 0, area);
     SDL_DrawGPUPrimitives(pass, 3, 1, 0, 0);
     SDL_EndGPURenderPass(pass);
 }

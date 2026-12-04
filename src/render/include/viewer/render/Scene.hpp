@@ -302,6 +302,10 @@ struct HudSurface
         Screen, // over the view, as the official viewer
         World,  // on a panel in the scene
         Hidden, // not drawn (nor pointed at)
+        // Over a headset's whole view (each eye's), the screen stretched to
+        // fill it: under the panels (menus), over the world and its labels.
+        // Not pointed at.
+        Eyes,
     };
     Placement placement = Placement::Hidden;
     // The rectangle of HUD space it sees (Y and Z, low to high; nothing:
@@ -326,6 +330,10 @@ struct Hud
     float aspect = 1.0f; // width over height of the screen
     float zoom = 1.0f;
     float pixelHeight = 1080.0f; // the screen's height in pixels (for texture sizes)
+    // Placement::Eyes: how much wider than the headset's display each eye
+    // is drawn, a side (a fraction of the display; Headset::prepare's
+    // overscan), so the screen fills what's shown, not what's drawn.
+    float eyesOverscan = 0.0f;
     // The first is the main one (over the screen on the desktop).
     std::vector<HudSurface> surfaces{
         HudSurface{HudSurface::Placement::Screen, std::nullopt, glm::mat4(1.0f), 0.3f}};
