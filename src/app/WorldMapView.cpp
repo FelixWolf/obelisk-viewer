@@ -4,6 +4,7 @@
 #include <RmlUi/Core/ElementDocument.h>
 #include <RmlUi/Core/Event.h>
 
+#include <algorithm>
 #include <cmath>
 #include <format>
 
@@ -38,6 +39,18 @@ glm::vec2 WorldMapView::local(Rml::Event& event)
     }
     const Rml::Vector2f corner = box->GetAbsoluteOffset(Rml::BoxArea::Padding);
     return {x - corner.x, y - corner.y};
+}
+
+void WorldMapView::showSpot(glm::dvec2 global)
+{
+    if(!map_)
+    {
+        return;
+    }
+    map_->view().centreOn(global);
+    map_->view().setRegionPixels(std::max(map_->view().regionPixels(), 128.0f));
+    map_->choose(global);
+    centred_ = true; // (not taken back to us)
 }
 
 void WorldMapView::centreOnUs()

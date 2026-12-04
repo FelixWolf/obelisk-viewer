@@ -39,6 +39,8 @@ public:
     // teleport.
     void update(Rml::ElementDocument* document, std::optional<glm::dvec3> here, bool inWorld);
 
+    // A spot shown and chosen (Search's Show on map).
+    void showSpot(glm::dvec2 global);
     // Where to teleport (globally), once.
     std::optional<glm::dvec3> takeTeleport() { return std::exchange(teleport_, std::nullopt); }
     // A region's name to look up (MapNameRequest), once.

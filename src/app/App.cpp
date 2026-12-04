@@ -111,7 +111,7 @@ void printUsage()
         "[--teleport LOCATION] [--walk DEGREES] [--pointer X,Y] [--point-at UUID] "
         "[--click-at SECONDS] [--say TEXT] [--say-at SECONDS] [--dump-avatar NAME|self|UUID] "
         "[--dump-at SECONDS] [--front-view] [--stereo-benchmark [SIZE]] [--snapshot-camera "
-        "[photo|stream]] "
+        "[photo|stream|selfie]] [--search places|events|groups:TEXT] "
         "[--without shadows,lights,probes,glow,exposure,clusters,particles,water] "
         "[--crash segv|abort|throw]");
 #endif
@@ -235,6 +235,10 @@ Parsed parseTestOption(std::span<char*> args, size_t& i, TestOptions& t)
             t.stereoSize = static_cast<uint32_t>(std::strtoul(args[++i], nullptr, 10));
         }
     }
+    else if(arg == "--search" && hasValue)
+    {
+        t.search = args[++i];
+    }
     else if(arg == "--snapshot-camera")
     {
         t.snapshotCamera = true;
@@ -303,6 +307,9 @@ Parsed parseTestOption(std::span<char*> args, size_t& i, TestOptions& t)
     return Parsed::Taken;
 }
 #endif
+
+// (below) The maturities the resident wants to see.
+std::string maturityPreference(const session::LoginSuccess& login);
 
 } // namespace
 
@@ -667,6 +674,7 @@ std::unique_ptr<App> App::create(const AppOptions& options, std::unique_ptr<Sett
     app->photoAtStart_ = test.snapshotPhoto;
     app->streamAtStart_ = test.snapshotStream;
     app->selfieAtStart_ = test.snapshotSelfie;
+    app->searchAtStart_ = test.search;
     app->without_ = test.without;
     app->screenshotPath_ = test.screenshotPath;
     app->screenshotDelay_ = test.screenshotDelay;
@@ -749,6 +757,7 @@ std::unique_ptr<App> App::create(const AppOptions& options, std::unique_ptr<Sett
             app->mainMenu_->setAgentLabels([app = app.get()](const Uuid& id, std::string_view verb)
                                            { return app->agentLinkLabel(id, verb); });
             app->mainMenu_->setWorldMap(app->worldMap_.get());
+            app->mainMenu_->setSearch(&app->directory_);
         }
 #if defined(VIEWER_TEST_OPTIONS)
         if(app->mainMenu_ && test.mainMenu)
@@ -763,7 +772,15 @@ std::unique_ptr<App> App::create(const AppOptions& options, std::unique_ptr<Sett
             }
             if(slash != std::string_view::npos)
             {
-                app->mainMenu_->settings().showPage(std::string(tab.substr(slash + 1)));
+                // "explore/PAGE": Explore on one of its pages.
+                if(tab.substr(0, slash) == "explore")
+                {
+                    app->mainMenu_->showExplore(std::string(tab.substr(slash + 1)));
+                }
+                else
+                {
+                    app->mainMenu_->settings().showPage(std::string(tab.substr(slash + 1)));
+                }
             }
         }
 #endif
@@ -2828,6 +2845,48 @@ void App::updateSession()
             {
                 session_->requestMapRegion(*name);
             }
+            // --search KIND:TEXT, once in the world.
+            if(!searchAtStart_.empty() && session_->login())
+            {
+                const size_t colon = searchAtStart_.find(':');
+                const auto kind = Search::kindFrom(searchAtStart_.substr(0, colon));
+                directory_.find(kind.value_or(Search::Kind::Places),
+                                colon == std::string::npos ? std::string()
+                                                           : searchAtStart_.substr(colon + 1),
+                                maturityPreference(*session_->login()),
+                                static_cast<double>(SDL_GetTicksNS()) * 1e-9);
+                searchAtStart_.clear();
+            }
+            // Explore's search: what to look for, what's chosen, groups
+            // to join.
+            if(const auto query = directory_.takeQuery())
+            {
+                directory_.sent(
+                    query->kind == Search::Kind::Places
+                        ? session_->searchPlaces(query->text, query->flags, query->start)
+                        : session_->searchDirectory(query->text, query->flags, query->start));
+            }
+            if(const auto details = directory_.takeDetails())
+            {
+                switch(details->kind)
+                {
+                case Search::Kind::Places:
+                    session_->requestParcelInfo(details->id);
+                    break;
+                case Search::Kind::Events:
+                    session_->requestEventInfo(details->event);
+                    break;
+                case Search::Kind::Groups:
+                    session_->requestGroupProfile(details->id);
+                    break;
+                }
+            }
+            if(const auto join = mainMenu_->search().takeJoin())
+            {
+                log::info("joining a group{}",
+                          join->fee > 0 ? std::format(" for L${}", join->fee) : std::string());
+                session_->joinGroup(join->group);
+            }
         }
         // And of the parcel we're on.
         const auto parcel = parcel_.requests();
@@ -3176,6 +3235,93 @@ void App::updateSession()
                 if(regionMap_)
                 {
                     regionMap_->mapBlocks(mapBlocks);
+                }
+            }
+        }
+        // Explore's search: the directory's answers, and the details of
+        // what's chosen.
+        else if(m.event.is<protocol::msg::DirPlacesReply>())
+        {
+            if(const auto reply = m.event.decode<protocol::msg::DirPlacesReply>();
+               reply && !reply->QueryData.empty())
+            {
+                std::vector<Search::PlaceRow> rows;
+                for(const auto& r : reply->QueryReplies)
+                {
+                    rows.push_back({r.ParcelID, protocol::toString(r.Name), r.ForSale, r.Dwell});
+                }
+                directory_.places(reply->QueryData.front().QueryID, rows);
+            }
+        }
+        else if(m.event.is<protocol::msg::DirEventsReply>())
+        {
+            if(const auto reply = m.event.decode<protocol::msg::DirEventsReply>())
+            {
+                std::vector<Search::EventRow> rows;
+                for(const auto& r : reply->QueryReplies)
+                {
+                    rows.push_back({r.EventID, r.OwnerID, protocol::toString(r.Name),
+                                    protocol::toString(r.Date), r.UnixTime});
+                }
+                directory_.events(reply->QueryData.QueryID, rows);
+            }
+        }
+        else if(m.event.is<protocol::msg::DirGroupsReply>())
+        {
+            if(const auto reply = m.event.decode<protocol::msg::DirGroupsReply>())
+            {
+                std::vector<Search::GroupRow> rows;
+                for(const auto& r : reply->QueryReplies)
+                {
+                    rows.push_back({r.GroupID, protocol::toString(r.GroupName), r.Members});
+                }
+                directory_.groups(reply->QueryData.QueryID, rows);
+            }
+        }
+        else if(m.event.is<protocol::msg::ParcelInfoReply>())
+        {
+            if(const auto reply = m.event.decode<protocol::msg::ParcelInfoReply>())
+            {
+                const auto& d = reply->Data;
+                directory_.placeInfo({d.ParcelID, protocol::toString(d.Name),
+                                      protocol::toString(d.Desc), protocol::toString(d.SimName),
+                                      glm::dvec3(d.GlobalX, d.GlobalY, d.GlobalZ), d.SnapshotID,
+                                      d.ActualArea, d.Flags});
+            }
+        }
+        else if(m.event.is<protocol::msg::EventInfoReply>())
+        {
+            if(const auto reply = m.event.decode<protocol::msg::EventInfoReply>())
+            {
+                const auto& d = reply->EventData;
+                directory_.eventInfo({d.EventID, protocol::toString(d.Name),
+                                      protocol::toString(d.Creator), protocol::toString(d.Category),
+                                      protocol::toString(d.Desc), protocol::toString(d.Date),
+                                      d.Duration, d.Cover, protocol::toString(d.SimName),
+                                      glm::dvec3(d.GlobalPos.x, d.GlobalPos.y, d.GlobalPos.z)});
+            }
+        }
+        else if(m.event.is<protocol::msg::GroupProfileReply>())
+        {
+            if(const auto reply = m.event.decode<protocol::msg::GroupProfileReply>())
+            {
+                const auto& d = reply->GroupData;
+                directory_.groupInfo({d.GroupID, protocol::toString(d.Name),
+                                      protocol::toString(d.Charter), d.InsigniaID,
+                                      d.GroupMembershipCount, d.MembershipFee, d.OpenEnrollment});
+            }
+        }
+        else if(m.event.is<protocol::msg::JoinGroupReply>())
+        {
+            if(const auto reply = m.event.decode<protocol::msg::JoinGroupReply>())
+            {
+                if(mainMenu_)
+                {
+                    mainMenu_->search().joined(reply->GroupData.GroupID, reply->GroupData.Success);
+                }
+                if(reply->GroupData.Success)
+                {
+                    session_->requestBalance(); // (a fee may have been paid)
                 }
             }
         }
@@ -3935,6 +4081,7 @@ void App::endSession()
     {
         worldMap_->clear();
     }
+    directory_ = Search{};
     if(regionMap_)
     {
         regionMap_->clear();
@@ -7415,6 +7562,15 @@ void App::updateMainMenu()
     {
         mainMenu_->setOpen(false);
         handleLoginAction({LoginAction::Kind::LogOut, {}});
+    }
+    // Search's chosen place or event.
+    if(const auto where = mainMenu_->search().takeTeleport(); where && session_)
+    {
+        if(rlvTeleport(rlv::Teleport::Landmark))
+        {
+            teleportToPick(*where, rlv::Teleport::Landmark);
+            mainMenu_->setOpen(false);
+        }
     }
     // The world map's chosen spot.
     if(const auto where = mainMenu_->worldMap().takeTeleport(); where && session_)

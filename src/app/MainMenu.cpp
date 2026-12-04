@@ -447,6 +447,7 @@ std::unique_ptr<MainMenu> MainMenu::create(gui::Gui& gui, Destinations& destinat
     m->chat_.bind(model);
     m->people_.bind(model);
     m->worldMap_.bind(model);
+    m->search_.bind(model);
     model.Bind("exploreTab", &m->exploreTab_);
     model.Bind("worldHidden", &m->worldHidden_);
     m->profile_.bind(model);
@@ -455,6 +456,7 @@ std::unique_ptr<MainMenu> MainMenu::create(gui::Gui& gui, Destinations& destinat
     m->chat_.setHandle(menu->model_);
     m->people_.setHandle(menu->model_);
     m->worldMap_.setHandle(menu->model_);
+    m->search_.setHandle(menu->model_);
     m->profile_.setHandle(menu->model_);
     m->settings_->setHandle(menu->model_);
 
@@ -1356,6 +1358,18 @@ void MainMenu::update(const Status& status)
     {
         worldHidden_ = status.mapHidden;
         model_.DirtyVariable("worldHidden");
+    }
+    // Explore's search; Show on map takes us to the map, there.
+    if(tab_ == "explore" && exploreTab_ == "search")
+    {
+        search_.update(status.maturity, status.inWorld,
+                       static_cast<double>(SDL_GetTicksNS()) * 1e-9);
+        if(const auto spot = search_.takeShowOnMap(); spot && !status.mapHidden)
+        {
+            worldMap_.showSpot(glm::dvec2(spot->x, spot->y));
+            exploreTab_ = "map";
+            model_.DirtyVariable("exploreTab");
+        }
     }
     if(tab_ == "explore" && exploreTab_ == "map" && !status.mapHidden)
     {

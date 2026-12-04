@@ -51,8 +51,9 @@ OSC, RLV, crash reports, and OpenXR with HUDs on their own panels.
 - [x] ★ Radial menu, the same on desktop and in VR
 - [ ] Teleport UI: map, search, landmarks, home; maybe a minimap (done:
   home, the Destination Guide, Home's map of our region and its
-  neighbours, teleporting to landmarks from the inventory; left: search,
-  a world map, a minimap)
+  neighbours, teleporting to landmarks from the inventory, Explore's
+  world map and search of places, events and groups; left: a minimap,
+  people search on the People tab)
 
 ## Communication
 
@@ -141,7 +142,7 @@ For 1.1:
 After 1.1:
 
 - The snapshot camera, as the next release's main feature (done).
-- Search, then a world map.
+- Search, then a world map (done: Explore's Map and Search).
 - Group, ad-hoc and private voice calls; UI sounds.
 - Low priority: the scripted seated camera (desktop only), minidumps,
   native Metal or D3D12 shaders.

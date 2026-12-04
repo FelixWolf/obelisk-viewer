@@ -86,6 +86,8 @@ add_executable(viewer
   RegionMap.cpp
   WorldMap.cpp
   WorldMapView.cpp
+  Search.cpp
+  SearchView.cpp
   InstantMessages.cpp
   Offers.cpp
   InventoryBrowser.cpp
