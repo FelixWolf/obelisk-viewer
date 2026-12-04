@@ -1,4 +1,5 @@
 #include "App.hpp"
+#include "ChatMention.hpp"
 #include "Programs.hpp"
 
 #include "viewer/core/Branding.hpp"
@@ -3075,6 +3076,21 @@ void App::updateSession()
             {
                 text = protocol::toString(agentAlert->AlertData.Message);
             }
+            // The region about to restart (its alert's notice names it).
+            bool restart = false;
+            if(const auto alert = m.event.decode<protocol::msg::AlertMessage>())
+            {
+                for(const auto& info : alert->AlertInfo)
+                {
+                    restart =
+                        restart || protocol::toString(info.Message).starts_with("RegionRestart");
+                }
+            }
+            if(sounds_ && (restart || !text.empty()))
+            {
+                sounds_->ui(restart ? SoundManager::UiSound::Restart
+                                    : SoundManager::UiSound::Alert);
+            }
             if(!text.empty())
             {
                 log::info("the region says: {}", text);
@@ -3114,10 +3130,19 @@ void App::updateSession()
                 {
                     // an offer (for the notice page)
                 }
-                else if(const auto object =
-                            ims_->handle(*im, login->agentId, std::chrono::system_clock::now()))
+                else
                 {
-                    objectMessage(*object);
+                    // A group (or ad-hoc) chat's line saying our name.
+                    if(im->MessageBlock.Dialog == ImDialog::SessionSend)
+                    {
+                        noticeMention(im->AgentData.AgentID,
+                                      protocol::toString(im->MessageBlock.Message));
+                    }
+                    if(const auto object =
+                           ims_->handle(*im, login->agentId, std::chrono::system_clock::now()))
+                    {
+                        objectMessage(*object);
+                    }
                 }
             }
         }
@@ -6824,6 +6849,86 @@ std::string App::voiceText() const
     return voice_->talking() ? "Mic on" : "Mic off";
 }
 
+std::vector<std::string> App::ourNames() const
+{
+    std::vector<std::string> names;
+    const auto* login = session_ ? session_->login() : nullptr;
+    if(!login)
+    {
+        return names;
+    }
+    if(const AvatarName* name = avatarNames_ ? avatarNames_->get(login->agentId) : nullptr)
+    {
+        names.push_back(name->legacyFirstName);
+        names.push_back(name->username);
+        names.push_back(name->displayName);
+    }
+    return names;
+}
+
+void App::noticeMention(const Uuid& from, std::string_view text)
+{
+    const auto* login = session_ ? session_->login() : nullptr;
+    if(sounds_ && login && from != login->agentId && mentions(text, ourNames()))
+    {
+        sounds_->ui(SoundManager::UiSound::ChatMention);
+    }
+}
+
+void App::updateUiSounds()
+{
+    using Ui = SoundManager::UiSound;
+    // Which kinds are on (the Sound settings).
+    const bool menus = settings_->get(setting::kUiSoundMenus);
+    for(const Ui s : {Ui::MenuAppear, Ui::MenuSlice0, Ui::Click, Ui::WindowOpen, Ui::WindowClose})
+    {
+        sounds_->setEnabled(s, menus);
+    }
+    sounds_->setEnabled(Ui::Alert, settings_->get(setting::kUiSoundAlerts));
+    sounds_->setEnabled(Ui::Restart, settings_->get(setting::kUiSoundAlerts));
+    sounds_->setEnabled(Ui::NewIncomingIm, settings_->get(setting::kUiSoundChats));
+    sounds_->setEnabled(Ui::StartIm, settings_->get(setting::kUiSoundChats));
+    sounds_->setEnabled(Ui::ChatMention, settings_->get(setting::kUiSoundMentions));
+    sounds_->setEnabled(Ui::MoneyUp, settings_->get(setting::kUiSoundMoney));
+    sounds_->setEnabled(Ui::MoneyDown, settings_->get(setting::kUiSoundMoney));
+    sounds_->setEnabled(Ui::TeleportOut, settings_->get(setting::kUiSoundTeleports));
+    sounds_->setEnabled(Ui::Snapshot, settings_->get(setting::kUiSoundShutter));
+
+    UiSoundState& was = uiSoundState_;
+    // Pages opened or closed (the main menu, someone's profile).
+    const bool menuOpen = mainMenu_ && mainMenu_->isOpen() && !homeShown();
+    const bool profileOpen = profilePage_ && profilePage_->isOpen();
+    if(menuOpen != was.menuOpen || profileOpen != was.profileOpen)
+    {
+        const bool opened = (menuOpen && !was.menuOpen) || (profileOpen && !was.profileOpen);
+        sounds_->ui(opened ? Ui::WindowOpen : Ui::WindowClose);
+    }
+    was.menuOpen = menuOpen;
+    was.profileOpen = profileOpen;
+    // A script's dialog or an offer come.
+    const size_t notices = scriptDialogs_.waiting() + (offers_ ? offers_->waiting() : 0);
+    if(notices > was.notices)
+    {
+        sounds_->ui(Ui::Alert);
+    }
+    was.notices = notices;
+    // L$ come or gone (more than L$1, as the official viewer's threshold);
+    // not the balance first heard.
+    const std::optional<int32_t> balance = session_ ? session_->balance() : std::nullopt;
+    if(balance && was.balance && std::abs(*balance - *was.balance) > 1)
+    {
+        sounds_->ui(*balance > *was.balance ? Ui::MoneyUp : Ui::MoneyDown);
+    }
+    was.balance = balance;
+    // A teleport's start (asked for, or the region moving us).
+    const bool teleporting = session_ && session_->teleport().state != session::TeleportState::None;
+    if(teleporting && !was.teleporting)
+    {
+        sounds_->ui(Ui::TeleportOut);
+    }
+    was.teleporting = teleporting;
+}
+
 void App::updateSounds(const render::Scene& scene)
 {
     soundAssets_->update();
@@ -6832,6 +6937,7 @@ void App::updateSounds(const render::Scene& scene)
     {
         sounds_->ui(SoundManager::UiSound::NewIncomingIm);
     }
+    updateUiSounds();
     sounds_->updateUi();
     if(!world_ || !originHandle_)
     {
@@ -7005,6 +7111,10 @@ void App::peopleAction(const PeopleView::Action& action)
         }
         const Uuid session =
             ims_->start(login->agentId, action.who, action.name, std::chrono::system_clock::now());
+        if(sounds_)
+        {
+            sounds_->ui(SoundManager::UiSound::StartIm);
+        }
         mainMenu_->chat().open(session.toString());
         mainMenu_->showTab("chat");
         break;

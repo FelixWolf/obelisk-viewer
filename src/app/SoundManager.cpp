@@ -42,9 +42,19 @@ const Uuid kMenuSlice[SoundManager::kMenuSlices] = {
     *Uuid::parse("242af82b-43c2-9a3b-e108-3b0c7e384981"),
     *Uuid::parse("c1f334fb-a5be-8fe7-22b3-29631c21cf0b"),
 };
-// UISndClick, UISndNewIncomingIMSession.
+// UISndClick, UISndNewIncomingIMSession, and the rest (UiSound's order).
 const Uuid kClick = *Uuid::parse("4c8c3c77-de8d-bde2-b9b8-32635e0fd4a6");
 const Uuid kNewIncomingIm = *Uuid::parse("67cc2844-00f3-2b3c-b991-6418d01e1bb7");
+const Uuid kWindowOpen = *Uuid::parse("c80260ba-41fd-8a46-768a-6bf236360e3a");
+const Uuid kWindowClose = *Uuid::parse("2c346eda-b60c-ab33-1119-b8941916a499");
+const Uuid kAlert = *Uuid::parse("ed124764-705d-d497-167a-182cd9fa2e6c");
+const Uuid kStartIm = *Uuid::parse("c825dfbc-9827-7e02-6507-3713d18916c1");
+const Uuid kMoneyUp = *Uuid::parse("77a018af-098e-c037-51a6-178f05877c6f");
+const Uuid kMoneyDown = *Uuid::parse("104974e3-dfda-428b-99ee-b0d4e748d3a3");
+const Uuid kSnapshot = *Uuid::parse("3d09f582-3851-c0e0-f5ba-277ac5c73fb4");
+const Uuid kTeleportOut = *Uuid::parse("d7a9a565-a013-2a69-797d-5332baa1a947");
+const Uuid kRestart = *Uuid::parse("b92a0f64-7709-8811-40c5-16afd624a45f");
+const Uuid kChatMention = *Uuid::parse("03e77cb5-592c-5b33-d271-2e46497c3fb3");
 constexpr auto kUiWait = std::chrono::milliseconds(500);
 // A new conversation's sound may load slower: it still says something then.
 constexpr auto kImWait = std::chrono::seconds(5);
@@ -75,7 +85,7 @@ void SoundManager::trigger(const Uuid& sound, const glm::vec3& position, float g
 
 void SoundManager::ui(UiSound sound, int slice)
 {
-    if(!engine_)
+    if(!engine_ || sound == UiSound::Count || !enabled_[static_cast<size_t>(sound)])
     {
         return;
     }
@@ -93,11 +103,45 @@ void SoundManager::ui(UiSound sound, int slice)
     case UiSound::NewIncomingIm:
         id = &kNewIncomingIm;
         break;
+    case UiSound::WindowOpen:
+        id = &kWindowOpen;
+        break;
+    case UiSound::WindowClose:
+        id = &kWindowClose;
+        break;
+    case UiSound::Alert:
+        id = &kAlert;
+        break;
+    case UiSound::StartIm:
+        id = &kStartIm;
+        break;
+    case UiSound::MoneyUp:
+        id = &kMoneyUp;
+        break;
+    case UiSound::MoneyDown:
+        id = &kMoneyDown;
+        break;
+    case UiSound::Snapshot:
+        id = &kSnapshot;
+        break;
+    case UiSound::TeleportOut:
+        id = &kTeleportOut;
+        break;
+    case UiSound::Restart:
+        id = &kRestart;
+        break;
+    case UiSound::ChatMention:
+        id = &kChatMention;
+        break;
+    case UiSound::Count:
+        break;
     }
     assets_.get(*id);
-    const Clock::duration wait = sound == UiSound::NewIncomingIm
-                                     ? Clock::duration(kImWait)
-                                     : Clock::duration(kUiWait);
+    // What says something still does, late; a click or a slice doesn't.
+    const bool tells = sound != UiSound::MenuAppear && sound != UiSound::MenuSlice0 &&
+                       sound != UiSound::Click && sound != UiSound::WindowOpen &&
+                       sound != UiSound::WindowClose;
+    const Clock::duration wait = tells ? Clock::duration(kImWait) : Clock::duration(kUiWait);
     uiTriggers_.push_back({*id, glm::vec3(0.0f), 1.0f, Clock::now(), wait});
 }
 
@@ -129,9 +173,12 @@ void SoundManager::updateUi()
 
 void SoundManager::preloadUi()
 {
-    assets_.get(kMenuAppear);
-    assets_.get(kClick);
-    assets_.get(kNewIncomingIm);
+    for(const Uuid* id :
+        {&kMenuAppear, &kClick, &kNewIncomingIm, &kWindowOpen, &kWindowClose, &kAlert, &kStartIm,
+         &kMoneyUp, &kMoneyDown, &kSnapshot, &kTeleportOut, &kRestart, &kChatMention})
+    {
+        assets_.get(*id);
+    }
     for(const Uuid& id : kMenuSlice)
     {
         assets_.get(id);

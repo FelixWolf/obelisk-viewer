@@ -29,6 +29,7 @@ add_executable(viewer_tests
   RegionMapTests.cpp
   WorldMapTests.cpp
   SearchTests.cpp
+  ChatMentionTests.cpp
   InventoryBrowserTests.cpp
   CurrentOutfitTests.cpp
   ParcelInfoTests.cpp
@@ -125,6 +126,7 @@ add_executable(viewer_tests
   ${PROJECT_SOURCE_DIR}/src/app/RegionMap.cpp
   ${PROJECT_SOURCE_DIR}/src/app/WorldMap.cpp
   ${PROJECT_SOURCE_DIR}/src/app/Search.cpp
+  ${PROJECT_SOURCE_DIR}/src/app/ChatMention.cpp
   ${PROJECT_SOURCE_DIR}/src/app/InventoryBrowser.cpp
   ${PROJECT_SOURCE_DIR}/src/app/CurrentOutfit.cpp
   ${PROJECT_SOURCE_DIR}/src/app/ParcelInfo.cpp

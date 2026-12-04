@@ -927,8 +927,22 @@ void App::rlvLookAtWorn(double now)
 void App::hearChat(const protocol::CircuitEvent& event)
 {
     const auto now = LocalChat::Clock::now();
+    // Someone saying our name (what they said as we hear it).
+    const auto heard = [&](const auto& data, std::string_view text)
+    {
+        const bool spoken = data.ChatType == ChatType::Whisper ||
+                            data.ChatType == ChatType::Normal || data.ChatType == ChatType::Shout;
+        if(data.SourceType == ChatSource::Agent && spoken)
+        {
+            noticeMention(data.SourceID, text);
+        }
+    };
     if(!rlv_)
     {
+        if(const auto said = event.decode<protocol::msg::ChatFromSimulator>())
+        {
+            heard(said->ChatData, protocol::toString(said->ChatData.Message));
+        }
         localChat_.handle(event, *avatarNames_, now);
         return;
     }
@@ -981,6 +995,7 @@ void App::hearChat(const protocol::CircuitEvent& event)
         text = rlvCensorLocation(std::move(text));
         name = rlvCensorLocation(std::move(name));
     }
+    heard(c, text);
     localChat_.handle(c.SourceType, c.ChatType, c.Audible, c.SourceID, c.OwnerID, std::move(name),
                       std::move(text), names, now);
 }

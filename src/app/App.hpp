@@ -563,6 +563,23 @@ private:
     std::unique_ptr<SoundAssets> soundAssets_;
     std::unique_ptr<SoundManager> sounds_;
     void updateSounds(const render::Scene& scene);
+    // Interface sounds for what's changed since the last frame (pages
+    // opened or closed, notices come, L$ come or gone, a teleport's start),
+    // each kind as its setting (audio.ui_*) says.
+    void updateUiSounds();
+    // Our names (first name, username, display name), to notice them said.
+    std::vector<std::string> ourNames() const;
+    // A line said nearby or in a group chat: our name in it sounds.
+    void noticeMention(const Uuid& from, std::string_view text);
+    struct UiSoundState
+    {
+        bool menuOpen = false;
+        bool profileOpen = false;
+        size_t notices = 0;
+        std::optional<int32_t> balance;
+        bool teleporting = false;
+    };
+    UiSoundState uiSoundState_;
     // Voice (after sounds_, whose output it plays through).
     std::unique_ptr<voice::VoiceClient> voice_;
     std::unique_ptr<MicrophoneList> microphones_; // for the Settings tab

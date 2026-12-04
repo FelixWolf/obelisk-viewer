@@ -184,7 +184,8 @@ std::vector<SettingDefinition> viewerSettings()
         defineSetting(kUiVolume, int32_t{50},
                       {.page = "Sound",
                        .label = "Interface",
-                       .description = "The interface's own sounds, such as the VR menu's.",
+                       .description =
+                           "The interface's own sounds: menus, alerts, L$, teleports (each below).",
                        .minimum = 0,
                        .maximum = 100,
                        .step = 5,
@@ -227,6 +228,37 @@ std::vector<SettingDefinition> viewerSettings()
                        .step = 5,
                        .unit = "%",
                        .hidden = !kHaveMedia}),
+        defineSetting(kUiSoundMenus, true,
+                      {.page = "Sound",
+                       .section = "Interface sounds",
+                       .label = "Menus and pages",
+                       .description = "The radial menu, pages opening and closing, clicks."}),
+        defineSetting(kUiSoundAlerts, true,
+                      {.page = "Sound",
+                       .label = "Alerts",
+                       .description = "A script's dialog, an offer (a teleport, friendship, "
+                                      "inventory), the region telling you something or "
+                                      "about to restart."}),
+        defineSetting(kUiSoundChats, true,
+                      {.page = "Sound",
+                       .label = "Conversations",
+                       .description = "Someone starting a conversation with you, or your "
+                                      "starting one."}),
+        defineSetting(kUiSoundMentions, true,
+                      {.page = "Sound",
+                       .label = "Your name said",
+                       .description = "Someone nearby or in a group chat saying your name "
+                                      "(first name, username or display name)."}),
+        defineSetting(
+            kUiSoundMoney, true,
+            {.page = "Sound", .label = "L$ changes", .description = "L$ coming in or going out."}),
+        defineSetting(
+            kUiSoundTeleports, true,
+            {.page = "Sound", .label = "Teleports", .description = "A teleport starting."}),
+        defineSetting(kUiSoundShutter, true,
+                      {.page = "Sound",
+                       .label = "Camera shutter",
+                       .description = "The snapshot camera taking a photo (only you hear it)."}),
 
         // --- Voice ------------------------------------------------------------------
         defineSetting(kVoice, true,

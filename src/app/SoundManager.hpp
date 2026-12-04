@@ -36,6 +36,7 @@
 
 #include <glm/vec3.hpp>
 
+#include <array>
 #include <chrono>
 #include <functional>
 #include <memory>
@@ -70,16 +71,33 @@ public:
     // Loads it ahead (PreloadSound).
     void preload(const Uuid& sound) { assets_.get(sound); }
 
-    // Interface sounds: the pie menu's opening, a slice (0..7,
-    // counterclockwise from the right) being pointed at, something chosen
-    // (a click), and someone starting a conversation with us.
+    // Interface sounds (the official viewer's, settings.xml UISnd*): the
+    // pie menu's opening, a slice (0..7, counterclockwise from the right)
+    // being pointed at, something chosen (a click), someone starting a
+    // conversation with us; a page opened or closed, an alert (a script's
+    // dialog, an offer, the region's word), our starting a conversation,
+    // L$ come or gone, a photo taken, a teleport's start, the region about
+    // to restart, our name said in chat.
     enum class UiSound : uint8_t
     {
         MenuAppear,
         MenuSlice0, // ... MenuSlice0 + 7
         Click,
         NewIncomingIm,
+        WindowOpen,
+        WindowClose,
+        Alert,
+        StartIm,
+        MoneyUp,
+        MoneyDown,
+        Snapshot,
+        TeleportOut,
+        Restart,
+        ChatMention,
+        Count,
     };
+    // Some may be turned off (the Sound settings'); all are on at first.
+    void setEnabled(UiSound sound, bool on) { enabled_[static_cast<size_t>(sound)] = on; }
     static constexpr int kMenuSlices = 8;
     // Plays it (if it's loaded soon; else it's too late to).
     void ui(UiSound sound, int slice = 0);
@@ -164,6 +182,12 @@ private:
     float master_ = 1.0f;
     float sounds_ = 1.0f;
     float ui_ = 0.5f;
+    std::array<bool, static_cast<size_t>(UiSound::Count)> enabled_ = []
+    {
+        std::array<bool, static_cast<size_t>(UiSound::Count)> all{};
+        all.fill(true);
+        return all;
+    }();
 };
 
 } // namespace viewer

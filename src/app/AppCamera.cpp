@@ -130,6 +130,10 @@ void App::toggleCamera()
     if(snapshot_.isOpen() || cameraOpening_)
     {
         cameraOpening_ = false;
+        if(sounds_)
+        {
+            sounds_->ui(SoundManager::UiSound::WindowClose);
+        }
         snapshot_.close();
         controls_.showCamera(std::nullopt);
         controls_.setCameraGrips({});
@@ -138,6 +142,10 @@ void App::toggleCamera()
     }
     // Out in placeCamera, where the hands are known this frame.
     cameraOpening_ = true;
+    if(sounds_)
+    {
+        sounds_->ui(SoundManager::UiSound::WindowOpen);
+    }
 }
 
 SnapshotCamera::Anchors App::cameraAnchors(const render::Scene& scene) const
@@ -412,6 +420,10 @@ void App::placeCamera(render::Scene& scene)
     if(photo)
     {
         developingSince_ = now;
+        if(sounds_)
+        {
+            sounds_->ui(SoundManager::UiSound::Snapshot); // the shutter (ours alone)
+        }
         photoPixels_.reset();
     }
     const uint32_t rate = SnapshotCamera::rateFrom(settings_->get(setting::kCameraRate));
