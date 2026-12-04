@@ -260,6 +260,7 @@
                             <div class="teleport key orange" data-if="!invItem.changing &amp;&amp; !invItem.worn" data-event-click="invAttach">Attach</div>
                             <div class="teleport key red" data-if="!invItem.changing &amp;&amp; invItem.worn" data-event-click="invDetach">Detach</div>
                         </div>
+                        <div class="teleport key orange" data-if="invItem.landmark" data-event-click="invTeleport">Teleport</div>
                     </div>
                 </div>
                 <div class="description"><div class="text">{{ invItem.description }}</div></div>

@@ -3129,6 +3129,17 @@ void App::updateSession()
                     camera_.shift(glm::vec3(moved));
                 }
             }
+            else if(arrivalGlobal_ && !fixedCamera_)
+            {
+                // First seen since arriving: where it really is, not where
+                // the arrival said.
+                const glm::dvec3 off = *global - *arrivalGlobal_;
+                if(glm::length(off) < 50.0)
+                {
+                    camera_.shift(glm::vec3(off));
+                }
+            }
+            arrivalGlobal_.reset();
             lastAgentGlobal_ = global;
         }
     }
@@ -3248,10 +3259,20 @@ void App::handleArrival(const session::Arrival& arrival)
     }
     originHandle_ = arrival.region;
     lastAgentGlobal_.reset();
+    arrivalGlobal_ =
+        glm::dvec3(static_cast<double>(arrival.region >> 32) + arrival.position.x,
+                   static_cast<double>(arrival.region & 0xFFFFFFFFu) + arrival.position.y,
+                   static_cast<double>(arrival.position.z));
     const glm::vec2 look(arrival.lookAt.x, arrival.lookAt.y);
     if(glm::length(look) > 0.01f)
     {
         agent_.setYaw(glm::degrees(std::atan2(look.y, look.x)));
+    }
+    else if(arrival.kind != session::Arrival::Kind::Login)
+    {
+        // As we faced (a landmark's or home's teleport): the way the camera
+        // does, as a teleport to a place asks to.
+        agent_.setYaw(camera_.yaw());
     }
     if(walkHeading_ && pendingTeleport_.empty())
     {
@@ -6801,6 +6822,14 @@ void App::updateMainMenu()
                 log::info("wearing the outfit '{}'", folder->name);
                 currentOutfit_->wearOutfit(folder->id, rlvOutfitHolds());
             }
+        }
+        else if(action->kind == MainMenu::InventoryAction::Kind::Teleport && item &&
+                item->type == inventory::kLandmark && !item->assetId.isNull() &&
+                rlvTeleport(rlv::Teleport::Landmark))
+        {
+            log::info("[inv] Teleporting to the landmark: {}", inventoryPath(item->id));
+            session_->teleportToLandmark(item->assetId);
+            mainMenu_->setOpen(false);
         }
         else if(action->kind == MainMenu::InventoryAction::Kind::TakeOff && item)
         {

@@ -779,7 +779,9 @@ void Session::handleAgentMovementComplete(Region& region, const protocol::Circui
                                                               : Arrival::Kind::Crossing;
     arrival.region = region.handle;
     arrival.position = m->Data.Position;
-    arrival.lookAt = m->Data.LookAt;
+    arrival.lookAt = arrival.kind == Arrival::Kind::Teleport && teleport_.keepsFacing
+                         ? protocol::Vector3{0, 0, 0}
+                         : m->Data.LookAt;
     agentRegion_ = region.handle;
     agentPosition_ = m->Data.Position;
     lastArrival_ = arrival;
@@ -1357,19 +1359,32 @@ void Session::sendViewerEffect(const Uuid& id, uint8_t type, float duration,
 
 void Session::teleportHome()
 {
+    // A null landmark means home (llagent.cpp).
+    teleportToLandmark(Uuid());
+}
+
+void Session::teleportToLandmark(const Uuid& asset)
+{
     const Region* main = mainRegion();
     if(state_ != SessionState::Connected || teleport_.state != TeleportState::None || !main)
     {
         return;
     }
-    // A null landmark means home (llagent.cpp).
     msg::TeleportLandmarkRequest request;
     request.Info.AgentID = login_->agentId;
     request.Info.SessionID = login_->sessionId;
+    request.Info.LandmarkID = asset;
     send(*main, request, true);
-    teleport_ = {.state = TeleportState::Requested};
+    teleport_ = {.state = TeleportState::Requested, .keepsFacing = true};
     teleportDeadline_ = Clock::now() + kTeleportTimeout;
-    log::info("teleport: home");
+    if(asset.isNull())
+    {
+        log::info("teleport: home");
+    }
+    else
+    {
+        log::info("teleport: to landmark {}", asset.toString());
+    }
 }
 
 void Session::sendTeleportRequest(uint64_t regionHandle, protocol::Vector3 position)
@@ -1521,8 +1536,9 @@ void Session::handleCircuitEvent(const protocol::CircuitEvent& event)
            m && m->Info.AgentID == login_->agentId)
         {
             agentPosition_ = m->Info.Position;
-            lastArrival_ = Arrival{Arrival::Kind::LocalTeleport, region->handle, m->Info.Position,
-                                   m->Info.LookAt};
+            lastArrival_ =
+                Arrival{Arrival::Kind::LocalTeleport, region->handle, m->Info.Position,
+                        teleport_.keepsFacing ? protocol::Vector3{0, 0, 0} : m->Info.LookAt};
             arrivals_++;
             teleport_ = {};
             log::info("teleported within the region to ({:.1f}, {:.1f}, {:.1f})",

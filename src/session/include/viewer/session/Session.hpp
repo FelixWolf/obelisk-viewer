@@ -73,6 +73,9 @@ struct TeleportStatus
     TeleportState state = TeleportState::None;
     std::string message{}; // the simulator's latest progress message
     std::string failure{}; // why the last teleport failed; empty if it didn't
+    // We go on facing as we did (a landmark's or home's: the simulator's
+    // way to face isn't ours): its arrival's lookAt is zero.
+    bool keepsFacing = false;
 };
 
 // The agent arrived somewhere: logged in, teleported, walked into another
@@ -89,7 +92,7 @@ struct Arrival
     Kind kind = Kind::Login;
     uint64_t region = 0; // handle
     protocol::Vector3 position{};
-    protocol::Vector3 lookAt{1, 0, 0};
+    protocol::Vector3 lookAt{1, 0, 0}; // zero: as we faced (TeleportStatus::keepsFacing)
 };
 
 // AgentUpdate control flags (as indra_constants.h's AGENT_CONTROL_*).
@@ -288,6 +291,9 @@ public:
     void teleportTo(uint64_t regionHandle, protocol::Vector3 position,
                     std::optional<protocol::Vector3> lookAt = std::nullopt);
     void teleportHome();
+    // To where a landmark (its asset, not its inventory item) is: the
+    // simulator reads it.
+    void teleportToLandmark(const Uuid& asset);
     const TeleportStatus& teleport() const { return teleport_; }
 
     // The world map. Its answers come with the world's messages

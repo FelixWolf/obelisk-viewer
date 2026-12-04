@@ -244,6 +244,7 @@ std::unique_ptr<MainMenu> MainMenu::create(gui::Gui& gui, Destinations& destinat
         item.RegisterMember("image", &InvItem::image);
         item.RegisterMember("link", &InvItem::link);
         item.RegisterMember("attachable", &InvItem::attachable);
+        item.RegisterMember("landmark", &InvItem::landmark);
         item.RegisterMember("clothing", &InvItem::clothing);
         item.RegisterMember("bodyPart", &InvItem::bodyPart);
         item.RegisterMember("worn", &InvItem::worn);
@@ -304,7 +305,8 @@ std::unique_ptr<MainMenu> MainMenu::create(gui::Gui& gui, Destinations& destinat
                             });
     for(const auto& [event, kind] : {std::pair{"invWear", InventoryAction::Kind::Wear},
                                      std::pair{"invAdd", InventoryAction::Kind::Add},
-                                     std::pair{"invTakeOff", InventoryAction::Kind::TakeOff}})
+                                     std::pair{"invTakeOff", InventoryAction::Kind::TakeOff},
+                                     std::pair{"invTeleport", InventoryAction::Kind::Teleport}})
     {
         model.BindEventCallback(
             event,
@@ -1010,6 +1012,8 @@ void MainMenu::updateInventory(const Status& status)
             own->isLink() ? (target ? "A link to it" : "A link (to something not here)") : "";
         invTarget_ = i.id;
         item.attachable = i.type == inventory::kObject && (!own->isLink() || target);
+        item.landmark =
+            i.type == inventory::kLandmark && !i.assetId.isNull() && (!own->isLink() || target);
         item.clothing = i.type == CurrentOutfit::kClothing;
         item.bodyPart = i.type == CurrentOutfit::kBodyPart;
         item.worn = (status.worn && status.worn->contains(i.id)) ||

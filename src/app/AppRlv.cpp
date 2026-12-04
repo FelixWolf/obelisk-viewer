@@ -1596,6 +1596,8 @@ bool App::rlvInventoryAction(const MainMenu::InventoryAction& action)
         break;
     case Kind::WearOutfit:
         break; // what's locked stays on (rlvOutfitHolds)
+    case Kind::Teleport:
+        break; // @tplm: rlvTeleport, with its own notice
     }
     if(!ok)
     {

@@ -22,6 +22,7 @@ namespace viewer::inventory
 // Asset types (llassettype.h) the viewer cares about by number.
 enum AssetType : int
 {
+    kLandmark = 3,
     kClothingAsset = 5,
     kObject = 6,
     kBodyPartAsset = 13,

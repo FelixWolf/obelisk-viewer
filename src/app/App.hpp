@@ -1002,6 +1002,10 @@ private:
     std::string pendingTeleport_;      // --teleport, once we're in
     std::optional<float> walkHeading_; // --walk
     uint64_t arrivedTicks_ = 0;
+    // Where an arrival put the camera behind the avatar (global m): once
+    // the avatar is seen, the camera moved on by where it really is (a
+    // teleport's landing point is often a few meters from where it said).
+    std::optional<glm::dvec3> arrivalGlobal_;
     uint64_t lastMemoryLog_ = 0;
     std::array<char, 256> teleportInput_{};
 
