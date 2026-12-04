@@ -577,7 +577,7 @@ TEST_CASE("Session: teleport by region name, then walk into a neighbour")
     CHECK(session.state() == SessionState::Connected);
 }
 
-TEST_CASE("Session: a refused teleport keeps us where we are")
+TEST_CASE("Session: a refused teleport keeps us where we are; home and landmarks")
 {
     FakeSimulator sim;
     std::atomic<uint16_t> httpPort{0};
@@ -611,6 +611,34 @@ TEST_CASE("Session: a refused teleport keeps us where we are")
     CHECK(sim.count<msg::TeleportLandmarkRequest>() == 1);
     CHECK(session.mainRegion()->name == "Here");
     CHECK(session.state() == SessionState::Connected);
+    // Home is the null landmark.
+    const auto home = sim.take<msg::TeleportLandmarkRequest>();
+    REQUIRE(home);
+    CHECK(home->second.Info.LandmarkID.isNull());
+    CHECK(home->second.Info.AgentID == kAgent);
+
+    // A landmark: its asset, for the simulator to read.
+    const viewer::Uuid landmark = *viewer::Uuid::parse("0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0");
+    session.teleportToLandmark(landmark);
+    const auto request = sim.waitFor<msg::TeleportLandmarkRequest>();
+    REQUIRE(request);
+    CHECK(request->second.Info.LandmarkID == landmark);
+    CHECK(session.teleport().state == TeleportState::Requested);
+    CHECK(session.teleport().keepsFacing);
+
+    // Arriving (here, within the region): the simulator's way to face isn't
+    // ours; we go on facing as we did (a zero lookAt).
+    msg::TeleportLocal local;
+    local.Info.AgentID = kAgent;
+    local.Info.Position = {10, 20, 30};
+    local.Info.LookAt = {0, 1, 0};
+    sim.send(local, true);
+    REQUIRE(pumpUntil(session, [&] { return session.arrivals() == 2; }));
+    CHECK(session.lastArrival().kind == viewer::session::Arrival::Kind::LocalTeleport);
+    CHECK(session.lastArrival().lookAt.x == 0.0f);
+    CHECK(session.lastArrival().lookAt.y == 0.0f);
+    CHECK(session.teleport().state == TeleportState::None);
+    CHECK_FALSE(session.teleport().keepsFacing);
 }
 
 TEST_CASE("Session: handshake replies wait for the object cache; misses are requested")

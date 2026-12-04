@@ -50,7 +50,7 @@ OSC, RLV, crash reports, and OpenXR with HUDs on their own panels.
 - [x] ★ Radial menu, the same on desktop and in VR
 - [ ] Teleport UI: map, search, landmarks, home; maybe a minimap (done:
   home, the Destination Guide, Home's map of our region and its
-  neighbours; left: teleporting to landmarks from the inventory, search,
+  neighbours, teleporting to landmarks from the inventory; left: search,
   a world map, a minimap)
 
 ## Communication
@@ -133,7 +133,7 @@ For 1.1:
 
 1. VR comfort: the vignette and seated mode (done).
 2. Full-screen HUDs (done).
-3. Teleporting to landmarks.
+3. Teleporting to landmarks (done).
 4. Controller bindings (and key bindings).
 5. Pay and buy, last so they get the most testing (on Aditi first).
 

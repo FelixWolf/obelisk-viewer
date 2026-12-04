@@ -199,6 +199,7 @@ public:
             Add,        // clothing, over what's worn
             TakeOff,    // clothing
             WearOutfit, // an outfit (a folder) instead of what's worn
+            Teleport,   // to a landmark
         };
         Kind kind = Kind::Attach;
         Uuid item; // the item itself (not a link to it), or the outfit's folder
@@ -281,6 +282,7 @@ public:
         Rml::String image; // asset://... for textures; empty: none
         Rml::String link;  // "A link" when it's one
         bool attachable = false;
+        bool landmark = false; // can be teleported to
         bool clothing = false; // can be added over others, and taken off
         bool bodyPart = false;
         bool worn = false;
