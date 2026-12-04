@@ -55,6 +55,15 @@ struct Candidate
 // ProvisionVoiceAccountRequest: a connection asked for (`parcel`: its own
 // channel; nothing: the estate's), and given up.
 llsd::Value provisionRequest(const std::string& sdp, std::optional<int> parcel);
+// A call's (a group's, ad-hoc or one to one): its channel and credentials,
+// as the session gave them (ChatSessionRequest "call").
+struct CallChannel
+{
+    std::string channel;
+    std::string credentials;
+    bool operator==(const CallChannel&) const = default;
+};
+llsd::Value callProvisionRequest(const std::string& sdp, const CallChannel& call);
 llsd::Value logoutRequest(const std::string& viewerSession);
 struct ProvisionReply
 {

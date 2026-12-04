@@ -2941,8 +2941,25 @@ void App::updateSession()
         }
         else if(e.name == "ChatterBoxInvitation" && session_->login())
         {
-            // A group or ad-hoc chat's first message: joined (accepted).
-            ims_->invitation(e.body, session_->login()->agentId, std::chrono::system_clock::now());
+            // A call (to answer); or a group or ad-hoc chat's first message:
+            // joined (accepted). Calls aren't shown while voice is off.
+            if(!e.body["voice"].isUndefined())
+            {
+                if(voice_->enabled())
+                {
+                    calls_.invited(e.body, callNow());
+                }
+            }
+            else
+            {
+                ims_->invitation(e.body, session_->login()->agentId,
+                                 std::chrono::system_clock::now());
+            }
+        }
+        else if(e.name == "ChatterBoxSessionStartReply")
+        {
+            // A chat we started (a group's, for its call).
+            calls_.sessionStarted(e.body["session_id"].asUuid(), callNow());
         }
     }
 
@@ -4146,6 +4163,7 @@ void App::endSession()
     complexity_->clear();
     renderInfo_->clear();
     impostors_.clear();
+    endCalls();
     voice_->stop();
     voiceIndicators_.clear();
     friends_.clear();
@@ -5282,6 +5300,11 @@ MenuItem App::radialMenu()
                     .staying(),
             }),
     };
+    // In a call: Hang up, first of the rest (only then: the menu's full).
+    if(calls_.current())
+    {
+        items.push_back(MenuItem::run("Hang up", [this] { calls_.hangUp(); }));
+    }
     std::move(rest.begin(), rest.end(), std::back_inserter(items));
     return MenuItem::submenu("", std::move(items));
 }
@@ -6036,7 +6059,8 @@ void App::say(std::string_view typed)
 
 bool App::noticeWaiting() const
 {
-    return purchases_.current() || scriptDialogs_.front() || (offers_ && offers_->front());
+    return purchases_.current() || !calls_.invitations().empty() || scriptDialogs_.front() ||
+           (offers_ && offers_->front());
 }
 
 void App::updateScriptDialogs()
@@ -6062,8 +6086,9 @@ void App::updateScriptDialogs()
             purchase.armed = p->stage == Purchases::Stage::Confirming && now >= p->confirmFrom;
             purchase.version = purchases_.version();
         }
-        dialogPage_->update(scriptDialogs_, *offers_, purchase, headset, headset,
-                            camera_.firstPerson() && !headset && !cursorFree());
+        dialogPage_->update(scriptDialogs_, *offers_, purchase,
+                            calls_.invitations().empty() ? nullptr : &calls_.invitations().front(),
+                            headset, headset, camera_.firstPerson() && !headset && !cursorFree());
     }
     if(onPanel != controls_.noticeOpen())
     {
@@ -6078,6 +6103,19 @@ void App::updateScriptDialogs()
     if(action && action->purchase)
     {
         purchaseAction(*action);
+        return;
+    }
+    if(action && !action->call.isNull())
+    {
+        // A call answered or declined.
+        if(action->kind == ScriptDialogPage::Action::Kind::Accept)
+        {
+            calls_.answer(action->call, callNow());
+        }
+        else
+        {
+            calls_.decline(action->call);
+        }
         return;
     }
     if(action && action->offer)
@@ -6713,6 +6751,7 @@ void App::updateVoice()
                                glm::dvec3(c.position);
         w.placement.listenerRotation = glm::quat_cast(frame);
     }
+    updateCalls();
     voice_->update(w, voice::VoiceClient::Clock::now());
 }
 
@@ -6912,6 +6951,17 @@ void App::updateUiSounds()
         sounds_->ui(Ui::Alert);
     }
     was.notices = notices;
+    // A call to answer: the alert, and again every few seconds while it
+    // waits (easily missed with a headset on).
+    constexpr double kRingEvery = 5.0;
+    const size_t calls = calls_.invitations().size();
+    const double now = callNow();
+    if(calls > was.calls || (calls > 0 && now - was.ringedAt > kRingEvery))
+    {
+        sounds_->ui(Ui::Alert);
+        was.ringedAt = now;
+    }
+    was.calls = calls;
     // L$ come or gone (more than L$1, as the official viewer's threshold);
     // not the balance first heard.
     const std::optional<int32_t> balance = session_ ? session_->balance() : std::nullopt;
@@ -7101,6 +7151,12 @@ void App::peopleAction(const PeopleView::Action& action)
     using Kind = PeopleView::Action::Kind;
     switch(action.kind)
     {
+    case Kind::Call:
+    {
+        const AvatarName* name = avatarNames_ ? avatarNames_->get(action.who) : nullptr;
+        callPerson(action.who, name ? name->completeName() : std::string("Someone"));
+        break;
+    }
     case Kind::Message:
     {
         if(rlv_ && !ims_->find(directSession(login->agentId, action.who)) &&
@@ -7512,6 +7568,21 @@ void App::updateMainMenu()
     status.voiceStatus = [this](const Uuid& id) { return voice_->status(id); };
     status.voice = session_ ? voiceText() : std::string();
     status.microphone = voice_->talking();
+    // A call: what it's doing, and whether one can be made (voice on, in
+    // the world).
+    if(const auto& call = calls_.current())
+    {
+        using State = VoiceCalls::State;
+        const size_t others = call->participants.size();
+        status.callLine = call->state == State::Starting     ? "Calling " + call->name + "..."
+                          : call->state == State::Ringing    ? "Ringing " + call->name + "..."
+                          : call->state == State::Connecting ? "Joining " + call->name + "..."
+                          : call->kind == VoiceCalls::Kind::Direct
+                              ? "In a call with " + call->name
+                              : std::format("{}: {} in the call", call->name, others + 1);
+        status.callSession = call->session.toString();
+    }
+    status.callable = session_ && session_->login() && voice_->enabled();
     if(mainMenu_->tab() == "settings")
     {
         const std::string& page = mainMenu_->settings().pageName();
@@ -7680,6 +7751,18 @@ void App::updateMainMenu()
         {
             teleportToPick(*where, rlv::Teleport::Landmark);
             mainMenu_->setOpen(false);
+        }
+    }
+    // A call asked for on the menu: hung up, or a conversation's.
+    if(const auto call = mainMenu_->takeCallAction())
+    {
+        if(call->hangUp)
+        {
+            calls_.hangUp();
+        }
+        else if(const auto session = Uuid::parse(call->session))
+        {
+            callSession(*session);
         }
     }
     // The world map's chosen spot.

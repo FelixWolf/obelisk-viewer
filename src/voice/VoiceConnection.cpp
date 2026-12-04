@@ -40,6 +40,13 @@ VoiceConnection::VoiceConnection(net::HttpClient& http, PeerFactory peers, std::
 {
 }
 
+VoiceConnection::VoiceConnection(net::HttpClient& http, PeerFactory peers, std::string name,
+                                 CallChannel call)
+    : VoiceConnection(http, std::move(peers), std::move(name), std::nullopt)
+{
+    call_ = std::move(call);
+}
+
 VoiceConnection::~VoiceConnection()
 {
     close();
@@ -148,12 +155,17 @@ void VoiceConnection::update(Clock::time_point now)
         }
         if(!r.response.ok())
         {
+            if(r.response.status == 409 || r.response.status == 401)
+            {
+                refusals_++;
+            }
             fail(r.response.status == 409   ? std::string("the channel is full")
                  : r.response.status == 401 ? std::string("not let into the channel")
                                             : "asking for it: " + why(r.response),
                  now);
             return;
         }
+        refusals_ = 0;
         const auto body = llsd::parse(r.response.bodyText());
         const auto reply = body ? parseProvisionReply(*body) : std::nullopt;
         if(reply)
@@ -185,7 +197,8 @@ void VoiceConnection::update(Clock::time_point now)
     {
         state_ = State::Requesting;
         deadline_ = now + kTimeout + 5s; // the request's own comes first
-        group_->send(post(provisionUrl_, provisionRequest(offer_, parcel_)),
+        group_->send(post(provisionUrl_, call_ ? callProvisionRequest(offer_, *call_)
+                                               : provisionRequest(offer_, parcel_)),
                      [this](net::HttpResponse&& response)
                      { replies_.push({false, std::move(response)}); });
     }

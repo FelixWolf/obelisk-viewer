@@ -75,6 +75,7 @@ public:
             SetRights,       // what we let a friend do: `rights`
             SetRender,       // how they're drawn: `render`
             Profile,         // show their profile
+            Call,            // a voice call with them
         };
         Kind kind = Kind::Message;
         Uuid who;

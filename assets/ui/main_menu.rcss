@@ -76,6 +76,23 @@ body
     padding: 38dp 24dp 0 0;
 }
 #voice .key { white-space: nowrap; }
+/* A call: what it's doing over its Hang up key. */
+#call
+{
+    flex-shrink: 0;
+    width: 214dp;
+    padding: 12dp 16dp 0 0;
+}
+#call .call-line
+{
+    font-size: 14dp;
+    color: var(--live);
+    white-space: nowrap;
+    overflow: hidden;
+    margin-bottom: 6dp;
+    text-align: center;
+}
+#call .key { white-space: nowrap; height: 34dp; line-height: 34dp; border-radius: 8dp; font-size: 18dp; }
 #voice .key.on { color: var(--live); }
 #readouts
 {

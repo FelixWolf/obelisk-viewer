@@ -30,6 +30,8 @@ public:
     // `parcel`: its channel; nothing: the estate's. `name`: for the log.
     VoiceConnection(net::HttpClient& http, PeerFactory peers, std::string name,
                     std::optional<int> parcel);
+    // A call's channel instead.
+    VoiceConnection(net::HttpClient& http, PeerFactory peers, std::string name, CallChannel call);
     ~VoiceConnection(); // tells the region (a courtesy)
     VoiceConnection(const VoiceConnection&) = delete;
     VoiceConnection& operator=(const VoiceConnection&) = delete;
@@ -45,6 +47,9 @@ public:
 
     bool up() const { return state_ == State::Up; }
     bool failing() const { return state_ == State::Retry; }
+    // Not let in (or full) every time it's asked, a few times running: a
+    // call that won't be had.
+    bool refused() const { return refusals_ >= 3; }
     // True once after coming up.
     bool takeCameUp() { return std::exchange(cameUp_, false); }
     const std::shared_ptr<Peer>& peer() const { return peer_; }
@@ -82,6 +87,8 @@ private:
     PeerFactory peers_;
     std::string name_;
     std::optional<int> parcel_;
+    std::optional<CallChannel> call_;
+    int refusals_ = 0; // the channel full, or not let in: in a row
     std::string provisionUrl_;
     std::string signalingUrl_;
     bool primary_ = false;

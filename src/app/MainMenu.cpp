@@ -425,6 +425,15 @@ std::unique_ptr<MainMenu> MainMenu::create(gui::Gui& gui, Destinations& destinat
         });
     model.Bind("voice", &m->voice_);
     model.Bind("microphone", &m->microphone_);
+    model.Bind("callLine", &m->callLine_);
+    model.Bind("callSession", &m->callSession_);
+    model.Bind("callable", &m->callable_);
+    model.BindEventCallback("callHangUp",
+                            [m](Rml::DataModelHandle, Rml::Event&, const Rml::VariantList&)
+                            { m->callAction_ = CallAction{true, {}}; });
+    model.BindEventCallback("chatCall",
+                            [m](Rml::DataModelHandle, Rml::Event&, const Rml::VariantList&)
+                            { m->callAction_ = CallAction{false, m->chat_.openId()}; });
     model.BindEventCallback("toggleMicrophone",
                             [m](Rml::DataModelHandle, Rml::Event&, const Rml::VariantList&)
                             { m->microphonePressed_ = true; });
@@ -1406,6 +1415,17 @@ void MainMenu::update(const Status& status)
     {
         microphone_ = status.microphone;
         model_.DirtyVariable("microphone");
+    }
+    if(callLine_ != status.callLine || callSession_ != status.callSession ||
+       callable_ != status.callable)
+    {
+        callLine_ = status.callLine;
+        callSession_ = status.callSession;
+        callable_ = status.callable;
+        for(const char* v : {"callLine", "callSession", "callable"})
+        {
+            model_.DirtyVariable(v);
+        }
     }
     if(tab_ == "media")
     {

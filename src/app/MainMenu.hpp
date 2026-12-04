@@ -151,6 +151,11 @@ public:
         const ParcelInfo::MediaPlay* parcelMediaPlay = nullptr;
         // Voice, in words (empty: not in the world), and the microphone.
         std::string voice;
+        // A call: what it's doing ("In a call with Ann"; empty: none), its
+        // conversation's session, and whether one can be made.
+        std::string callLine;
+        std::string callSession;
+        bool callable = false;
         PeopleView::Voice voiceStatus;
         PeopleView::RenderingOf rendering; // how those around are drawn
         bool microphone = false;
@@ -241,6 +246,14 @@ public:
     bool takeProfileWanted() { return std::exchange(profileWanted_, false); }
     // One of our picks' Teleport: where to (meters on the grid), once.
     std::optional<glm::dvec3> takeProfileTeleport() { return profile_.takeTeleport(); }
+
+    // A call asked for: hung up, or a conversation's (its session), once.
+    struct CallAction
+    {
+        bool hangUp = false;
+        std::string session;
+    };
+    std::optional<CallAction> takeCallAction() { return std::exchange(callAction_, std::nullopt); }
 
     // The header's voice key was pressed (the microphone, on or off), once.
     bool takeMicrophone() { return std::exchange(microphonePressed_, false); }
@@ -422,6 +435,10 @@ private:
     std::string voice_;         // the header's
     bool microphone_ = false;
     bool microphonePressed_ = false;
+    Rml::String callLine_;
+    Rml::String callSession_;
+    bool callable_ = false;
+    std::optional<CallAction> callAction_;
     // The HUD bar's rows (and their objects, in order).
     struct HudRow
     {

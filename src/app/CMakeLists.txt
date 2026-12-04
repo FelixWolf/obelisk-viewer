@@ -22,6 +22,7 @@ add_executable(viewer
   AppRlv.cpp
   AppHud.cpp
   AppCamera.cpp
+  AppCalls.cpp
   CameraPage.cpp
   PhotoUpload.cpp
   SnapshotCamera.cpp
@@ -45,6 +46,7 @@ add_executable(viewer
   LocalChat.cpp
   ChatLogs.cpp
   ChatMention.cpp
+  VoiceCalls.cpp
   LoginPanel.cpp
   LoginScreen.cpp
   LoginFlow.cpp

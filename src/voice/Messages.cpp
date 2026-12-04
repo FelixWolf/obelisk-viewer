@@ -105,6 +105,20 @@ llsd::Value provisionRequest(const std::string& sdp, std::optional<int> parcel)
     return body;
 }
 
+llsd::Value callProvisionRequest(const std::string& sdp, const CallChannel& call)
+{
+    // As the official viewer's ad-hoc connections: to other servers, with
+    // the channel's credentials.
+    llsd::Value body;
+    body["jsep"]["type"] = "offer";
+    body["jsep"]["sdp"] = sdp;
+    body["credentials"] = call.credentials;
+    body["channel"] = call.channel;
+    body["channel_type"] = "multiagent";
+    body["voice_server_type"] = kServerType;
+    return body;
+}
+
 llsd::Value logoutRequest(const std::string& viewerSession)
 {
     llsd::Value body;

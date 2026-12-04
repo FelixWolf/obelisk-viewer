@@ -6,7 +6,12 @@
 // to each neighboring region within 100 m that has WebRTC voice. The servers
 // mix what we hear for where we listen from; we tell them where that is and
 // where we are, ten times a second at most. Only the region we're in hears
-// us. (Group, ad-hoc and private calls: not yet.)
+// us.
+//
+// A call (a group's, ad-hoc, or one to one) is a channel of its own
+// (joinCall: its channel and credentials, from the session), asked for
+// through the region we're in: while we're in one, those nearby aren't
+// heard, nor hear us, as the official viewer's (one channel at a time).
 
 #include "viewer/audio/AudioEngine.hpp"
 #include "viewer/voice/VoiceConnection.hpp"
@@ -82,6 +87,16 @@ public:
     bool moderatorMuted() const;
     // Who's in voice here.
     size_t participants() const;
+
+    // A call: joined (replacing one we're in), left. `name`: for the log.
+    void joinCall(CallChannel channel, std::string name);
+    void leaveCall();
+    bool inCall() const { return call_.has_value(); }
+    // Its connection's up; it won't be had (not let in, again and again).
+    bool callUp() const;
+    bool callRefused() const;
+    // Who else is in it (not us).
+    std::vector<Uuid> callParticipants() const;
     // Someone in it (nothing: not in it). Us: while the microphone's on.
     // Power: 0 to 1, over 0.7 too loud.
     struct Status
@@ -95,8 +110,9 @@ public:
 private:
     struct Key
     {
-        uint64_t region = 0;
-        int parcel = -1; // -1: the estate's
+        uint64_t region = 0; // (a call: none)
+        int parcel = -1;     // -1: the estate's
+        bool call = false;
         auto operator<=>(const Key&) const = default;
     };
     struct Link
@@ -137,6 +153,12 @@ private:
     State state_ = State::Off;
     Uuid self_;
     std::map<Key, Link> links_;
+    struct Call
+    {
+        CallChannel channel;
+        std::string name;
+    };
+    std::optional<Call> call_;
     std::map<uint64_t, Features> features_;
     std::optional<Clock::time_point> parcelWaitSince_;
     Clock::time_point nextUpdate_{};

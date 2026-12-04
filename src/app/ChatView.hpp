@@ -39,6 +39,8 @@ public:
     // Registers the tab's values and events in the menu's model (before its
     // document is loaded); then the model's handle.
     void bind(Rml::DataModelConstructor& model);
+    // The conversation shown (its session's id, or kNearby).
+    const std::string& openId() const { return open_; }
     void setHandle(Rml::DataModelHandle handle) { model_ = handle; }
     // Residents' names for links to them in what's said.
     void setAgentLabels(AgentLabels labels) { agentLabels_ = std::move(labels); }
