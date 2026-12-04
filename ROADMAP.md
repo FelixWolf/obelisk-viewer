@@ -96,9 +96,9 @@ OSC, RLV, crash reports, and OpenXR with HUDs on their own panels.
 
 - [ ] OpenXR: stereo rendering, controllers, locomotion, comfort options
   (done: stereo with the head tracked from the avatar's eyes,
-  controllers, smooth walking, snap or smooth turning with a snap angle;
-  left: a vignette, darkening the edges of the view while moving or
-  turning (off, light, strong), and a seated mode with height
+  controllers, smooth walking, snap or smooth turning with a snap angle,
+  a comfort vignette darkening the edges of the view while moved or
+  smoothly turned (off, light, strong); left: a seated mode with height
   calibration)
 - Not teleport locomotion: real teleports would run into the region's
   teleports-per-minute limit. If smooth walking makes people sick, an
@@ -129,7 +129,7 @@ OSC, RLV, crash reports, and OpenXR with HUDs on their own panels.
 
 For 1.1:
 
-1. VR comfort: the vignette and seated mode.
+1. VR comfort: the vignette (done) and seated mode.
 2. Full-screen HUDs.
 3. Teleporting to landmarks.
 4. Controller bindings (and key bindings).

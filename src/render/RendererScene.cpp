@@ -358,7 +358,7 @@ bool Renderer::createPipelines()
     p.eyeCopyVert = createShader(device_, {kFullscreenVert, SDL_GPU_SHADERSTAGE_VERTEX, 0, 0},
                                  "fullscreen.vert");
     p.eyeCopyFrag =
-        createShader(device_, {kEyeCopyFrag, SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 0}, "eye_copy.frag");
+        createShader(device_, {kEyeCopyFrag, SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 1}, "eye_copy.frag");
     SDL_GPUShader* depthResolveFrag = createShader(
         device_, {kDepthResolveFrag, SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 0}, "depth_resolve.frag");
     SDL_GPUShader* brdfTableFrag = createShader(

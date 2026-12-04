@@ -651,6 +651,7 @@ std::unique_ptr<App> App::create(const AppOptions& options, std::unique_ptr<Sett
     // The rest of the settings that apply at once, as they change.
     app->applySettings({std::string(kDayTime.name), std::string(kSkyAsset.name),
                         std::string(kVrTurning.name), std::string(kVrSnapAngle.name),
+                        std::string(kVrVignette.name),
                         std::string(kVrTurnSpeed.name), std::string(kVrViewOffsetX.name),
                         std::string(kVrMenuSize.name), std::string(kVrHudDefault.name)});
     app->applyAntialiasing();
@@ -1257,6 +1258,14 @@ void App::applySettings(const std::vector<std::string>& names)
         else if(name == kVrTurning.name)
         {
             vr_.turning.smooth = s.get(kVrTurning) == "smooth";
+            vr_.vignette.smoothTurning = vr_.turning.smooth;
+        }
+        else if(name == kVrVignette.name)
+        {
+            const std::string strength = s.get(kVrVignette);
+            vr_.vignette.strength = strength == "off"      ? VrVignette::Strength::Off
+                                    : strength == "strong" ? VrVignette::Strength::Strong
+                                                           : VrVignette::Strength::Light;
         }
         else if(name == kVrSnapAngle.name)
         {
@@ -2428,7 +2437,12 @@ int App::run()
                 if(h.render && headset_->acquireImages(h))
                 {
                     profile_.mark(FrameProfile::HeadsetEnd);
-                    renderer_->copyEyes(*frame, h.targets, h.format);
+                    std::optional<render::Renderer::Vignette> vignette;
+                    if(const auto shape = vr_.vignette.shape())
+                    {
+                        vignette = render::Renderer::Vignette{shape->inner, shape->outer};
+                    }
+                    renderer_->copyEyes(*frame, h.targets, h.format, vignette);
                 }
             }
             renderer_->endFrame();
@@ -4427,6 +4441,11 @@ void App::placeEyes(render::Camera& camera, const xr::HeadsetFrame& frame)
     vr_.placed = true;
     vr_.base = base.position;
     vr_.heading = heading;
+    const uint64_t now = SDL_GetTicksNS();
+    vr_.vignette.update(base.position, camera_.yaw(),
+                        vr_.vignetteTicks ? static_cast<float>(now - vr_.vignetteTicks) * 1e-9f
+                                          : 0.0f);
+    vr_.vignetteTicks = now;
     const float scale = vrScale(frame);
     if(std::abs(scale - vr_.loggedScale) > 0.05f)
     {

@@ -108,14 +108,22 @@ void Renderer::drawEyes(const Frame& frame, const Scene& scene,
     }
     const std::array<View, 2> views{View{&cameras[0], eyeImages_[0], width, height},
                                     View{&cameras[1], eyeImages_[1], width, height}};
+    const glm::vec4 square(-1.0f, 1.0f, -1.0f, 1.0f);
+    eyeEdges_ = {{cameras[0].edges.value_or(square), cameras[1].edges.value_or(square)}};
     drawViews(frame.commands, scene, views);
     drawMirror(frame);
 }
 
 void Renderer::copyEyes(const Frame& frame, const std::array<SDL_GPUTexture*, 2>& targets,
-                        SDL_GPUTextureFormat format)
+                        SDL_GPUTextureFormat format, std::optional<Vignette> vignette)
 {
     SDL_GPUGraphicsPipeline* copy = eyeCopyPipeline(format);
+    // eye_copy.frag's EyeCopyFS.
+    struct EyeCopyUniforms
+    {
+        glm::vec4 edges;
+        glm::vec4 radii;
+    };
     for(size_t e = 0; e < 2; e++)
     {
         if(!copy || !targets[e] || !eyeImages_[e])
@@ -130,6 +138,11 @@ void Renderer::copyEyes(const Frame& frame, const std::array<SDL_GPUTexture*, 2>
         SDL_BindGPUGraphicsPipeline(pass, copy);
         const SDL_GPUTextureSamplerBinding eye = {eyeImages_[e], pipelines_->clampSampler};
         SDL_BindGPUFragmentSamplers(pass, 0, &eye, 1);
+        const EyeCopyUniforms uniforms{
+            eyeEdges_[e],
+            glm::vec4(vignette ? vignette->inner : 0.0f, vignette ? vignette->outer : 0.0f,
+                      static_cast<float>(eyeWidth_), static_cast<float>(eyeHeight_))};
+        pushFragmentUniforms(frame.commands, 0, uniforms);
         SDL_DrawGPUPrimitives(pass, 3, 1, 0, 0);
         SDL_EndGPURenderPass(pass);
     }

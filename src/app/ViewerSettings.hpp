@@ -73,6 +73,7 @@ inline constexpr SettingKey<double> kOscLidLower{"osc.eyelid_lower"};
 inline constexpr SettingKey<std::string> kVrTurning{"vr.turning"};  // "snap", "smooth"
 inline constexpr SettingKey<int32_t> kVrSnapAngle{"vr.snap_angle"}; // degrees
 inline constexpr SettingKey<int32_t> kVrTurnSpeed{"vr.turn_speed"}; // degrees a second
+inline constexpr SettingKey<std::string> kVrVignette{"vr.vignette"}; // "off", "light", "strong"
 inline constexpr SettingKey<double> kVrOverscan{"vr.overscan"};     // percent a side
 inline constexpr SettingKey<int32_t> kVrMenuSize{"vr.menu_size"};   // percent of full size
 // The controllers' rays steadied ("smooth", "off"), and how hard (percent).
