@@ -666,6 +666,7 @@ std::optional<HeadsetFrame> Headset::beginFrame()
             if(height < kTallestEyes)
             {
                 m.eyeHeight = std::max(m.eyeHeight, height);
+                frame.eyeHeightNow = height;
             }
         }
         if(m.eyeHeight > 0.0f)

@@ -382,6 +382,27 @@ std::vector<SettingDefinition> viewerSettings()
                                       "the edges of sight is what makes most people feel sick. "
                                       "Strong leaves less to see round the middle.",
                        .choices = {{"off", "Off"}, {"light", "Light"}, {"strong", "Strong"}}}),
+        defineSetting(kVrPosition, std::string("standing"),
+                      {.page = "VR",
+                       .label = "Play position",
+                       .description = "Whether you play standing or sitting down. Your "
+                                      "movements are scaled by your avatar's height over "
+                                      "yours: standing, yours is measured as you go; sitting, "
+                                      "it can't be, so it's your eye height below (unscaled "
+                                      "until you set it).",
+                       .choices = {{"standing", "Standing"}, {"seated", "Seated"}}}),
+        defineSetting(kVrEyeHeight, 0.0,
+                      {.page = "VR",
+                       .label = "Eye height",
+                       .description = "How high your eyes are standing up straight. 0: "
+                                      "measured as you play standing. To measure it, stand "
+                                      "up straight and choose VR, Measure height on the "
+                                      "radial menu.",
+                       .minimum = 0.0,
+                       .maximum = 2.5,
+                       .step = 0.01,
+                       .unit = "m",
+                       .decimals = 2}),
         defineSetting(kVrOverscan, 10.0,
                       {.page = "VR",
                        .section = "Display",
@@ -590,19 +611,6 @@ std::vector<SettingDefinition> viewerSettings()
                        .label = "Lobby scene",
                        .description = "The lobby's scene file (empty: the viewerconfig "
                                       "service's, or assets/home.scene beside the program).",
-                       .restart = true,
-                       .hidden = true}),
-        defineSetting(kVrEyeHeight, -1.0,
-                      {.page = "VR",
-                       .label = "Eye height",
-                       .description = "The wearer's eye height standing, which the headset's "
-                                      "movements are scaled from to the avatar's (-1: measured "
-                                      "from the floor; 0: not scaled).",
-                       .minimum = -1.0,
-                       .maximum = 3.0,
-                       .step = 0.05,
-                       .unit = "m",
-                       .decimals = 2,
                        .restart = true,
                        .hidden = true}),
         defineSetting(kFirstPerson, false,

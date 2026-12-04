@@ -551,10 +551,6 @@ std::unique_ptr<App> App::create(const AppOptions& options, std::unique_ptr<Sett
     app->pbrTerrain_ = config.get(kPbrTerrain);
     // In a headset, the view is from the avatar's eyes.
     app->wantFirstPerson_ = config.get(kFirstPerson) || app->headset_ != nullptr;
-    if(const double eyes = config.get(kVrEyeHeight); eyes >= 0.0)
-    {
-        app->vrEyeHeight_ = static_cast<float>(eyes);
-    }
     app->controls_.setMenu(app->radialMenu());
     app->controls_.setMenuOpening([app = app.get()] { app->radialMenuOpening(); });
     app->controls_.setMenuSound(
@@ -651,7 +647,8 @@ std::unique_ptr<App> App::create(const AppOptions& options, std::unique_ptr<Sett
     // The rest of the settings that apply at once, as they change.
     app->applySettings({std::string(kDayTime.name), std::string(kSkyAsset.name),
                         std::string(kVrTurning.name), std::string(kVrSnapAngle.name),
-                        std::string(kVrVignette.name),
+                        std::string(kVrVignette.name), std::string(kVrPosition.name),
+                        std::string(kVrEyeHeight.name),
                         std::string(kVrTurnSpeed.name), std::string(kVrViewOffsetX.name),
                         std::string(kVrMenuSize.name), std::string(kVrHudDefault.name)});
     app->applyAntialiasing();
@@ -1259,6 +1256,15 @@ void App::applySettings(const std::vector<std::string>& names)
         {
             vr_.turning.smooth = s.get(kVrTurning) == "smooth";
             vr_.vignette.smoothTurning = vr_.turning.smooth;
+        }
+        else if(name == kVrPosition.name)
+        {
+            vrSeated_ = s.get(kVrPosition) == "seated";
+        }
+        else if(name == kVrEyeHeight.name)
+        {
+            const double eyes = s.get(kVrEyeHeight);
+            vrEyeHeight_ = eyes > 0.0 ? std::optional(static_cast<float>(eyes)) : std::nullopt;
         }
         else if(name == kVrVignette.name)
         {
@@ -4455,6 +4461,7 @@ void App::placeEyes(render::Camera& camera, const xr::HeadsetFrame& frame)
     }
     vr_.scale = scale;
     vr_.head = frame.head.position;
+    vrEyeHeightNow_ = frame.eyeHeightNow;
     vr_.handScale = vrHandScale(frame);
     if(std::abs(vr_.handScale - vr_.loggedHandScale) > 0.05f)
     {
@@ -4494,13 +4501,15 @@ void App::placeEyes(render::Camera& camera, const xr::HeadsetFrame& frame)
 float App::vrScale(const xr::HeadsetFrame& frame) const
 {
     // The wearer's eyes as told, or as measured once they're plausibly
-    // someone's (not a headset on the desk).
+    // someone's (not a headset on the desk). Seated, not measured: that
+    // would take them for short (and the world for small).
     constexpr float kLowestEyes = 1.0f;
     if(!vrScaling_)
     {
         return 1.0f;
     }
-    const std::optional<float> wearer = vrEyeHeight_ ? vrEyeHeight_ : frame.eyeHeight;
+    const std::optional<float> wearer =
+        vrEyeHeight_ ? vrEyeHeight_ : (vrSeated_ ? std::nullopt : frame.eyeHeight);
     if(!wearer || *wearer < (vrEyeHeight_ ? 0.1f : kLowestEyes) || !world_ || !agentKey_ ||
        !avatars_)
     {
@@ -4753,26 +4762,59 @@ MenuItem App::radialMenu()
                                   }
                               }),
             }),
-        MenuItem::submenu("VR",
-                          {
-                              MenuItem::run("Recenter",
-                                            [this]
-                                            {
-                                                if(headset_)
-                                                {
-                                                    headset_->recenter();
-                                                }
-                                            })
-                                  .when([this] { return headset_ && headset_->running(); }),
-                              MenuItem::run("Avatar scale", [this] { vrScaling_ = !vrScaling_; })
-                                  .named(
-                                      [this]
-                                      {
-                                          return std::string(vrScaling_ ? "Avatar scale: on"
-                                                                        : "Avatar scale: off");
-                                      })
-                                  .staying(),
-                          }),
+        MenuItem::submenu(
+            "VR",
+            {
+                MenuItem::run("Recenter",
+                              [this]
+                              {
+                                  if(headset_)
+                                  {
+                                      headset_->recenter();
+                                  }
+                              })
+                    .when([this] { return headset_ && headset_->running(); }),
+                // vr.position, at hand.
+                MenuItem::run("Play position",
+                              [this]
+                              {
+                                  settings_->set(setting::kVrPosition,
+                                                 std::string(vrSeated_ ? "standing" : "seated"));
+                              })
+                    .named(
+                        [this] {
+                            return std::string(vrSeated_ ? "Playing seated" : "Playing standing");
+                        })
+                    .staying(),
+                // Standing up straight: the wearer's eye height kept (vr.eye_height).
+                MenuItem::run("Measure height",
+                              [this]
+                              {
+                                  if(vrEyeHeightNow_)
+                                  {
+                                      settings_->set(setting::kVrEyeHeight,
+                                                     std::round(double(*vrEyeHeightNow_) * 100.0) /
+                                                         100.0);
+                                  }
+                              })
+                    .named(
+                        [this]
+                        {
+                            return vrEyeHeight_
+                                       ? std::format("Measure height ({:.2f} m)", *vrEyeHeight_)
+                                       : std::string("Measure height");
+                        })
+                    .when([this] { return headset_ && headset_->running() && vrEyeHeightNow_; })
+                    .staying(),
+                MenuItem::run("Avatar scale", [this] { vrScaling_ = !vrScaling_; })
+                    .named(
+                        [this]
+                        {
+                            return std::string(vrScaling_ ? "Avatar scale: on"
+                                                          : "Avatar scale: off");
+                        })
+                    .staying(),
+            }),
     };
     std::move(rest.begin(), rest.end(), std::back_inserter(items));
     return MenuItem::submenu("", std::move(items));

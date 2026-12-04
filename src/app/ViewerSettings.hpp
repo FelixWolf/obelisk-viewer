@@ -74,6 +74,10 @@ inline constexpr SettingKey<std::string> kVrTurning{"vr.turning"};  // "snap", "
 inline constexpr SettingKey<int32_t> kVrSnapAngle{"vr.snap_angle"}; // degrees
 inline constexpr SettingKey<int32_t> kVrTurnSpeed{"vr.turn_speed"}; // degrees a second
 inline constexpr SettingKey<std::string> kVrVignette{"vr.vignette"}; // "off", "light", "strong"
+// Playing standing or seated ("standing", "seated"): seated, the wearer's
+// height isn't measured as they go (vr.eye_height or none).
+inline constexpr SettingKey<std::string> kVrPosition{"vr.position"};
+inline constexpr SettingKey<double> kVrEyeHeight{"vr.eye_height"}; // m; 0 measured
 inline constexpr SettingKey<double> kVrOverscan{"vr.overscan"};     // percent a side
 inline constexpr SettingKey<int32_t> kVrMenuSize{"vr.menu_size"};   // percent of full size
 // The controllers' rays steadied ("smooth", "off"), and how hard (percent).
@@ -110,7 +114,6 @@ inline constexpr SettingKey<bool> kDeveloper{"developer.windows"};
 inline constexpr SettingKey<std::string> kCacheDirectory{"paths.cache"}; // empty: the platform's
 inline constexpr SettingKey<std::string> kUiDirectory{"paths.ui"};       // empty: assets/ui
 inline constexpr SettingKey<std::string> kHomeScene{"paths.home_scene"}; // empty: the usual
-inline constexpr SettingKey<double> kVrEyeHeight{"vr.eye_height"};       // m; -1 measured
 inline constexpr SettingKey<bool> kFirstPerson{"camera.first_person"};   // at the start
 inline constexpr SettingKey<double> kDayTime{"world.day_time"};          // 0..1; -1 the region's
 inline constexpr SettingKey<bool> kTestScene{"developer.test_scene"};
