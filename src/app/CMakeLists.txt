@@ -23,6 +23,7 @@ add_executable(viewer
   AppHud.cpp
   AppCamera.cpp
   AppCalls.cpp
+  AppContents.cpp
   AppMinimap.cpp
   MinimapPage.cpp
   CameraPage.cpp
@@ -49,6 +50,7 @@ add_executable(viewer
   ChatLogs.cpp
   ChatMention.cpp
   VoiceCalls.cpp
+  ObjectContents.cpp
   LoginPanel.cpp
   LoginScreen.cpp
   LoginFlow.cpp

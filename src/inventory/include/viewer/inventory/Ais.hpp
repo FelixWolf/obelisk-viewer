@@ -58,6 +58,9 @@ public:
     void slamLinks(const Uuid& folder, std::span<const Link> links, Done done);
     // An item (or link) removed (and from the model once it is).
     void removeItem(const Uuid& item, Done done);
+    // A folder made in `parent` (an ordinary one), with this id (ours: so
+    // it's known before the reply).
+    void createFolder(const Uuid& parent, const Uuid& id, std::string_view name, Done done);
 
     // Merges arrived replies and calls their callbacks.
     void update();

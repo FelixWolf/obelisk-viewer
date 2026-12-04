@@ -328,6 +328,18 @@ public:
     void requestAgentLocations(uint64_t regionHandle);
     static constexpr uint32_t kMapAgentLocations = 6; // MAP_ITEM_AGENT_LOCATIONS
 
+    // An object's contents (a prim's, in a region): asked for
+    // (RequestTaskInventory, answered by ReplyTaskInventory: the file they
+    // come as), the file asked for (RequestXfer: `xfer` an id of ours; it
+    // comes as SendXferPacket, each confirmed: ConfirmXferPacket), and an
+    // item copied (or, not copyable, moved) out into a folder of ours
+    // (MoveTaskInventory). Ignored unless in that region.
+    void requestTaskInventory(uint64_t regionHandle, uint32_t localId);
+    void requestXfer(uint64_t regionHandle, uint64_t xfer, std::string_view filename);
+    void confirmXferPacket(uint64_t regionHandle, uint64_t xfer, uint32_t packet);
+    void moveTaskInventory(uint64_t regionHandle, uint32_t localId, const Uuid& item,
+                           const Uuid& folder);
+
     // Search (the grid's directory): places (DirPlacesQuery, any
     // category) or, by `flags` (kSearch*), events or groups (DirFindQuery);
     // `start`: the first result wanted (pages of kSearchPage). The answers

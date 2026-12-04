@@ -30,6 +30,7 @@
 #include "MicrophoneList.hpp"
 #include "MinimapPage.hpp"
 #include "MusicStream.hpp"
+#include "ObjectContents.hpp"
 #include "ObjectMedia.hpp"
 #include "ObjectProperties.hpp"
 #include "ObjectView.hpp"
@@ -591,6 +592,15 @@ private:
         bool teleporting = false;
     };
     UiSoundState uiSoundState_;
+
+    // An object's contents (click action Open; AppContents.cpp): asked
+    // for, shown on the notice page, copied into a folder of ours.
+    ObjectContents objectContents_;
+    // Whether it has any (none: Open's a touch), and opening them.
+    bool hasContents(const world::Object& prim) const;
+    void openContents(const world::Object& prim);
+    // Once a frame in the world: what's asked of the region, the folder made.
+    void updateContents();
 
     // Voice calls (AppCalls.cpp): one to one, groups', ad-hoc chats'.
     VoiceCalls calls_;

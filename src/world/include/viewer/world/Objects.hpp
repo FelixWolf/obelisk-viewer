@@ -131,6 +131,7 @@ struct ReflectionProbeParams
 inline constexpr uint32_t kFlagUsePhysics = 1u << 0;
 inline constexpr uint32_t kFlagHandleTouch = 1u << 7; // a script listens for touches
 inline constexpr uint32_t kFlagTakesMoney = 1u << 9;
+inline constexpr uint32_t kFlagInventoryEmpty = 1u << 11; // nothing in it
 // The object is temporary; it's never cached.
 inline constexpr uint32_t kFlagTemporaryOnRez = 1u << 29;
 
