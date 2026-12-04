@@ -318,6 +318,12 @@ private:
     };
     Vr vr_;
     std::optional<float> vrEyeHeight_; // vr.eye_height (nothing: measured)
+    // vr.position: seated, the wearer's height isn't measured as they go
+    // (vrEyeHeight_, or unscaled).
+    bool vrSeated_ = false;
+    // The wearer's eyes above the floor this frame (the headset's
+    // eyeHeightNow): what "Measure height" keeps.
+    std::optional<float> vrEyeHeightNow_;
     // vr.view_offset_x/y/z: the eyes' cameras moved from the avatar's
     // eyes, in the head's frame (m, unscaled).
     glm::vec3 vrViewOffset_{0.0f};
