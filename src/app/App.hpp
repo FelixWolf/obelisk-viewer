@@ -439,7 +439,8 @@ private:
     // until it's known.
     std::string agentLinkLabel(const Uuid& who, std::string_view verb);
     // A pick's Teleport (where: meters on the grid).
-    void teleportToPick(const glm::dvec3& global);
+    // (RLV: a pick, a landmark's kind; the map's, Location)
+    void teleportToPick(const glm::dvec3& global, rlv::Teleport kind = rlv::Teleport::Landmark);
     void updateProfilePage();
     bool profileOverWindow() const;
     glm::vec4 profileRect() const;
@@ -513,7 +514,8 @@ private:
     ShutdownMark httpGone_{"HTTP is gone"};
     std::unique_ptr<net::HttpClient> http_;
     std::unique_ptr<Destinations> destinations_; // the main menu's (it goes after this)
-    std::unique_ptr<RegionMap> regionMap_;       // the main menu's map (likewise)
+    std::unique_ptr<RegionMap> regionMap_;
+    std::unique_ptr<WorldMap> worldMap_; // Explore's       // the main menu's map (likewise)
     // viewerconfig (news, grid status, the home scene, flags), and the
     // lobby's boards showing its news and status.
     std::unique_ptr<ViewerConfig> viewerConfig_;

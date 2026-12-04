@@ -98,17 +98,10 @@ std::unique_ptr<MainMenu> MainMenu::create(gui::Gui& gui, Destinations& destinat
     {
         return nullptr;
     }
-    menu->tabs_ = {{"home", "Home"},
-                   {"profile", "Profile"},
-                   {"chat", "Chat"},
-                   {"people", "People"},
-                   {"destinations", "Destinations"},
-                   {"inventory", "Inventory"},
-                   {"outfits", "Outfits"},
-                   {"parcel", "Parcel"},
-                   {"media", "Media"},
-                   {"settings", "Settings"},
-                   {"about", "About"}};
+    menu->tabs_ = {{"home", "Home"},         {"profile", "Profile"}, {"chat", "Chat"},
+                   {"people", "People"},     {"explore", "Explore"}, {"inventory", "Inventory"},
+                   {"outfits", "Outfits"},   {"parcel", "Parcel"},   {"media", "Media"},
+                   {"settings", "Settings"}, {"about", "About"}};
     menu->readLicenses();
     menu->tabName_ = "Home";
 
@@ -453,11 +446,15 @@ std::unique_ptr<MainMenu> MainMenu::create(gui::Gui& gui, Destinations& destinat
                                           const Rml::VariantList&) { m->logOut_ = true; });
     m->chat_.bind(model);
     m->people_.bind(model);
+    m->worldMap_.bind(model);
+    model.Bind("exploreTab", &m->exploreTab_);
+    model.Bind("worldHidden", &m->worldHidden_);
     m->profile_.bind(model);
     m->settings_->bind(model);
     menu->model_ = model.GetModelHandle();
     m->chat_.setHandle(menu->model_);
     m->people_.setHandle(menu->model_);
+    m->worldMap_.setHandle(menu->model_);
     m->profile_.setHandle(menu->model_);
     m->settings_->setHandle(menu->model_);
 
@@ -605,7 +602,7 @@ void MainMenu::updateDestinations(const Status& status)
         model_.DirtyVariable("inWorld");
     }
     Destinations& d = *destinations_;
-    const bool shown = tab_ == "destinations";
+    const bool shown = tab_ == "explore" && exploreTab_ == "guide";
     // The categories, when the tab is first shown (Refresh: again).
     if(shown && !d.categoriesFetched() && !d.categoriesLoading())
     {
@@ -1354,6 +1351,16 @@ void MainMenu::updateMedia(const Status& status)
 void MainMenu::update(const Status& status)
 {
     updateDestinations(status);
+    // Explore's map (not while RLV hides where we are).
+    if(worldHidden_ != status.mapHidden)
+    {
+        worldHidden_ = status.mapHidden;
+        model_.DirtyVariable("worldHidden");
+    }
+    if(tab_ == "explore" && exploreTab_ == "map" && !status.mapHidden)
+    {
+        worldMap_.update(surface_->document(), status.here, status.inWorld);
+    }
     updateParcel(status);
     set("voice", voice_, status.voice);
     if(hudBar_ != status.hudBar)

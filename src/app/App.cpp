@@ -733,6 +733,7 @@ std::unique_ptr<App> App::create(const AppOptions& options, std::unique_ptr<Sett
         }
         app->destinations_ = std::make_unique<Destinations>(*app->http_, *app->jobs_, *app->gui_);
         app->regionMap_ = std::make_unique<RegionMap>(*app->http_, *app->jobs_, *app->gui_);
+        app->worldMap_ = std::make_unique<WorldMap>(*app->http_, *app->jobs_, *app->gui_);
         app->mainMenu_ = MainMenu::create(*app->gui_, *app->destinations_, app->population_,
                                           *app->inventoryBrowser_, *app->settings_);
         if(app->mainMenu_)
@@ -747,6 +748,7 @@ std::unique_ptr<App> App::create(const AppOptions& options, std::unique_ptr<Sett
                 });
             app->mainMenu_->setAgentLabels([app = app.get()](const Uuid& id, std::string_view verb)
                                            { return app->agentLinkLabel(id, verb); });
+            app->mainMenu_->setWorldMap(app->worldMap_.get());
         }
 #if defined(VIEWER_TEST_OPTIONS)
         if(app->mainMenu_ && test.mainMenu)
@@ -2812,6 +2814,21 @@ void App::updateSession()
         {
             session_->requestMapBlocks(range->minX, range->minY, range->maxX, range->maxY);
         }
+        // And of the regions in the world map's view, and one looked for.
+        if(worldMap_)
+        {
+            for(const MapView::Range& r : worldMap_->takeRequests())
+            {
+                session_->requestMapBlocks(r.minX, r.minY, r.maxX, r.maxY);
+            }
+        }
+        if(mainMenu_)
+        {
+            if(const auto name = mainMenu_->worldMap().takeSearch())
+            {
+                session_->requestMapRegion(*name);
+            }
+        }
         // And of the parcel we're on.
         const auto parcel = parcel_.requests();
         session_->requestGroupNames(parcel.groups);
@@ -3143,11 +3160,17 @@ void App::updateSession()
             {
                 std::vector<GridPopulation::MapBlock> blocks;
                 std::vector<RegionMap::Block> mapBlocks;
+                std::vector<WorldMap::Block> worldBlocks;
                 for(const auto& block : reply->Data)
                 {
                     blocks.push_back({protocol::toString(block.Name), block.X, block.Y});
                     mapBlocks.push_back(
                         {protocol::toString(block.Name), block.X, block.Y, block.MapImageID});
+                    worldBlocks.push_back({protocol::toString(block.Name), block.X, block.Y});
+                }
+                if(worldMap_)
+                {
+                    worldMap_->mapBlocks(worldBlocks);
                 }
                 population_.mapBlocks(blocks);
                 if(regionMap_)
@@ -3908,6 +3931,10 @@ void App::endSession()
         profilePage_->close();
     }
     population_.clear(); // the next login may be another grid
+    if(worldMap_)
+    {
+        worldMap_->clear();
+    }
     if(regionMap_)
     {
         regionMap_->clear();
@@ -5587,9 +5614,9 @@ void App::openProfile(const Uuid& who)
     }
 }
 
-void App::teleportToPick(const glm::dvec3& global)
+void App::teleportToPick(const glm::dvec3& global, rlv::Teleport kind)
 {
-    if(!session_ || global == glm::dvec3(0.0) || !rlvTeleport(rlv::Teleport::Landmark))
+    if(!session_ || global == glm::dvec3(0.0) || !rlvTeleport(kind))
     {
         return;
     }
@@ -5597,7 +5624,7 @@ void App::teleportToPick(const glm::dvec3& global)
     const double cornerX = std::floor(global.x / 256.0) * 256.0;
     const double cornerY = std::floor(global.y / 256.0) * 256.0;
     const uint64_t handle = static_cast<uint64_t>(cornerX) << 32 | static_cast<uint64_t>(cornerY);
-    log::info("teleporting to a pick at {:.0f}, {:.0f}, {:.0f}", global.x, global.y, global.z);
+    log::info("teleporting to {:.0f}, {:.0f}, {:.0f}", global.x, global.y, global.z);
     session_->teleportTo(handle, protocol::Vector3{static_cast<float>(global.x - cornerX),
                                                    static_cast<float>(global.y - cornerY),
                                                    static_cast<float>(global.z)});
@@ -7087,6 +7114,14 @@ void App::updateMainMenu()
             status.here = globalPosition(*handle, glm::vec3(p.x, p.y, p.z));
         }
     }
+    // Explore's world map: the grid's map server (while it's shown).
+    if(worldMap_ && mainMenu_->tab() == "explore" && session_)
+    {
+        if(const auto* login = session_->login())
+        {
+            worldMap_->setServer(login->reply["map-server-url"].asString());
+        }
+    }
     // Home's map: the regions around ours (while it's shown).
     if(regionMap_ && mainMenu_->tab() == "home")
     {
@@ -7380,6 +7415,15 @@ void App::updateMainMenu()
     {
         mainMenu_->setOpen(false);
         handleLoginAction({LoginAction::Kind::LogOut, {}});
+    }
+    // The world map's chosen spot.
+    if(const auto where = mainMenu_->worldMap().takeTeleport(); where && session_)
+    {
+        if(rlvTeleport(rlv::Teleport::Location))
+        {
+            teleportToPick(*where, rlv::Teleport::Location);
+            mainMenu_->setOpen(false);
+        }
     }
     if(const auto where = mainMenu_->takeTeleport(); where && session_)
     {
