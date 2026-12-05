@@ -2510,6 +2510,7 @@ int App::run()
                                                              : rise;
             agent_.setRise(rise);
             vr_.walking = glm::length(walk) > 0.5f;
+            centerWhileMoving(f);
         }
         else
         {
@@ -5038,6 +5039,31 @@ void App::placeEyes(render::Camera& camera, const xr::HeadsetFrame& frame)
                           std::max(l.w, r.w));
     camera.edges = edges;
     camera.verticalFov = std::atan(edges.w) - std::atan(edges.z);
+}
+
+void App::centerWhileMoving(const xr::HeadsetFrame& frame)
+{
+    // How long it takes to come most of the way (seconds), and how fast it
+    // must be going.
+    constexpr float kSeconds = 0.4f;
+    constexpr float kMovingFrom = 0.5f; // m/s
+    const uint64_t now = SDL_GetTicksNS();
+    const float seconds =
+        vr_.centerTicks ? std::min(static_cast<float>(now - vr_.centerTicks) * 1e-9f, 0.1f) : 0.0f;
+    vr_.centerTicks = now;
+    const world::Object* me =
+        world_ && agentKey_ ? world_->object(agentKey_->region, agentKey_->localId) : nullptr;
+    if(!me || lobby_ || me->parentId != 0)
+    {
+        return;
+    }
+    const float speed = glm::length(glm::vec2(me->velocity.x, me->velocity.y));
+    if(!vr_.walking && speed < kMovingFrom)
+    {
+        return;
+    }
+    const glm::vec2 lean(frame.head.position);
+    headset_->moveOrigin(lean * (1.0f - std::exp(-seconds / kSeconds)));
 }
 
 std::optional<avatar::IkGoals::Steps> App::vrSteps() const
