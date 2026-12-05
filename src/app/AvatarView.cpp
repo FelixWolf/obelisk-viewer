@@ -3,6 +3,7 @@
 #include <glm/gtc/matrix_transform.hpp>
 
 #include <algorithm>
+#include <cmath>
 #include <format>
 #include <limits>
 #include <map>
@@ -925,6 +926,26 @@ void AvatarView::pose(Avatar& a, const avatar::Shape& shape, const world::World&
     }
     a.animator.evaluate(now, base_.skeleton.joints.size(), a.pose, &context);
     complete(a.pose);
+    if(firstPerson_ && *firstPerson_ == id)
+    {
+        // Eased towards where the animations put the joints (none: where
+        // they rest), over about half a second.
+        static constexpr double kEaseSeconds = 0.5;
+        const double dt = a.deformed.empty() ? 0.0 : std::max(now - a.deformedAt, 0.0);
+        const float ease = static_cast<float>(1.0 - std::exp(-dt / kEaseSeconds));
+        a.deformed.resize(a.pose.size());
+        for(size_t j = 0; j < a.pose.size(); j++)
+        {
+            const std::optional<glm::vec3>& to = a.pose[j].position;
+            std::optional<glm::vec3>& d = a.deformed[j];
+            d = !to ? std::nullopt : !d ? to : std::optional(*d + (*to - *d) * ease);
+        }
+        a.deformedAt = now;
+    }
+    else
+    {
+        a.deformed.clear();
+    }
     // Viewer-made motion (ours only), from scene to avatar space.
     if(const auto m = morphs_.find(id); m != morphs_.end())
     {
@@ -1012,14 +1033,27 @@ void AvatarView::pose(Avatar& a, const avatar::Shape& shape, const world::World&
                 const auto pelvis = static_cast<size_t>(ikJoints_.pelvis);
                 // Unanimated, but with rigged mesh's joint positions (a
                 // smaller or larger mesh avatar's eyes are where its mesh
-                // puts them).
+                // puts them), and the animations' (a deformer's: a feral
+                // avatar's head may be far from a person's), eased; not the
+                // pelvis's own (sitting mustn't change how tall it is).
                 std::vector<avatar::JointPose> restPose(base_.skeleton.joints.size());
+                for(size_t j = 0; j < restPose.size() && j < a.deformed.size(); j++)
+                {
+                    if(static_cast<int>(j) != ikJoints_.pelvis &&
+                       base_.skeleton.joints[j].parent >= 0)
+                    {
+                        restPose[j].position = a.deformed[j];
+                    }
+                }
                 if(const auto o = overrides_.find(id); o != overrides_.end())
                 {
                     for(const auto& [joint, override] : o->second.joints)
                     {
                         avatar::JointPose& p = restPose[static_cast<size_t>(joint)];
-                        p.position = override.position;
+                        if(!p.position)
+                        {
+                            p.position = override.position; // (an animation's wins)
+                        }
                         if(override.lockScale)
                         {
                             p.scale = base_.skeleton.joints[static_cast<size_t>(joint)].scale;

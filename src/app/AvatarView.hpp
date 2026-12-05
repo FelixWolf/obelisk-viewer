@@ -341,6 +341,11 @@ private:
         float extent = 0.0f;
         glm::vec3 eyes{0.0f};         // between the eyes, avatar space (before first person)
         glm::vec3 steadyEyes{0.0f};   // as eyePosition's steady ones, avatar space
+        // First person: the animations' joint positions (a deformer's), as
+        // animated before IK, eased (so a bob of the head doesn't shake the
+        // view): what the steady eyes' rest pose takes from the animation.
+        std::vector<std::optional<glm::vec3>> deformed;
+        double deformedAt = 0.0;
         glm::vec3 eyesFromHead{0.0f}; // unanimated: between the eyes, from mHead
         float eyesForward = 0.0f;     // unanimated: how far the eyes are ahead of the pelvis
         std::optional<glm::vec3> restEyes; // unanimated: between the eyes, from the pelvis
