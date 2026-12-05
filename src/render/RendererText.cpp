@@ -16,6 +16,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <optional>
 #include <vector>
 
 namespace viewer::render
@@ -94,7 +95,8 @@ struct Placed
 } // namespace
 
 void Renderer::uploadLabels(SDL_GPUCommandBuffer* commands, const Scene& scene,
-                            const glm::mat4& viewProjection, uint32_t width, uint32_t height)
+                            const Camera& camera, const glm::mat4& viewProjection, uint32_t width,
+                            uint32_t height)
 {
     labelVertices_ = 0;
     labelPanelsFirst_ = 0;
@@ -209,10 +211,33 @@ void Renderer::uploadLabels(SDL_GPUCommandBuffer* commands, const Scene& scene,
     // being laid out (over everything but what's in front: kPanelDepth).
     const Panel* panel = nullptr;
     glm::mat4 panelToClip(1.0f);
+    // The view's roll (the head tilted, in a headset): how far the world's
+    // up is turned on screen from the view's (clockwise, as pixels go, y
+    // down); the world's labels turned as much about their points, upright.
+    float roll = 0.0f;
+    {
+        const glm::vec3 forward = glm::normalize(camera.target - camera.position);
+        const glm::vec3 up = glm::normalize(camera.up);
+        const glm::vec3 right = glm::normalize(glm::cross(forward, up));
+        const glm::vec3 worldUp(0.0f, 0.0f, 1.0f);
+        const glm::vec3 onScreen = worldUp - forward * glm::dot(worldUp, forward);
+        if(glm::length(onScreen) > 0.1f) // (not looking straight up or down)
+        {
+            roll = std::atan2(glm::dot(onScreen, right), glm::dot(onScreen, up));
+        }
+    }
+    const glm::vec2 turn(std::cos(roll), std::sin(roll));
+    std::optional<glm::vec2> turnedAbout; // the label being laid out's point
     auto toClip = [&](glm::vec2 pixel, float depth)
     {
         if(!panel)
         {
+            if(turnedAbout)
+            {
+                const glm::vec2 d = pixel - *turnedAbout;
+                pixel = *turnedAbout +
+                        glm::vec2(turn.x * d.x - turn.y * d.y, turn.y * d.x + turn.x * d.y);
+            }
             const glm::vec2 ndc = pixel / size * 2.0f - 1.0f;
             return glm::vec4(ndc.x, -ndc.y, depth, 1.0f); // clip space y is up
         }
@@ -640,6 +665,8 @@ void Renderer::uploadLabels(SDL_GPUCommandBuffer* commands, const Scene& scene,
             for(const Placed& p : *list)
             {
                 const Label& label = *p.label;
+                turnedAbout = list == &world && std::abs(roll) > 1e-3f ? std::optional(p.pixel)
+                                                                       : std::nullopt;
                 if(list == &hud)
                 {
                     const uint16_t h = label.hudSurface;
@@ -695,6 +722,7 @@ void Renderer::uploadLabels(SDL_GPUCommandBuffer* commands, const Scene& scene,
                         static_cast<uint32_t>(vertices.size()) - hudLabelFirst_[label.hudSurface];
                 }
             }
+            turnedAbout.reset(); // (not the panels, nor the HUD's)
             if(list == &world)
             {
                 labelPanelsFirst_ = static_cast<uint32_t>(vertices.size());
