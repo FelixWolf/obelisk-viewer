@@ -152,14 +152,14 @@ void addNameTags(render::Scene& scene, const world::World& world, const AvatarVi
                  LocalChat::Clock::time_point now,
                  const std::function<std::optional<render::VoiceMark>(const Uuid&)>& voice,
                  const std::function<uint64_t(const world::ObjectKey&)>& pickId,
-                 const std::function<bool(const Uuid&)>& nameHidden)
+                 const std::function<bool(const Uuid&)>& nameHidden, bool hideSelf)
 {
     const render::Camera& camera = scene.camera;
     const glm::vec3 forward = glm::normalize(camera.target - camera.position);
     const int head = avatars.base().skeleton.find("mHead");
     for(const auto& [key, object] : world.objects())
     {
-        if(object.type != world::ObjectType::Avatar ||
+        if(object.type != world::ObjectType::Avatar || (hideSelf && object.id == self) ||
            (object.firstName.empty() && object.lastName.empty()) ||
            !avatars.placed(object, world, originHandle))
         {

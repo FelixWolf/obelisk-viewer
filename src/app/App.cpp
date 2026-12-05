@@ -4626,7 +4626,8 @@ void App::buildSceneOf(render::Scene& scene, bool home)
                 [&](const Uuid& id)
                 { return marks ? voiceIndicators_.get(id, voice_->status(id)) : std::nullopt; },
                 [this](const world::ObjectKey& key) { return objects_->pickIdOf(key); },
-                [this](const Uuid& id) { return rlv_ && rlv_->nameTagsHidden(id); });
+                [this](const Uuid& id) { return rlv_ && rlv_->nameTagsHidden(id); },
+                camera_.firstPerson());
         }
         rlvHideFarLabels(scene);
         trees_->addTo(scene, *world_, *originHandle_, *textures_, 128.0f);

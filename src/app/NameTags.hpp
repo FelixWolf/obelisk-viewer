@@ -32,11 +32,12 @@ namespace viewer
 // indicator (nothing: not in voice). `pickId` gives the id a tag is picked
 // as (render::Label::pickId; nothing: not picked). `nameHidden`: whose
 // names not to show (RLV): their tags show only their chat, if any.
+// `hideSelf`: none for our own avatar (first person: it'd be in the way).
 void addNameTags(render::Scene& scene, const world::World& world, const AvatarView& avatars,
                  AvatarNames& names, LocalChat& chat, const Uuid& self, uint64_t originHandle,
                  LocalChat::Clock::time_point now,
                  const std::function<std::optional<render::VoiceMark>(const Uuid&)>& voice,
                  const std::function<uint64_t(const world::ObjectKey&)>& pickId = {},
-                 const std::function<bool(const Uuid&)>& nameHidden = {});
+                 const std::function<bool(const Uuid&)>& nameHidden = {}, bool hideSelf = false);
 
 } // namespace viewer
