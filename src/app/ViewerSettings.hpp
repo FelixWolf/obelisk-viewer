@@ -111,6 +111,7 @@ inline constexpr SettingKey<int32_t> kVrPointerSteadiness{"vr.pointer_steadiness
 inline constexpr SettingKey<double> kVrViewOffsetX{"vr.view_offset_x"};
 inline constexpr SettingKey<double> kVrViewOffsetY{"vr.view_offset_y"};
 inline constexpr SettingKey<double> kVrViewOffsetZ{"vr.view_offset_z"};
+inline constexpr SettingKey<double> kVrLookDownShift{"vr.look_down_shift"};
 // HUD attachments in a headset (HudLayout): where HUDs not placed
 // otherwise (on their title bars) go ("always": the panel in front;
 // "menu": with the main menu; "never": hidden), and the virtual screen

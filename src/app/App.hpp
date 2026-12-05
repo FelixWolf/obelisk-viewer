@@ -335,6 +335,10 @@ private:
         float handScale = 1.0f;
         float loggedHandScale = 1.0f;
         glm::vec3 head{0.0f}; // the headset's, from its origin
+        // Where the head turns about (the neck), from where it would be
+        // looking straight ahead: what the body follows, so looking down
+        // (the eyes swinging forward) doesn't move it.
+        glm::vec3 neck{0.0f};
         // vr.steps: whether the body steps after the head (logged when
         // it changes).
         std::optional<bool> stepsLogged; // (logged when it changes)
@@ -353,6 +357,7 @@ private:
     // vr.view_offset_x/y/z: the eyes' cameras moved from the avatar's
     // eyes, in the head's frame (m, unscaled).
     glm::vec3 vrViewOffset_{0.0f};
+    float vrLookDownShift_ = 0.12f; // vr.look_down_shift
     // vr.steps: the body under the headset, stepping after it (in the
     // viewer: the simulator's position stays), if it does now; and how far
     // the head can go from where it stands before the room follows it.
@@ -362,6 +367,9 @@ private:
     // where it is (the headset's origin brought to the head): the body and
     // the view back over its physics, the way it goes, hidden in the moving.
     void centerWhileMoving(const xr::HeadsetFrame& frame);
+    // The headset's position less the eyes' swing about the neck (a
+    // wearer's turned head, from straight ahead): the neck's.
+    static glm::vec3 vrNeck(const xr::Pose& head);
     // How much the headset's movements are scaled this frame (Vr::scale).
     float vrScale(const xr::HeadsetFrame& frame) const;
     // How much the hands' distances from the head are (Vr::handScale).

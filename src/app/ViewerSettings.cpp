@@ -587,6 +587,18 @@ std::vector<SettingDefinition> viewerSettings()
                        .step = 0.01,
                        .unit = "m",
                        .decimals = 2}),
+        defineSetting(kVrLookDownShift, 0.12,
+                      {.page = "VR",
+                       .label = "Look-down shift",
+                       .description = "How far the head (and the view) goes forward of the "
+                                      "body as you look down, the spine bending after it: "
+                                      "down past your chest, not into it. All of it looking "
+                                      "straight down.",
+                       .minimum = 0.0,
+                       .maximum = 0.4,
+                       .step = 0.01,
+                       .unit = "m",
+                       .decimals = 2}),
         defineSetting(
             kVrHudDefault, std::string("always"),
             {.page = "VR",
