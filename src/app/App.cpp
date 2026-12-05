@@ -2570,14 +2570,18 @@ int App::run()
                 {
                     renderer_->drawEyes(*frame, scene_, eyeCameras_, h.width, h.height);
                 }
-                else
+                else if(snapshot_.isOpen() && snapshot_.desktopView())
                 {
                     // Streaming on with the headset off: its view still drawn.
-                    if(snapshot_.isOpen() && snapshot_.desktopView())
-                    {
-                        renderer_->drawSnapshot(*frame, scene_);
-                    }
-                    renderer_->drawMirror(*frame);
+                    renderer_->drawSnapshot(*frame, scene_);
+                }
+                else if(frame->target)
+                {
+                    // The headset not drawing (taken off, or the runtime
+                    // showing its own): the window goes on as the desktop
+                    // view (the scene's from the eyes), not the last eye
+                    // image held, as if it had frozen.
+                    renderer_->drawScene(*frame, scene_);
                 }
                 // The window as the snapshot camera's (to stream).
                 if(snapshot_.isOpen() && snapshot_.desktopView())
