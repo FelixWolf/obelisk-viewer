@@ -74,11 +74,16 @@ public:
 
 private:
     uint32_t remoteFlags() const;
+    // The flags made this frame kept; AGENT_CONTROL_STOP added for a moment
+    // once forward is let go (the simulator stops us at once, rather than
+    // as the walk winds down; long enough for an AgentUpdate to carry it).
+    void settle(uint32_t flags, float seconds);
 
     float yaw_ = 0.0f;
     KeyBindings keys_;
     bool flying_ = false;
     float standUpFor_ = 0.0f; // seconds the stand up flag is still sent
+    float stopFor_ = 0.0f;    // seconds the stop flag is still sent
     float sitGroundFor_ = 0.0f;
     bool autoWalk_ = false;
     bool firstPerson_ = false;

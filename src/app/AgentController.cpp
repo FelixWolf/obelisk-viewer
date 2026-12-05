@@ -102,7 +102,7 @@ void AgentController::update(float seconds, bool keyboardFree)
         {
             flags |= control::kUpNeg | control::kFastUp;
         }
-        flags_ = flags;
+        settle(flags, seconds);
         return;
     }
     // Forward and back walk, left and right turn (stepping sideways,
@@ -143,6 +143,26 @@ void AgentController::update(float seconds, bool keyboardFree)
     if(held(KeyAction::Down))
     {
         flags |= control::kUpNeg | control::kFastUp;
+    }
+    settle(flags, seconds);
+}
+
+void AgentController::settle(uint32_t flags, float seconds)
+{
+    namespace control = session::control;
+    constexpr float kStopSeconds = 0.1f;
+    if((flags_ & control::kAtPos) != 0 && (flags & control::kAtPos) == 0)
+    {
+        stopFor_ = kStopSeconds;
+    }
+    if((flags & control::kAtPos) != 0)
+    {
+        stopFor_ = 0.0f; // walking again
+    }
+    if(stopFor_ > 0.0f)
+    {
+        flags |= control::kStop;
+        stopFor_ -= seconds;
     }
     flags_ = flags;
 }
