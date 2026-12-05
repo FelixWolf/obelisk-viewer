@@ -705,7 +705,7 @@ std::unique_ptr<App> App::create(const AppOptions& options, std::unique_ptr<Sett
          std::string(kVrPosition.name), std::string(kVrHandedness.name),
          std::string(keyAction(KeyAction::Forward).setting), std::string(kVrEyeHeight.name),
          std::string(kVrTurnSpeed.name), std::string(kVrViewOffsetX.name),
-         std::string(kVrMenuSize.name), std::string(kVrHudDefault.name)});
+         std::string(kVrLookDownShift.name), std::string(kVrMenuSize.name), std::string(kVrHudDefault.name)});
     app->applyAntialiasing();
     app->shadows_ = config.get(kShadows);
     app->bandwidth_ = static_cast<float>(config.get(kBandwidth));
@@ -1408,6 +1408,10 @@ void App::applySettings(const std::vector<std::string>& names)
             vrViewOffset_ = glm::vec3(static_cast<float>(s.get(kVrViewOffsetX)),
                                       static_cast<float>(s.get(kVrViewOffsetY)),
                                       static_cast<float>(s.get(kVrViewOffsetZ)));
+        }
+        else if(name == kVrLookDownShift.name)
+        {
+            vrLookDownShift_ = static_cast<float>(s.get(kVrLookDownShift));
         }
         else if(name == kDeveloper.name)
         {
@@ -5009,6 +5013,7 @@ void App::placeEyes(render::Camera& camera, const xr::HeadsetFrame& frame)
     }
     vr_.scale = scale;
     vr_.head = frame.head.position;
+    vr_.neck = vrNeck(frame.head);
     vrEyeHeightNow_ = frame.eyeHeightNow;
     vr_.handScale = vrHandScale(frame);
     if(std::abs(vr_.handScale - vr_.loggedHandScale) > 0.05f)
@@ -5020,7 +5025,24 @@ void App::placeEyes(render::Camera& camera, const xr::HeadsetFrame& frame)
     }
     // The view offset (settings), turning with the head: where the eyes
     // see from moves, not where the avatar's head is (vr_ stays as is).
-    const glm::vec3 viewOffset = heading * (frame.head.orientation * vrViewOffset_);
+    glm::vec3 viewOffset = heading * (frame.head.orientation * vrViewOffset_);
+    // Looking down, the head goes forward of the body (the spine bending
+    // after it: the head's IK goal is this view), so the view clears the
+    // chest; none looking level or up, all of it looking straight down.
+    {
+        const glm::vec3 forward = frame.head.orientation * glm::vec3(1.0f, 0.0f, 0.0f);
+        const glm::vec3 up = frame.head.orientation * glm::vec3(0.0f, 0.0f, 1.0f);
+        // Which way is ahead: the face's, or, looking far down, the top of
+        // the head's.
+        const glm::vec2 ahead = glm::vec2(forward) + glm::vec2(up);
+        const float down = std::max(-forward.z, 0.0f);
+        if(glm::length(ahead) > 1e-4f && down > 0.0f)
+        {
+            viewOffset += heading * glm::vec3(glm::normalize(ahead) *
+                                                  (vrLookDownShift_ * scale * down),
+                                              0.0f);
+        }
+    }
     auto place = [&](const xr::Pose& pose)
     {
         render::Camera c = base;
@@ -5067,8 +5089,18 @@ void App::centerWhileMoving(const xr::HeadsetFrame& frame)
     {
         return;
     }
-    const glm::vec2 lean(frame.head.position);
+    // The neck brought back, not the eyes: looking down isn't leaning.
+    const glm::vec2 lean(vrNeck(frame.head));
     headset_->moveOrigin(lean * (1.0f - std::exp(-seconds / kSeconds)));
+}
+
+glm::vec3 App::vrNeck(const xr::Pose& head)
+{
+    // The eyes from the neck a person turns their head about (metres, the
+    // head's frame: forward, up). Only its swing counts: looking straight
+    // ahead, the neck is where the headset is.
+    const glm::vec3 eyesFromNeck(0.09f, 0.0f, 0.11f);
+    return head.position - (head.orientation * eyesFromNeck - eyesFromNeck);
 }
 
 std::optional<avatar::IkGoals::Steps> App::vrSteps() const
@@ -5087,7 +5119,7 @@ std::optional<avatar::IkGoals::Steps> App::vrSteps() const
     // The head's way from where the body stands (where it's centered), in
     // the scene.
     avatar::IkGoals::Steps steps;
-    const glm::vec2 lean(vr_.head);
+    const glm::vec2 lean(vr_.neck);
     steps.wanted = vr_.heading * glm::vec3(lean * vr_.scale, 0.0f);
     steps.scale = vr_.scale;
     // Walking or flying: its animation moves the feet, the body keeps up.
