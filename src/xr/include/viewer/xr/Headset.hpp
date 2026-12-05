@@ -126,6 +126,15 @@ public:
 
     // The head's place and heading now as the origin, from the next frame.
     void recenter();
+    // How far (horizontally, meters) the head can be from the origin before
+    // the origin follows it (kDefaultLeash; farther while the avatar steps
+    // after the head).
+    static constexpr float kDefaultLeash = 0.35f;
+    void setLeash(float meters);
+    // Moves the origin (in poses' axes: as the head's offset from it, so
+    // the head is `by` nearer it), from the next frame: the avatar's body
+    // having stepped that far under the head.
+    void moveOrigin(glm::vec2 by);
 
     // The controllers held: each hand's OpenXR interaction profile (as
     // "/interaction_profiles/valve/index_controller"; empty: none), and a

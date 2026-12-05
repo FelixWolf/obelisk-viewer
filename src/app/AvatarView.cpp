@@ -118,6 +118,7 @@ AvatarView::AvatarView(avatar::BaseAvatar base, render::Renderer& renderer,
     defaultBody_ = build(avatar::ParamWeights(base_));
     defaultJoints_ = avatar::poseJoints(base_, defaultBody_->shape);
     ikJoints_ = avatar::IkJoints::find(base_.skeleton);
+    ankles_ = {base_.skeleton.find("mAnkleLeft"), base_.skeleton.find("mAnkleRight")};
     physicsRig_ = avatar::PhysicsRig::find(base_);
     // The head and everything below it (parents come before children).
     const int head = base_.skeleton.find("mHead");
@@ -991,6 +992,10 @@ void AvatarView::pose(Avatar& a, const avatar::Shape& shape, const world::World&
                 effector(e);
                 c.goal = *e;
             }
+            if(goals.steps)
+            {
+                goals.steps->wanted = toAvatarRotation * goals.steps->wanted; // (a way)
+            }
         }
         if(a.pose.size() != base_.skeleton.joints.size())
         {
@@ -1010,7 +1015,59 @@ void AvatarView::pose(Avatar& a, const avatar::Shape& shape, const world::World&
                 eyes - animated[static_cast<size_t>(ikJoints_.pelvis)].position - *a.restEyes;
             goals.head->position += std::clamp(goals.headWithAnimation, 0.0f, 1.0f) * moved;
         }
+        // VR: the body shifted under the head (the pelvis moved, all on it
+        // with it), its feet stepping after it.
+        const bool stepping =
+            goals.steps && ikJoints_.pelvis >= 0 && ankles_[0] >= 0 && ankles_[1] >= 0;
+        if(stepping)
+        {
+            const std::vector<avatar::JointFrame> animated =
+                avatar::poseFrames(base_, shape, a.pose);
+            const std::array<glm::vec3, 2> feet = {
+                animated[static_cast<size_t>(ankles_[0])].position,
+                animated[static_cast<size_t>(ankles_[1])].position};
+            const float seconds = a.stepsAt > 0.0 ? static_cast<float>(now - a.stepsAt) : 0.0f;
+            // How avatar space moved (turned, or the avatar moved) since.
+            const glm::mat4 carried =
+                a.stepsAt > 0.0 ? glm::inverse(root) * a.stepsRoot : glm::mat4(1.0f);
+            a.stepsAt = now;
+            a.stepsRoot = root;
+            const BodySteps::Result r =
+                a.steps.update(glm::vec2(goals.steps->wanted), feet, goals.steps->scale,
+                               goals.steps->moving, seconds, carried);
+            const auto pelvis = static_cast<size_t>(ikJoints_.pelvis);
+            a.pose[pelvis].position =
+                a.pose[pelvis].position.value_or(base_.skeleton.joints[pelvis].position) +
+                glm::vec3(r.shift, 0.0f);
+            a.bodyShift = glm::vec3(r.shift, 0.0f);
+            for(size_t f = 0; f < 2; f++)
+            {
+                if(!r.feet[f])
+                {
+                    continue;
+                }
+                avatar::IkGoals::Chain leg;
+                leg.joint = ankles_[f];
+                leg.length = 3; // hip, knee, ankle
+                leg.goal = {*r.feet[f], std::nullopt, 1.0f};
+                leg.avatarSpace = true;
+                leg.limits = false;
+                goals.chains.push_back(leg);
+            }
+        }
+        else
+        {
+            a.steps.reset();
+            a.stepsAt = 0.0;
+            a.bodyShift = glm::vec3(0.0f);
+        }
         avatar::applyIk(base_, shape, ikJoints_, goals, a.pose, a.animator.rotationClaims());
+    }
+    else
+    {
+        a.steps.reset();
+        a.stepsAt = 0.0;
+        a.bodyShift = glm::vec3(0.0f);
     }
     // First person: the head shrunk to nothing (the eyes noted first).
     if(firstPerson_ && *firstPerson_ == id)
@@ -1067,6 +1124,9 @@ void AvatarView::pose(Avatar& a, const avatar::Shape& shape, const world::World&
                 const glm::vec3 offset = between(rest) - rest[pelvis].position;
                 a.restEyes = offset;
                 a.steadyEyes = frames[pelvis].position + glm::vec3(0.0f, 0.0f, offset.z);
+                // Not the body's shift under the head: the view's from
+                // where it stands (the head's own offset is the headset's).
+                a.steadyEyes -= a.bodyShift;
                 a.eyesForward = offset.x;
                 // Above the ground: the pelvis is its height off the feet
                 // (and a rigged mesh's pelvis offset) above it.

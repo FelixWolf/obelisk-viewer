@@ -335,6 +335,9 @@ private:
         float handScale = 1.0f;
         float loggedHandScale = 1.0f;
         glm::vec3 head{0.0f}; // the headset's, from its origin
+        // vr.steps: whether the body steps after the head (logged when
+        // it changes).
+        std::optional<bool> stepsLogged; // (logged when it changes)
     };
     Vr vr_;
     std::optional<float> vrEyeHeight_; // vr.eye_height (nothing: measured)
@@ -349,6 +352,11 @@ private:
     // vr.view_offset_x/y/z: the eyes' cameras moved from the avatar's
     // eyes, in the head's frame (m, unscaled).
     glm::vec3 vrViewOffset_{0.0f};
+    // vr.steps: the body under the headset, stepping after it (in the
+    // viewer: the simulator's position stays), if it does now; and how far
+    // the head can go from where it stands before the room follows it.
+    std::optional<avatar::IkGoals::Steps> vrSteps() const;
+    static constexpr float kVrStepsLeash = 1.5f;
     // How much the headset's movements are scaled this frame (Vr::scale).
     float vrScale(const xr::HeadsetFrame& frame) const;
     // How much the hands' distances from the head are (Vr::handScale).

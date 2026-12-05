@@ -35,6 +35,7 @@ add_executable(viewer_tests
   ControllerModelTests.cpp
   ControllerModelsTests.cpp
   AgentControllerTests.cpp
+  BodyStepsTests.cpp
   InventoryBrowserTests.cpp
   CurrentOutfitTests.cpp
   ParcelInfoTests.cpp
@@ -137,6 +138,7 @@ add_executable(viewer_tests
   ${PROJECT_SOURCE_DIR}/src/app/ObjectContents.cpp
   ${PROJECT_SOURCE_DIR}/src/app/ControllerModel.cpp
   ${PROJECT_SOURCE_DIR}/src/app/ControllerModels.cpp
+  ${PROJECT_SOURCE_DIR}/src/app/BodySteps.cpp
   ${PROJECT_SOURCE_DIR}/src/app/InventoryBrowser.cpp
   ${PROJECT_SOURCE_DIR}/src/app/CurrentOutfit.cpp
   ${PROJECT_SOURCE_DIR}/src/app/ParcelInfo.cpp

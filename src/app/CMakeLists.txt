@@ -53,6 +53,7 @@ add_executable(viewer
   ObjectContents.cpp
   ControllerModel.cpp
   ControllerModels.cpp
+  BodySteps.cpp
   LoginPanel.cpp
   LoginScreen.cpp
   LoginFlow.cpp
