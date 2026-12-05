@@ -338,6 +338,7 @@ private:
         // vr.steps: whether the body steps after the head (logged when
         // it changes).
         std::optional<bool> stepsLogged; // (logged when it changes)
+        uint64_t centerTicks = 0;        // (centerWhileMoving)
     };
     Vr vr_;
     std::optional<float> vrEyeHeight_; // vr.eye_height (nothing: measured)
@@ -357,6 +358,10 @@ private:
     // the head can go from where it stands before the room follows it.
     std::optional<avatar::IkGoals::Steps> vrSteps() const;
     static constexpr float kVrStepsLeash = 1.5f;
+    // While the avatar moves (walking, flying), the head eased back over
+    // where it is (the headset's origin brought to the head): the body and
+    // the view back over its physics, the way it goes, hidden in the moving.
+    void centerWhileMoving(const xr::HeadsetFrame& frame);
     // How much the headset's movements are scaled this frame (Vr::scale).
     float vrScale(const xr::HeadsetFrame& frame) const;
     // How much the hands' distances from the head are (Vr::handScale).
