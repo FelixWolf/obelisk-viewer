@@ -126,6 +126,12 @@ struct Lighting
     Atmosphere atmosphere;
 };
 
+// The depth (0 near, 1 far) in-front draws (ObjectDraw::inFront) are drawn
+// within, from the eye; panels are just behind it (kPanelDepth), over the
+// rest of the world.
+inline constexpr float kInFrontDepth = 1e-4f;
+inline constexpr float kPanelDepth = 2e-4f;
+
 struct ObjectDraw
 {
     const Mesh* mesh = nullptr;
@@ -159,6 +165,11 @@ struct ObjectDraw
     // avatar with its head shrunk, as the view sees it).
     bool cameraSees = false;
     bool firstPersonShrunk = false;
+    // In front of everything in the view (VR's controllers: over the world
+    // and the panels, which are over the world themselves): drawn in a
+    // sliver of depth nearest the eye (kInFrontDepth). The snapshot camera
+    // sees it where it is.
+    bool inFront = false;
     // A HUD attachment: in HUD space (render::Hud), drawn only into its
     // surface's HUD image.
     bool hud = false;

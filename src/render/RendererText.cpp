@@ -206,7 +206,7 @@ void Renderer::uploadLabels(SDL_GPUCommandBuffer* commands, const Scene& scene,
     // label laid out again.
     std::vector<LabelVertex> vertices;
     // Where a pixel goes in clip space: on screen (labels), or on the panel
-    // being laid out (over everything: at the near depth).
+    // being laid out (over everything but what's in front: kPanelDepth).
     const Panel* panel = nullptr;
     glm::mat4 panelToClip(1.0f);
     auto toClip = [&](glm::vec2 pixel, float depth)
@@ -219,8 +219,9 @@ void Renderer::uploadLabels(SDL_GPUCommandBuffer* commands, const Scene& scene,
         const glm::vec2 local =
             glm::vec2(pixel.x - panel->size.x * 0.5f, panel->size.y * 0.5f - pixel.y) *
             panel->metersPerPixel;
+        // Just behind what's in front (VR's controllers), over the rest.
         glm::vec4 clip = panelToClip * glm::vec4(local, 0.0f, 1.0f);
-        clip.z = 0.0f;
+        clip.z = kPanelDepth * clip.w;
         return clip;
     };
     auto quad = [&](glm::vec2 topLeft, glm::vec2 extent, glm::vec2 uv0, glm::vec2 uv1,
