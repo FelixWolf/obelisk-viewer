@@ -34,6 +34,7 @@ add_executable(viewer_tests
   ObjectContentsTests.cpp
   ControllerModelTests.cpp
   ControllerModelsTests.cpp
+  AgentControllerTests.cpp
   InventoryBrowserTests.cpp
   CurrentOutfitTests.cpp
   ParcelInfoTests.cpp
@@ -111,6 +112,7 @@ add_executable(viewer_tests
   ${PROJECT_SOURCE_DIR}/src/app/TextLinks.cpp
   ${PROJECT_SOURCE_DIR}/src/app/HudLayout.cpp
   ${PROJECT_SOURCE_DIR}/src/app/Bindings.cpp
+  ${PROJECT_SOURCE_DIR}/src/app/AgentController.cpp
   ${PROJECT_SOURCE_DIR}/src/app/Purchases.cpp
   ${PROJECT_SOURCE_DIR}/src/app/SnapshotCamera.cpp
   ${PROJECT_SOURCE_DIR}/src/app/PhotoUpload.cpp
