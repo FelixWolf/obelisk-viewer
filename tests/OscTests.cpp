@@ -148,7 +148,10 @@ TEST_CASE("OSC sockets talk over 127.0.0.1")
     {
         auto received = b->receive();
         CHECK(received.refused == 0);
-        packets.insert(packets.end(), received.packets.begin(), received.packets.end());
+        for(osc::Packet& packet : received.packets)
+        {
+            packets.push_back(std::move(packet));
+        }
         std::this_thread::sleep_for(std::chrono::milliseconds(5));
     }
     REQUIRE(packets.size() == 2);
