@@ -3923,8 +3923,8 @@ void App::altFocus(float x, float y)
 
 std::optional<glm::dvec3> App::agentGlobalPosition()
 {
-    const session::LoginSuccess* login = session_->login();
-    if(!login)
+    const session::LoginSuccess* login = session_ ? session_->login() : nullptr;
+    if(!login || !world_)
     {
         return std::nullopt;
     }
@@ -5040,6 +5040,31 @@ void App::placeEyes(render::Camera& camera, const xr::HeadsetFrame& frame)
     camera.verticalFov = std::atan(edges.w) - std::atan(edges.z);
 }
 
+std::optional<avatar::IkGoals::Steps> App::vrSteps() const
+{
+    // How far the body lets the head go (a body that can't follow it, say
+    // into a wall: the room follows the head past it).
+    const world::Object* me =
+        world_ && agentKey_ ? world_->object(agentKey_->region, agentKey_->localId) : nullptr;
+    // Standing, on our feet (not sitting on something).
+    const bool can = settings_->get(setting::kVrSteps) && !vrSeated_ && !lobby_ && me &&
+                     me->parentId == 0 && camera_.firstPerson() && !sittingOnGround();
+    if(!can || !headsetFrame_)
+    {
+        return std::nullopt;
+    }
+    // The head's way from where the body stands (where it's centered), in
+    // the scene.
+    avatar::IkGoals::Steps steps;
+    const glm::vec2 lean(vr_.head);
+    steps.wanted = vr_.heading * glm::vec3(lean * vr_.scale, 0.0f);
+    steps.scale = vr_.scale;
+    // Walking or flying: its animation moves the feet, the body keeps up.
+    const float speed = glm::length(glm::vec2(me->velocity.x, me->velocity.y));
+    steps.moving = agent_.flying() || speed > 0.2f;
+    return steps;
+}
+
 float App::vrScale(const xr::HeadsetFrame& frame) const
 {
     // The wearer's eyes as told, or as measured once they're plausibly
@@ -5414,6 +5439,18 @@ MenuItem App::radialMenu()
                         {
                             return std::string(vrArmsAnimated() ? "Arms: as animated"
                                                                 : "Arms: tracked");
+                        })
+                    .staying(),
+                // vr.steps, at hand.
+                MenuItem::run(
+                    "Body follows", [this]
+                    { settings_->set(setting::kVrSteps, !settings_->get(setting::kVrSteps)); })
+                    .named(
+                        [this]
+                        {
+                            return std::string(settings_->get(setting::kVrSteps)
+                                                   ? "Body follows: on"
+                                                   : "Body follows: off");
                         })
                     .staying(),
                 // Standing up straight: the wearer's eye height kept (vr.eye_height).
@@ -8550,6 +8587,16 @@ void App::updateVrIk(const render::Scene& scene, const Uuid& self)
         chain.goal = {wrist.position, wrist.orientation, 1.0f};
         chain.limits = false; // the hands go where the wearer's do
         goals.chains.push_back(chain);
+    }
+    // The body under the head, stepping after it (vr.steps); the room
+    // follows the head past the leash.
+    goals.steps = vrSteps();
+    headset_->setLeash(goals.steps ? kVrStepsLeash : xr::Headset::kDefaultLeash);
+    if(goals.steps.has_value() != vr_.stepsLogged)
+    {
+        vr_.stepsLogged = goals.steps.has_value();
+        log::info("VR: the body {}",
+                  goals.steps ? "steps after the head" : "stays put (the room follows the head)");
     }
     addOscBones(goals);
     avatars_->setIk(self, goals.chains.empty() && !goals.head && !goals.gaze && !goals.lids

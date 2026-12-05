@@ -464,6 +464,15 @@ std::vector<SettingDefinition> viewerSettings()
                             "avatar, say). Then the controllers are shown where "
                             "they are, and point from there.",
              .choices = {{"tracked", "Follow the controllers"}, {"animated", "As animated"}}}),
+        defineSetting(kVrSteps, true,
+                      {.page = "VR",
+                       .label = "Body follows",
+                       .description = "Playing standing, your head can lean and walk about "
+                                      "the room without your avatar; once it's gone too far, "
+                                      "your avatar takes a step or two to be under it again "
+                                      "(only you see it step: where others see you stays). "
+                                      "Off, walking about the room doesn't move you (past a "
+                                      "lean)."}),
         defineSetting(kVrHandedness, std::string("right"),
                       {.page = "VR",
                        .label = "Main hand",

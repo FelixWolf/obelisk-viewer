@@ -33,6 +33,7 @@
 
 #include "AnimationManager.hpp"
 #include "AvatarLoading.hpp"
+#include "BodySteps.hpp"
 #include "MeshManager.hpp"
 #include "ObjectMotion.hpp"
 #include "TextureManager.hpp"
@@ -346,6 +347,13 @@ private:
         // view): what the steady eyes' rest pose takes from the animation.
         std::vector<std::optional<glm::vec3>> deformed;
         double deformedAt = 0.0;
+        // VR: the body stepping after the headset (IkGoals::steps), and how
+        // far it's shifted from where it stands (avatar space): left out of
+        // the steady eyes, which the view goes from.
+        BodySteps steps;
+        double stepsAt = 0.0;
+        glm::mat4 stepsRoot{1.0f}; // the root last frame (the feet planted in the world)
+        glm::vec3 bodyShift{0.0f};
         glm::vec3 eyesFromHead{0.0f}; // unanimated: between the eyes, from mHead
         float eyesForward = 0.0f;     // unanimated: how far the eyes are ahead of the pelvis
         std::optional<glm::vec3> restEyes; // unanimated: between the eyes, from the pelvis
@@ -440,6 +448,7 @@ private:
 
     avatar::BaseAvatar base_;
     avatar::IkJoints ikJoints_;
+    std::array<int, 2> ankles_{-1, -1}; // mAnkleLeft, mAnkleRight (BodySteps' feet)
     avatar::PhysicsRig physicsRig_;
     bool physicsOn_ = true;
     std::unordered_map<Uuid, avatar::IkGoals> ikGoals_; // scene coordinates

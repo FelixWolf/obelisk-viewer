@@ -74,9 +74,6 @@ const char* stateName(XrSessionState state)
     }
 }
 
-// How far the head can lean (horizontally) from the origin before the
-// origin follows it.
-constexpr float kLeash = 0.35f;
 // Higher than anyone's eyes are (above it, a headset isn't being worn).
 constexpr float kTallestEyes = 2.3f;
 // Farther than anyone reaches from their eyes: a controller set down, not
@@ -223,6 +220,8 @@ struct Headset::Impl
     bool recenterPending = true;
     glm::vec3 origin{0.0f};
     float originYaw = 0.0f;
+
+    float leash = Headset::kDefaultLeash; // (setLeash)
 
     // The eyes' highest above the floor so far (standing up straight).
     float eyeHeight = 0.0f;
@@ -677,6 +676,20 @@ void Headset::recenter()
     impl_->recenterPending = true;
 }
 
+void Headset::setLeash(float meters)
+{
+    impl_->leash = std::max(meters, 0.05f);
+}
+
+void Headset::moveOrigin(glm::vec2 by)
+{
+    // Turned from the poses' axes to the room's.
+    Impl& m = *impl_;
+    const float c = std::cos(m.originYaw);
+    const float s = std::sin(m.originYaw);
+    m.origin += glm::vec3(c * by.x - s * by.y, s * by.x + c * by.y, 0.0f);
+}
+
 void Headset::Impl::releaseImages()
 {
     for(Swapchain& s : swapchains)
@@ -755,9 +768,9 @@ std::optional<HeadsetFrame> Headset::beginFrame()
     {
         const glm::vec3 from = headPosition - m.origin;
         const float away = glm::length(glm::vec2(from));
-        if(away > kLeash)
+        if(away > m.leash)
         {
-            m.origin += glm::vec3(glm::vec2(from) * (1.0f - kLeash / away), 0.0f);
+            m.origin += glm::vec3(glm::vec2(from) * (1.0f - m.leash / away), 0.0f);
         }
     }
     frame.head = m.relative(headPosition, headOrientation);

@@ -89,6 +89,10 @@ inline constexpr SettingKey<std::string> kVrHandedness{"vr.handedness"};
 // The avatar's arms: following the controllers ("tracked"), or as its
 // animations have them ("animated"), the controllers shown instead.
 inline constexpr SettingKey<std::string> kVrArms{"vr.arms"};
+// Standing: the head free to lean and walk about, the body stepping after
+// it once it's gone too far (as VRChat's and Resonite's); off, the room
+// follows the head past a lean (the avatar stays put).
+inline constexpr SettingKey<bool> kVrSteps{"vr.steps"};
 inline constexpr SettingKey<std::string> kVrButtonA{"vr.button_a"};
 inline constexpr SettingKey<std::string> kVrButtonX{"vr.button_x"};
 inline constexpr SettingKey<std::string> kVrOffStickClick{"vr.off_stick_click"};

@@ -63,6 +63,18 @@ struct IkGoals
     float headWithAnimation = 0.0f;
     std::optional<Effector> leftHand;
     std::optional<Effector> rightHand;
+    // VR: the body under the headset, stepping after it (the app's
+    // BodySteps, by whoever poses it, not applyIk): the body's shift from
+    // where it stands that would put it under the head (horizontal), how
+    // big the avatar is to a person (its strides that much longer), and
+    // whether it's moving of itself (walking, flying: only keeping up).
+    struct Steps
+    {
+        glm::vec3 wanted{0.0f};
+        float scale = 1.0f;
+        bool moving = false;
+    };
+    std::optional<Steps> steps;
     // Any bone reaching for a goal with the `length` joints ending at it
     // (itself included: a wrist's chain of 3 is shoulder, elbow, wrist; 1
     // only turns it, and the pelvis also moves). Solved after the above, in
