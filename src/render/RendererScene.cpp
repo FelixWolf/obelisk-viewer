@@ -1784,10 +1784,11 @@ void Renderer::drawViews(SDL_GPUCommandBuffer* commands, const Scene& scene,
         drawTerrain(scenePass, scene);
 
         const std::span<const ObjectDraw* const> all(order);
+        const auto inFrontSize = snapshot ? std::nullopt : std::optional(glm::uvec2(width, height));
         const auto blendedBase =
             instanceBase ? std::optional(*instanceBase + static_cast<uint32_t>(opaqueCount))
                          : std::nullopt;
-        drawObjects(scenePass, scene, all.first(opaqueCount), instanceBase);
+        drawObjects(scenePass, scene, all.first(opaqueCount), instanceBase, inFrontSize);
         drawImpostors(scenePass, scene, projection * view);
         // Water: the view so far copied for it to show through, then it,
         // then what's blended over it (another pass, loading the first's).
@@ -1817,7 +1818,7 @@ void Renderer::drawViews(SDL_GPUCommandBuffer* commands, const Scene& scene,
             drawWater(*second, scene, camera, width, height);
         }
         ScenePass& over = second ? *second : scenePass;
-        drawObjects(over, scene, all.subspan(opaqueCount), blendedBase);
+        drawObjects(over, scene, all.subspan(opaqueCount), blendedBase, inFrontSize);
         drawParticles(over);
         for(size_t h = 0; h < hudSurfaces; h++)
         {
@@ -1903,8 +1904,25 @@ void Renderer::drawViews(SDL_GPUCommandBuffer* commands, const Scene& scene,
 
 void Renderer::drawObjects(ScenePass& pass, const Scene& scene,
                            std::span<const ObjectDraw* const> order,
-                           std::optional<uint32_t> instanceBase)
+                           std::optional<uint32_t> instanceBase, std::optional<glm::uvec2> viewSize)
 {
+    // In-front draws: the view's depth squeezed into its nearest sliver.
+    bool inFront = false;
+    auto depthFor = [&](bool front)
+    {
+        if(!viewSize || front == inFront)
+        {
+            return;
+        }
+        inFront = front;
+        const SDL_GPUViewport viewport = {0.0f,
+                                          0.0f,
+                                          static_cast<float>(viewSize->x),
+                                          static_cast<float>(viewSize->y),
+                                          0.0f,
+                                          front ? kInFrontDepth : 1.0f};
+        SDL_SetGPUViewport(pass.pass(), &viewport);
+    };
     const Pipelines& p = *pipelines_;
     const ScenePipelines& s = pass.pipelines();
     auto texture = [](const GpuTexture* t, const GpuTexture& fallback)
@@ -1961,11 +1979,12 @@ void Renderer::drawObjects(ScenePass& pass, const Scene& scene,
         if(instanceBase)
         {
             while(end < order.size() && sameMesh(*order[end]->mesh, *draw.mesh) &&
-                  stateOf(*order[end]) == st)
+                  order[end]->inFront == draw.inFront && stateOf(*order[end]) == st)
             {
                 end++;
             }
         }
+        depthFor(draw.inFront);
         pass.bindPipeline(st.pipeline);
         if(std::holds_alternative<BlinnPhongMaterial>(draw.material))
         {
@@ -2025,6 +2044,7 @@ void Renderer::drawObjects(ScenePass& pass, const Scene& scene,
         }
         i = end;
     }
+    depthFor(false);
 }
 
 std::optional<uint32_t> Renderer::pushInstances(SDL_GPUCommandBuffer* commands,

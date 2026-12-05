@@ -305,8 +305,11 @@ private:
     // `instanceBase`: where `order`'s draw indices are in the instance
     // stream (pushInstances), so neighbours with the same state and mesh
     // are drawn as one; none: one by one.
+    // `viewSize`: the view's, where in-front draws are drawn in front
+    // (ObjectDraw::inFront); none: as any other.
     void drawObjects(ScenePass& pass, const Scene& scene, std::span<const ObjectDraw* const> order,
-                     std::optional<uint32_t> instanceBase = std::nullopt);
+                     std::optional<uint32_t> instanceBase = std::nullopt,
+                     std::optional<glm::uvec2> viewSize = std::nullopt);
     // Puts draw indices into this frame's instance stream (outside render
     // passes); where they start, or nothing if there's no room.
     std::optional<uint32_t> pushInstances(SDL_GPUCommandBuffer* commands,

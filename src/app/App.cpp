@@ -8700,7 +8700,8 @@ void App::addControllers(render::Scene& scene)
         const ControllerModel model = makeControllerModel();
         controllerMesh_ = renderer_->createMesh(model.vertices, model.indices);
     }
-    // The stand-in: dark, a little glossy.
+    // In front of what's around (the panels are over the world: they'd hide
+    // a hand held in front of them). The stand-in: dark, a little glossy.
     render::BlinnPhongMaterial material;
     material.diffuseTint = glm::vec4(0.16f, 0.17f, 0.2f, 1.0f);
     material.specularTint = glm::vec3(0.6f);
@@ -8724,8 +8725,9 @@ void App::addControllers(render::Scene& scene)
                 glm::translate(glm::mat4(1.0f), grip->position) * glm::mat4_cast(grip->rotation);
             for(size_t i = 0; i < c.look->meshes.size(); i++)
             {
-                scene.objects.push_back(
-                    render::ObjectDraw{&c.look->meshes[i], at, c.look->materials[i]});
+                render::ObjectDraw draw{&c.look->meshes[i], at, c.look->materials[i]};
+                draw.inFront = true;
+                scene.objects.push_back(draw);
             }
             continue;
         }
@@ -8739,6 +8741,7 @@ void App::addControllers(render::Scene& scene)
                                 glm::translate(glm::mat4(1.0f), pose->position) *
                                     glm::mat4_cast(pose->rotation),
                                 material};
+        draw.inFront = true;
         scene.objects.push_back(draw);
     }
 }
