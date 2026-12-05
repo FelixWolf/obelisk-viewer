@@ -8690,7 +8690,8 @@ void App::updateControllerModel(size_t h)
 
 void App::addControllers(render::Scene& scene)
 {
-    if(!vrArmsAnimated())
+    // While the arms are as animated; always in the lobby (no body there).
+    if(!vrArmsAnimated() && !lobby_)
     {
         return;
     }

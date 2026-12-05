@@ -797,8 +797,9 @@ private:
     std::array<std::optional<SnapshotCamera::Pose>, 2> vrHandPoses_{};
     std::optional<SnapshotCamera::Pose> mousePose_; // the mouse's ray, pointing at pages
     std::array<bool, 2> vrHandTracked_{};           // each controller, this frame
-    // vr.arms "animated": the arms as animated, the controllers shown
-    // (their stand-in's mesh, made when first needed).
+    // vr.arms "animated": the arms as animated, the controllers shown (as
+    // they always are in the lobby; their stand-in's mesh, made when first
+    // needed).
     bool vrArmsAnimated() const { return settings_->get(setting::kVrArms) == "animated"; }
     std::optional<render::Mesh> controllerMesh_;
     // Each controller's grip, as last tracked (where its model's drawn).
