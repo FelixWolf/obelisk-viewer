@@ -819,7 +819,8 @@ private:
     {
         std::vector<render::Mesh> meshes;
         std::vector<render::GpuTexture> textures;
-        std::vector<render::BlinnPhongMaterial> materials; // one per mesh
+        std::vector<render::GpuTexture> surfaces;   // (linear)
+        std::vector<render::PbrMaterial> materials; // one per mesh
     };
     struct ControllerLoad
     {

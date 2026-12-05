@@ -8633,37 +8633,46 @@ void App::updateControllerModel(size_t h)
         {
             // Made into meshes and pictures here (the renderer's).
             ControllerLook look;
-            std::vector<image::TextureData> pictures;
-            pictures.reserve(model->pictures.size());
-            for(gui::Pixels& p : model->pictures)
+            const auto upload = [&](std::vector<gui::Pixels>& images, bool srgb)
             {
-                image::TextureData t;
-                t.levels = image::buildMipChain(image::MipLevel{static_cast<uint32_t>(p.size.x),
-                                                                static_cast<uint32_t>(p.size.y),
-                                                                std::move(p.rgba)});
-                pictures.push_back(std::move(t));
-            }
-            std::vector<const image::TextureData*> uploads;
-            for(const image::TextureData& t : pictures)
+                std::vector<image::TextureData> data;
+                data.reserve(images.size());
+                for(gui::Pixels& p : images)
+                {
+                    image::TextureData t;
+                    t.levels = image::buildMipChain(image::MipLevel{static_cast<uint32_t>(p.size.x),
+                                                                    static_cast<uint32_t>(p.size.y),
+                                                                    std::move(p.rgba)});
+                    data.push_back(std::move(t));
+                }
+                std::vector<const image::TextureData*> uploads;
+                for(const image::TextureData& t : data)
+                {
+                    uploads.push_back(&t);
+                }
+                return uploads.empty() ? std::vector<render::GpuTexture>()
+                                       : renderer_->uploadTextures(uploads, srgb);
+            };
+            look.textures = upload(model->pictures, true);
+            look.surfaces = upload(model->surfaces, false);
+            const auto at = [](const std::vector<render::GpuTexture>& list,
+                               int i) -> const render::GpuTexture*
             {
-                uploads.push_back(&t);
-            }
-            if(!uploads.empty())
-            {
-                look.textures = renderer_->uploadTextures(uploads, true);
-            }
+                return i >= 0 && static_cast<size_t>(i) < list.size()
+                           ? &list[static_cast<size_t>(i)]
+                           : nullptr;
+            };
             for(const ControllerPart& part : model->parts)
             {
                 look.meshes.push_back(renderer_->createMesh(part.vertices, part.indices));
-                render::BlinnPhongMaterial m;
-                m.diffuseTint = part.color;
-                m.specularTint = glm::vec3(0.4f);
-                m.glossiness = 0.5f;
-                m.opaque = true;
-                if(part.picture >= 0 && static_cast<size_t>(part.picture) < look.textures.size())
-                {
-                    m.diffuse = &look.textures[static_cast<size_t>(part.picture)];
-                }
+                // As the model has it (glTF's PBR, or as SteamVR's shines).
+                render::PbrMaterial m;
+                m.albedo = at(look.textures, part.picture);
+                m.orm = at(look.surfaces, part.surface);
+                m.baseColorFactor = part.color;
+                m.roughness = part.roughness;
+                m.metallic = part.metallic;
+                m.occlusionStrength = 0.0f; // (the maps' R isn't occlusion)
                 look.materials.push_back(m);
             }
             log::info("VR: the {} controller's model shown ({} parts)", h == 0 ? "left" : "right",
@@ -8748,11 +8757,11 @@ void App::addControllers(render::Scene& scene)
         controllerMesh_ = renderer_->createMesh(model.vertices, model.indices);
     }
     // In front of what's around (the panels are over the world: they'd hide
-    // a hand held in front of them). The stand-in: dark, a little glossy.
-    render::BlinnPhongMaterial material;
-    material.diffuseTint = glm::vec4(0.16f, 0.17f, 0.2f, 1.0f);
-    material.specularTint = glm::vec3(0.6f);
-    material.glossiness = 0.6f;
+    // a hand held in front of them). The stand-in: dark plastic.
+    render::PbrMaterial material;
+    material.baseColorFactor = glm::vec4(0.16f, 0.17f, 0.2f, 1.0f);
+    material.roughness = 0.6f;
+    material.metallic = 0.0f;
     for(size_t h = 0; h < 2; h++)
     {
         if(headset_)

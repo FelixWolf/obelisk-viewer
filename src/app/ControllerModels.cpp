@@ -14,8 +14,10 @@
 #include <glm/gtc/quaternion.hpp>
 #include <glm/gtc/type_ptr.hpp>
 
+#include <algorithm>
 #include <charconv>
 #include <cstring>
+#include <format>
 #include <fstream>
 #include <map>
 
@@ -180,12 +182,19 @@ uint32_t index(const tinygltf::Model& model, const tinygltf::Accessor& a, size_t
     return u;
 }
 
-// The glTF image's picture among `out`'s (added the first time: `added`, by
-// image); -1 if it can't be read.
-int pictureOf(const tinygltf::Model& model, int source, LoadedController& out,
-              std::map<int, int>& added)
+// The glTF images already among `out`'s pictures and surface maps (by
+// image: their index there, -1 unreadable).
+struct Seen
 {
-    if(const auto it = added.find(source); it != added.end())
+    std::map<int, int> pictures;
+    std::map<int, int> surfaces;
+};
+
+// The glTF image's picture among `out`'s (added the first time); -1 if it
+// can't be read.
+int pictureOf(const tinygltf::Model& model, int source, LoadedController& out, Seen& added)
+{
+    if(const auto it = added.pictures.find(source); it != added.pictures.end())
     {
         return it->second;
     }
@@ -196,12 +205,37 @@ int pictureOf(const tinygltf::Model& model, int source, LoadedController& out,
         out.pictures.push_back(gui::Pixels{glm::ivec2(image.width, image.height), image.image});
         at = static_cast<int>(out.pictures.size()) - 1;
     }
-    added.emplace(source, at);
+    added.pictures.emplace(source, at);
+    return at;
+}
+
+// Its metallic-roughness map among `out`'s surface maps (G rough, B metal;
+// R, glTF's occlusion if packed in, made 1: not used).
+int surfaceOf(const tinygltf::Model& model, int source, LoadedController& out, Seen& added)
+{
+    if(const auto it = added.surfaces.find(source); it != added.surfaces.end())
+    {
+        return it->second;
+    }
+    const tinygltf::Image& image = model.images[static_cast<size_t>(source)];
+    int at = -1;
+    if(!image.image.empty() && image.component == 4)
+    {
+        gui::Pixels map{glm::ivec2(image.width, image.height), image.image};
+        for(size_t i = 0; i + 3 < map.rgba.size(); i += 4)
+        {
+            map.rgba[i] = 255;
+            map.rgba[i + 3] = 255;
+        }
+        out.surfaces.push_back(std::move(map));
+        at = static_cast<int>(out.surfaces.size()) - 1;
+    }
+    added.surfaces.emplace(source, at);
     return at;
 }
 
 void addPrimitive(const tinygltf::Model& model, const tinygltf::Primitive& primitive,
-                  const glm::mat4& transform, LoadedController& out, std::map<int, int>& added)
+                  const glm::mat4& transform, LoadedController& out, Seen& added)
 {
     if(primitive.mode != TINYGLTF_MODE_TRIANGLES && primitive.mode != -1)
     {
@@ -271,14 +305,25 @@ void addPrimitive(const tinygltf::Model& model, const tinygltf::Primitive& primi
                                    static_cast<float>(pbr.baseColorFactor[2]),
                                    static_cast<float>(pbr.baseColorFactor[3]));
         }
-        const int t = pbr.baseColorTexture.index;
-        if(t >= 0 && static_cast<size_t>(t) < model.textures.size())
+        // (An image by a texture's index; -1: none.)
+        const auto imageOf = [&](int t)
         {
-            const int source = model.textures[static_cast<size_t>(t)].source;
-            if(source >= 0 && static_cast<size_t>(source) < model.images.size())
+            if(t < 0 || static_cast<size_t>(t) >= model.textures.size())
             {
-                part.picture = pictureOf(model, source, out, added);
+                return -1;
             }
+            const int source = model.textures[static_cast<size_t>(t)].source;
+            return source >= 0 && static_cast<size_t>(source) < model.images.size() ? source : -1;
+        };
+        if(const int source = imageOf(pbr.baseColorTexture.index); source >= 0)
+        {
+            part.picture = pictureOf(model, source, out, added);
+        }
+        part.roughness = static_cast<float>(pbr.roughnessFactor);
+        part.metallic = static_cast<float>(pbr.metallicFactor);
+        if(const int source = imageOf(pbr.metallicRoughnessTexture.index); source >= 0)
+        {
+            part.surface = surfaceOf(model, source, out, added);
         }
     }
     place(part, kToOurs * transform);
@@ -289,7 +334,7 @@ void addPrimitive(const tinygltf::Model& model, const tinygltf::Primitive& primi
 }
 
 void addNode(const tinygltf::Model& model, int n, const glm::mat4& parent, LoadedController& out,
-             std::map<int, int>& added, int depth)
+             Seen& added, int depth)
 {
     if(n < 0 || static_cast<size_t>(n) >= model.nodes.size() || depth > 32)
     {
@@ -352,12 +397,22 @@ float number(std::string_view s)
     return f;
 }
 
-// A material's color and picture file (MTL: Kd, map_Kd).
+// A material's color and picture file (MTL: Kd, map_Kd), and how much it
+// shines and where (Ks, map_Ks).
 struct Material
 {
     glm::vec4 color{1.0f};
     std::string picture;
+    std::optional<glm::vec3> specular;
+    std::string specularPicture;
 };
+
+// How rough a surface is that shines this much (a specular color's, 0..1):
+// a third or so of the light back is about polished plastic.
+float roughnessOf(float specular)
+{
+    return std::clamp(1.0f - 0.6f * specular, 0.0f, 1.0f);
+}
 
 std::map<std::string, Material> parseMtl(std::string_view text)
 {
@@ -384,6 +439,14 @@ std::map<std::string, Material> parseMtl(std::string_view text)
         else if(current && w[0] == "map_Kd" && w.size() >= 2)
         {
             current->picture = std::string(w.back());
+        }
+        else if(current && w[0] == "Ks" && w.size() >= 4)
+        {
+            current->specular = glm::vec3(number(w[1]), number(w[2]), number(w[3]));
+        }
+        else if(current && w[0] == "map_Ks" && w.size() >= 2)
+        {
+            current->specularPicture = std::string(w.back());
         }
     }
     return out;
@@ -528,7 +591,7 @@ std::optional<LoadedController> loadGltfController(std::span<const uint8_t> file
         return std::nullopt;
     }
     LoadedController out;
-    std::map<int, int> added;
+    Seen added;
     const int scene = model.defaultScene >= 0 ? model.defaultScene : 0;
     if(static_cast<size_t>(scene) < model.scenes.size())
     {
@@ -583,6 +646,7 @@ std::optional<LoadedController> loadSteamVrController(const fs::path& folder)
     const glm::mat4 toGrip = kToOurs * glm::inverse(grip);
     LoadedController out;
     std::map<std::string, int> pictures; // by file: of out.pictures, -1: unreadable
+    std::map<std::string, int> surfaces; // by file and Ks: of out.surfaces
     const auto* map = components.get<llsd::Map>();
     if(!map)
     {
@@ -646,6 +710,46 @@ std::optional<LoadedController> loadSteamVrController(const fs::path& folder)
                     if(part.picture >= 0)
                     {
                         part.color = glm::vec4(1.0f); // the picture's colors as they are
+                    }
+                }
+                // How it shines: by its map (as rough as each texel's
+                // specular), else its color's; not metal.
+                const glm::vec3 ks = m->second.specular.value_or(glm::vec3(0.5f));
+                const float shine = (ks.r + ks.g + ks.b) / 3.0f;
+                part.metallic = 0.0f;
+                part.roughness = roughnessOf(shine);
+                if(!m->second.specularPicture.empty())
+                {
+                    const std::string key = std::format("{} {}", m->second.specularPicture, shine);
+                    auto it = surfaces.find(key);
+                    if(it == surfaces.end())
+                    {
+                        const auto bytes = readFile(folder / m->second.specularPicture);
+                        auto pixels = bytes ? gui::decodeImage(*bytes) : std::nullopt;
+                        int at = -1;
+                        if(pixels)
+                        {
+                            for(size_t i = 0; i + 3 < pixels->rgba.size(); i += 4)
+                            {
+                                const float texel =
+                                    static_cast<float>(pixels->rgba[i] + pixels->rgba[i + 1] +
+                                                       pixels->rgba[i + 2]) /
+                                    (3.0f * 255.0f);
+                                pixels->rgba[i] = 255;
+                                pixels->rgba[i + 1] = static_cast<uint8_t>(
+                                    std::lround(roughnessOf(texel * shine) * 255.0f));
+                                pixels->rgba[i + 2] = 0;
+                                pixels->rgba[i + 3] = 255;
+                            }
+                            out.surfaces.push_back(std::move(*pixels));
+                            at = static_cast<int>(out.surfaces.size()) - 1;
+                        }
+                        it = surfaces.emplace(key, at).first;
+                    }
+                    part.surface = it->second;
+                    if(part.surface >= 0)
+                    {
+                        part.roughness = 1.0f; // the map's
                     }
                 }
             }
