@@ -33,11 +33,17 @@ struct ControllerPart
     std::vector<uint32_t> indices;
     glm::vec4 color{1.0f}; // times the picture's
     int picture = -1;      // of LoadedController::pictures; -1: none
+    // Its surface (PBR, as glTF's): how rough and how metal, times its
+    // surface map's (G rough, B metal; R 1), if it has one.
+    float roughness = 0.7f;
+    float metallic = 0.0f;
+    int surface = -1; // of LoadedController::surfaces; -1: none
 };
 struct LoadedController
 {
     std::vector<ControllerPart> parts;
-    std::vector<gui::Pixels> pictures;
+    std::vector<gui::Pixels> pictures; // colors (sRGB)
+    std::vector<gui::Pixels> surfaces; // surface maps (linear)
 };
 
 // A glTF model (binary .glb or JSON), in OpenXR's axes (+X right, +Y up,

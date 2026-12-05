@@ -82,6 +82,10 @@ TEST_CASE("Controller models: a glTF in our axes")
     CHECK(near(p.vertices[2].position, {1.0f, 0.0f, 1.0f}));
     CHECK(p.color == glm::vec4(0.5f, 0.25f, 1.0f, 1.0f));
     CHECK(p.picture == -1);
+    // glTF's defaults (no factors given): fully rough and metal.
+    CHECK(p.roughness == 1.0f);
+    CHECK(p.metallic == 1.0f);
+    CHECK(p.surface == -1);
 
     const std::string_view junk = "not a model";
     CHECK_FALSE(
@@ -105,13 +109,17 @@ TEST_CASE("Controller models: a SteamVR render model at its grip")
         }
     })");
     write("body.obj", "mtllib body.mtl\nv 0 0 0.1\nv 1 0 0.1\nv 0 1 0.1\nusemtl m\nf 1 2 3\n");
-    write("body.mtl", "newmtl m\nKd 0.2 0.4 0.6\n");
+    write("body.mtl", "newmtl m\nKd 0.2 0.4 0.6\nKs 0.5 0.5 0.5\n");
     const auto model = loadSteamVrController(folder);
     fs::remove_all(folder.parent_path());
     REQUIRE(model);
     REQUIRE(model->parts.size() == 1); // the touch part not shown
     const ControllerPart& p = model->parts[0];
     CHECK(p.color == glm::vec4(0.2f, 0.4f, 0.6f, 1.0f));
+    // Plastic, as rough as it shines (no map: by its Ks).
+    CHECK(p.metallic == 0.0f);
+    CHECK(p.roughness == doctest::Approx(0.7f));
+    CHECK(p.surface == -1);
     // At the grip: its origin (0.1 back, +Z) taken off.
     CHECK(near(p.vertices[0].position, {0.0f, 0.0f, 0.0f}));
     CHECK(near(p.vertices[1].position, {0.0f, -1.0f, 0.0f}));
