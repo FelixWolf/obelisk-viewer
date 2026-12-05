@@ -195,7 +195,11 @@ void addNameTags(render::Scene& scene, const world::World& world, const AvatarVi
         // Over the head, toward the camera's up and the camera itself, on
         // an ellipsoid around the body (idleCalcNameTagPosition).
         const glm::vec3 view = range > 0.001f ? toAvatar / range : forward;
-        const glm::vec3 left = glm::normalize(glm::cross(camera.up, forward));
+        // (The world's up, not the camera's: a tilted head doesn't swing
+        // the tag round the head.)
+        glm::vec3 left = glm::cross(glm::vec3(0.0f, 0.0f, 1.0f), forward);
+        left = glm::length(left) > 1e-4f ? glm::normalize(left)
+                                         : glm::normalize(glm::cross(camera.up, forward));
         glm::vec3 up = glm::cross(view, left);
         up = glm::length(up) > 1e-4f ? glm::normalize(up) : glm::vec3(0.0f, 0.0f, 1.0f);
         const glm::mat3 rotation(root);

@@ -1426,7 +1426,8 @@ void Renderer::drawViews(SDL_GPUCommandBuffer* commands, const Scene& scene,
     drawPick(commands, scene, drawsReady);
     // Labels (the HUD's, and the first view's) up before the HUD is drawn.
     const Camera& first = *allViews[0].camera;
-    uploadLabels(commands, scene, projectionOf(first) * viewOf(first), firstWidth, firstHeight);
+    uploadLabels(commands, scene, first, projectionOf(first) * viewOf(first), firstWidth,
+                 firstHeight);
     // Until a view's water mask: all water (probe captures don't read it).
     waterMaskBinding_ = {white_.get(), p.clampSampler};
     uploadParticles(commands, scene, first.position);
@@ -1528,7 +1529,7 @@ void Renderer::drawViews(SDL_GPUCommandBuffer* commands, const Scene& scene,
         }
         if(v > 0 && !snapshot)
         {
-            uploadLabels(commands, scene, projection * view, width, height);
+            uploadLabels(commands, scene, camera, projection * view, width, height);
         }
 
         SDL_GPUColorTargetInfo color = {};

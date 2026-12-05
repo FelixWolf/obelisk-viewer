@@ -402,8 +402,10 @@ private:
 
     // Labels (RendererText.cpp): glyph quads for this frame's labels (and the
     // glyphs new to the atlas) up to the GPU, then drawn over `target`
-    // (depth tested against the view), or into the HUD image.
-    void uploadLabels(SDL_GPUCommandBuffer* commands, const Scene& scene,
+    // (depth tested against the view), or into the HUD image. The view's
+    // in the world kept upright as `camera` rolls (a headset's eye: the
+    // head tilted), each about its point.
+    void uploadLabels(SDL_GPUCommandBuffer* commands, const Scene& scene, const Camera& camera,
                       const glm::mat4& viewProjection, uint32_t width, uint32_t height);
     // The view's: its labels, then its panels and pointer lines (all, or
     // either part).
