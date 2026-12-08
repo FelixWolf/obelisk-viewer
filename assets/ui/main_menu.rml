@@ -337,58 +337,74 @@
             </div>
         </div>
 
-        <div data-if="tab == 'inventory'" class="destinations">
-            <!-- A folder's contents (kept, hidden, while an item's shown). -->
-            <div class="places" data-class-hidden="invItemShown">
+        <!-- Inventory: a folder's lines on the left (folders open, an item's
+             chosen), and beside them what's chosen: the item, with what can
+             be done with it; else the folder. -->
+        <div data-if="tab == 'inventory'" class="inventory">
+            <div class="inv-list">
                 <div class="places-head">
-                    <div class="button key back" data-if="invCrumbs.size > 1" data-event-click="invBack">‹ Back</div>
+                    <div class="button key back" data-if="invCrumbs.size > 1" data-event-click="invBack">‹ Up</div>
                     <div class="head-text crumbs">
                         <span class="crumb" data-for="c : invCrumbs" data-event-click="invUp(it_index)"><span class="sep" data-if="it_index > 0">›</span>{{ c }}</span>
                     </div>
                     <div class="button key" data-event-click="invRefresh">Refresh</div>
                 </div>
-                <div class="inv-row" data-for="e : invEntries" data-event-click="invOpen(it_index)">
-                    <svg class="icon" data-attr-src="'icons/' + e.icon + '.svg'"></svg>
-                    <div class="inv-name">{{ e.name }}</div>
-                    <div class="worn" data-if="e.worn">Worn</div>
-                    <div class="inv-kind"><span data-if="e.link">Link · </span>{{ e.kind }}<span data-if="e.broken"> (missing)</span></div>
+                <div class="inv-rows">
+                    <div class="inv-row" data-for="e : invEntries" data-class-chosen="it_index == invChosen"
+                         data-event-click="invOpen(it_index)">
+                        <svg class="icon" data-attr-src="'icons/' + e.icon + '.svg'"></svg>
+                        <div class="inv-name">{{ e.name }}</div>
+                        <div class="worn" data-if="e.worn">Worn</div>
+                        <div class="inv-kind"><span data-if="e.link">Link · </span>{{ e.kind }}<span data-if="e.broken"> (missing)</span></div>
+                        <div class="inv-open" data-if="e.icon == 'folder'">›</div>
+                    </div>
+                    <div class="note" data-if="invNote != ''">{{ invNote }}</div>
                 </div>
-                <div class="note" data-if="invNote != ''">{{ invNote }}</div>
             </div>
 
-            <div class="place-page" data-if="invItemShown">
-                <div class="button key back" data-event-click="invBack">‹ Back</div>
-                <div class="place-top">
-                    <div class="shot hero" data-if="invItem.image != ''"
-                         data-style-decorator="'image(' + invItem.image + ' contain)'"></div>
-                    <svg class="icon big" data-if="invItem.image == ''" data-attr-src="'icons/' + invItem.icon + '.svg'"></svg>
-                    <div class="place-side">
-                        <div class="detail-name">{{ invItem.name }}</div>
-                        <div class="muted">{{ invItem.kind }}<span data-if="invItem.link != ''"> · {{ invItem.link }}</span></div>
+            <div class="card inv-side">
+                <!-- The item chosen. -->
+                <div class="inv-chosen" data-if="invItemShown">
+                    <div class="inv-preview inset">
+                        <div class="inv-image" data-if="invItem.image != ''"
+                             data-style-decorator="'image(' + invItem.image + ' contain)'"></div>
+                        <svg class="icon big" data-if="invItem.image == ''" data-attr-src="'icons/' + invItem.icon + '.svg'"></svg>
+                    </div>
+                    <div class="inv-side-name">{{ invItem.name }}</div>
+                    <div class="muted">{{ invItem.kind }}<span data-if="invItem.worn"> · worn</span><span data-if="invItem.link != ''"> · {{ invItem.link }}</span></div>
+                    <div class="inv-side-scroll">
                         <div class="facts">
                             <div class="stat"><span>Creator</span><span class="value">{{ invItem.creator }}</span></div>
                             <div class="stat"><span>You may</span><span class="value">{{ invItem.permissions }}</span></div>
                             <div class="stat" data-if="invItem.created != ''"><span>Made</span><span class="value">{{ invItem.created }}</span></div>
                         </div>
-                        <div class="spacer"></div>
+                        <div class="inv-description">{{ invItem.description }}</div>
+                    </div>
+                    <div class="inv-keys">
                         <div data-if="invItem.clothing || invItem.bodyPart">
-                            <div class="teleport key off" data-if="invItem.changing">Working...</div>
-                            <div class="teleport key off" data-if="!invItem.changing &amp;&amp; invItem.bodyPart &amp;&amp; invItem.worn">Worn</div>
-                            <div class="actions" data-if="!invItem.changing &amp;&amp; !invItem.worn">
-                                <div class="teleport key orange" data-event-click="invWear">Wear</div>
-                                <div class="teleport key" data-if="invItem.clothing" data-event-click="invAdd">Add</div>
-                            </div>
-                            <div class="teleport key red" data-if="!invItem.changing &amp;&amp; invItem.clothing &amp;&amp; invItem.worn" data-event-click="invTakeOff">Take off</div>
+                            <div class="key off" data-if="invItem.changing">Working...</div>
+                            <div class="key off" data-if="!invItem.changing &amp;&amp; invItem.bodyPart &amp;&amp; invItem.worn">Worn</div>
+                            <div class="key orange" data-if="!invItem.changing &amp;&amp; !invItem.worn" data-event-click="invWear">Wear</div>
+                            <div class="key" data-if="!invItem.changing &amp;&amp; !invItem.worn &amp;&amp; invItem.clothing" data-event-click="invAdd">Add</div>
+                            <div class="key red" data-if="!invItem.changing &amp;&amp; invItem.clothing &amp;&amp; invItem.worn" data-event-click="invTakeOff">Take off</div>
                         </div>
                         <div data-if="invItem.attachable">
-                            <div class="teleport key off" data-if="invItem.changing">Working...</div>
-                            <div class="teleport key orange" data-if="!invItem.changing &amp;&amp; !invItem.worn" data-event-click="invAttach">Attach</div>
-                            <div class="teleport key red" data-if="!invItem.changing &amp;&amp; invItem.worn" data-event-click="invDetach">Detach</div>
+                            <div class="key off" data-if="invItem.changing">Working...</div>
+                            <div class="key orange" data-if="!invItem.changing &amp;&amp; !invItem.worn" data-event-click="invAttach">Attach</div>
+                            <div class="key red" data-if="!invItem.changing &amp;&amp; invItem.worn" data-event-click="invDetach">Detach</div>
                         </div>
-                        <div class="teleport key orange" data-if="invItem.landmark" data-event-click="invTeleport">Teleport</div>
+                        <div class="key orange" data-if="invItem.landmark" data-event-click="invTeleport">Teleport</div>
                     </div>
                 </div>
-                <div class="description"><div class="text">{{ invItem.description }}</div></div>
+                <!-- Nothing chosen: the folder. -->
+                <div class="inv-chosen" data-if="!invItemShown">
+                    <div class="inv-preview inset">
+                        <svg class="icon big" src="icons/folder.svg"></svg>
+                    </div>
+                    <div class="inv-side-name">{{ invFolderName }}</div>
+                    <div class="muted">{{ invEntries.size == 1 ? '1 thing' : invEntries.size + ' things' }} in it</div>
+                    <div class="inv-hint">Choose an item to see it here.</div>
+                </div>
             </div>
         </div>
 

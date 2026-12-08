@@ -15,7 +15,7 @@
 // place alone, to teleport to), the parcel we're on (its picture, owner,
 // group, size, rules, description, and its estate) and Media (the
 // parcel's music and video, and the media on prims around). Inventory,
-// its folders as a file explorer shows them, and an item's details;
+// its folders as a file explorer shows them, the item chosen beside them;
 // Outfits; Settings, page by page (SettingsView), and About, the version
 // and the licenses of everything in the viewer (gathered by the build:
 // cmake/Licenses.cmake). Quit asks first, and offers logging out instead.
@@ -510,6 +510,8 @@ private:
     Rml::String invNote_;
     bool invItemShown_ = false;
     InvItem invItem_;
+    int invChosen_ = -1;          // the shown item's line (-1: none)
+    Rml::String invFolderName_;   // the folder shown's (the root's "Inventory")
     Uuid invTarget_; // the item shown (a link's target)
     std::unordered_set<Uuid> invWornShown_;
     double invWornAt_ = -1.0; // when the lines' worn marks were last looked at (seconds)

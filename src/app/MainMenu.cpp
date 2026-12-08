@@ -305,6 +305,8 @@ std::unique_ptr<MainMenu> MainMenu::create(gui::Gui& gui, Destinations& destinat
     model.Bind("invNote", &m->invNote_);
     model.Bind("invItemShown", &m->invItemShown_);
     model.Bind("invItem", &m->invItem_);
+    model.Bind("invChosen", &m->invChosen_);
+    model.Bind("invFolderName", &m->invFolderName_);
     const auto index = [](const Rml::VariantList& arguments)
     { return arguments.empty() ? -1 : arguments.front().Get<int>(-1); };
     model.BindEventCallback(
@@ -322,16 +324,14 @@ std::unique_ptr<MainMenu> MainMenu::create(gui::Gui& gui, Destinations& destinat
             }
             m->invShown_ = Uuid();
         });
+    // Up a folder (what was chosen in this one let go).
     model.BindEventCallback("invBack",
                             [m](Rml::DataModelHandle, Rml::Event&, const Rml::VariantList&)
                             {
-                                if(!m->invShown_.isNull())
-                                {
-                                    m->invShown_ = Uuid();
-                                }
-                                else if(m->invPath_.size() > 1)
+                                if(m->invPath_.size() > 1)
                                 {
                                     m->invPath_.pop_back();
+                                    m->invShown_ = Uuid();
                                 }
                             });
     model.BindEventCallback("invAttach",
@@ -954,10 +954,12 @@ void MainMenu::openInventoryEntry(int index)
         if(!e.broken)
         {
             invPath_.push_back(folder);
+            invShown_ = Uuid();
         }
         return;
     }
-    invShown_ = e.id;
+    // An item: shown beside the folder; again, let go.
+    invShown_ = invShown_ == e.id ? Uuid() : e.id;
 }
 
 void MainMenu::updateInventory(const Status& status)
@@ -978,6 +980,8 @@ void MainMenu::updateInventory(const Status& status)
         put("invEntries", invEntries_, std::vector<InvEntry>());
         put("invCrumbs", invCrumbs_, std::vector<Rml::String>());
         put("invItemShown", invItemShown_, false);
+        put("invChosen", invChosen_, -1);
+        put("invFolderName", invFolderName_, Rml::String());
         invEntriesKnown_.clear();
         invFolderShown_ = Uuid();
         return;
@@ -1007,6 +1011,7 @@ void MainMenu::updateInventory(const Status& status)
             const inventory::Folder* f = model.folder(invPath_[i]);
             crumbs.push_back(i == 0 ? Rml::String("Inventory") : f ? f->name : Rml::String("..."));
         }
+        put("invFolderName", invFolderName_, crumbs.back());
         put("invCrumbs", invCrumbs_, std::move(crumbs));
 
         invEntriesKnown_ = inventoryEntries(model, invPath_.back());
@@ -1109,6 +1114,17 @@ void MainMenu::updateInventory(const Status& status)
     }
     put("invItemShown", invItemShown_, !invShown_.isNull());
     put("invItem", invItem_, std::move(item));
+    // Its line, marked (none: it's not in the folder shown).
+    int chosen = -1;
+    for(size_t i = 0; i < invEntriesKnown_.size() && !invShown_.isNull(); i++)
+    {
+        if(invEntriesKnown_[i].id == invShown_)
+        {
+            chosen = static_cast<int>(i);
+            break;
+        }
+    }
+    put("invChosen", invChosen_, chosen);
 }
 
 void MainMenu::updateMap(const Status& status)

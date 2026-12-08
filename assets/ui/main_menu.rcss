@@ -760,6 +760,68 @@ body
 .actions .teleport { flex: 1 1 0; }
 .actions .teleport + .teleport { margin-left: 10dp; }
 
+/* Inventory's page: the folder's lines (scrolling) on the left, the item
+   chosen (else the folder) on a card beside them, its keys at the foot. */
+.inventory
+{
+    height: 100%;
+    display: flex;
+    flex-direction: row;
+}
+.inv-list
+{
+    flex: 1 1 0;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+}
+.inv-list .places-head { flex-shrink: 0; }
+.inv-rows { flex: 1 1 0; min-height: 0; overflow-y: auto; }
+.inv-row.chosen { background-color: var(--selected-bg); border-color: var(--highlight); }
+.inv-open { margin-left: 12dp; font-size: 22dp; color: var(--text-faint); }
+.inventory .card.inv-side
+{
+    width: 340dp;
+    flex-shrink: 0;
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+}
+.inv-chosen
+{
+    flex: 1 1 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+}
+.inv-preview
+{
+    height: 190dp;
+    flex-shrink: 0;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+.inv-image { width: 100%; height: 100%; border-radius: 14dp; }
+.inv-preview .icon.big { width: 120dp; height: 120dp; margin: 0; }
+.inv-side-name
+{
+    margin: 14dp 0 4dp 0;
+    font-size: 24dp;
+    color: var(--text-bright);
+    word-break: break-word;
+}
+.inv-side-scroll { flex: 1 1 0; min-height: 0; overflow-y: auto; }
+.inv-description { margin-top: 12dp; font-size: 16dp; color: var(--text-detail); }
+.inv-keys { flex-shrink: 0; }
+.inv-keys .key
+{
+    margin-top: 8dp;
+    padding: 13dp;
+    font-size: 18dp;
+}
+.inv-hint { margin-top: 18dp; color: var(--text-dim); }
+
 /* Outfits: cards like the categories', then one alone with its items. */
 .outfit-card .shot { height: 150dp; }
 .outfit-card .worn { display: inline-block; margin: 4dp 0 0 0; }
