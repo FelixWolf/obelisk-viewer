@@ -249,3 +249,12 @@ TEST_CASE("Settings: the viewer's hidden settings")
     CHECK(s.override("network.viewerconfig", "ftp://x") ==
           "Must be an http(s):// address, or off.");
 }
+
+TEST_CASE("Settings: the themes are shown as themselves")
+{
+    test::TempDirectory dir("settings_themed");
+    Settings s(viewerSettings(), dir.path() / "settings.llsd");
+    const SettingDefinition* theme = s.definition(setting::kTheme.name);
+    REQUIRE(theme);
+    CHECK(theme->themed);
+}
