@@ -510,14 +510,96 @@ void Surface::render(SDL_GPUCommandBuffer* commands)
     renderer.record(commands, texture_);
 }
 
+namespace
+{
+
+// How far (pixels) a press moves before it drags what scrolls instead of
+// clicking: past a hand's shake on a ray.
+constexpr float kDragSlop = 12.0f;
+
+} // namespace
+
+std::optional<Surface::DragScroll> Surface::dragScrollAt() const
+{
+    Rml::Element* hover = context_->GetHoverElement();
+    if(!hover)
+    {
+        return std::nullopt;
+    }
+    // Not what takes the pointer's drags itself: a text field (selecting),
+    // a scroll bar, the map (moving it).
+    const Rml::String cursor = hover->GetComputedValues().cursor();
+    if(cursor == "text" || cursor == "move")
+    {
+        return std::nullopt;
+    }
+    for(const Rml::Element* e = hover; e; e = e->GetParentNode())
+    {
+        const Rml::String& tag = e->GetTagName();
+        if(tag == "input" || tag == "textarea" || tag == "select" ||
+           tag.starts_with("scrollbar") || tag.starts_with("slider") ||
+           e->HasAttribute("data-event-mousemove") || e->HasAttribute("data-event-drag"))
+        {
+            return std::nullopt;
+        }
+    }
+    // The nearest that scrolls and has more than shows.
+    for(Rml::Element* e = hover; e; e = e->GetParentNode())
+    {
+        const auto& style = e->GetComputedValues();
+        auto scrolls = [](Rml::Style::Overflow o)
+        { return o == Rml::Style::Overflow::Auto || o == Rml::Style::Overflow::Scroll; };
+        const bool down = scrolls(style.overflow_y()) &&
+                          e->GetScrollHeight() > e->GetClientHeight() + 0.5f;
+        const bool across = scrolls(style.overflow_x()) &&
+                            e->GetScrollWidth() > e->GetClientWidth() + 0.5f;
+        if(down || across)
+        {
+            return DragScroll{e->GetObserverPtr(), pointer_,
+                              glm::vec2(e->GetScrollLeft(), e->GetScrollTop()), false};
+        }
+    }
+    return std::nullopt;
+}
+
 void Surface::pointerMove(glm::vec2 pixel)
 {
+    pointer_ = pixel;
+    if(dragScroll_)
+    {
+        Rml::Element* target = dragScroll_->target.get();
+        if(!target)
+        {
+            dragScroll_.reset(); // gone (the page changed under it)
+        }
+        else
+        {
+            const glm::vec2 moved = pixel - dragScroll_->from;
+            if(!dragScroll_->dragging && glm::length(moved) > kDragSlop)
+            {
+                // Dragging now, not clicking: nothing's under the pointer
+                // until it's let go, so the press clicks nothing.
+                dragScroll_->dragging = true;
+                context_->ProcessMouseLeave();
+            }
+            if(dragScroll_->dragging)
+            {
+                const glm::vec2 to = dragScroll_->scrolledFrom - moved;
+                target->SetScrollLeft(to.x);
+                target->SetScrollTop(to.y);
+                return;
+            }
+        }
+    }
     context_->ProcessMouseMove(static_cast<int>(pixel.x), static_cast<int>(pixel.y), modifiers_);
 }
 
 void Surface::pointerLeave()
 {
-    context_->ProcessMouseLeave();
+    if(!(dragScroll_ && dragScroll_->dragging))
+    {
+        context_->ProcessMouseLeave();
+    }
 }
 
 void Surface::pointerButton(int button, bool down)
@@ -525,10 +607,24 @@ void Surface::pointerButton(int button, bool down)
     if(down)
     {
         context_->ProcessMouseButtonDown(button, modifiers_);
+        if(button == 0)
+        {
+            dragScroll_ = dragScrollAt();
+        }
+        return;
     }
-    else
+    context_->ProcessMouseButtonUp(button, modifiers_);
+    if(button != 0)
     {
-        context_->ProcessMouseButtonUp(button, modifiers_);
+        return;
+    }
+    const bool dragged = dragScroll_ && dragScroll_->dragging;
+    dragScroll_.reset();
+    if(dragged)
+    {
+        // Back over what it's on.
+        context_->ProcessMouseMove(static_cast<int>(pointer_.x), static_cast<int>(pointer_.y),
+                                   modifiers_);
     }
 }
 

@@ -17,6 +17,8 @@
 // so there's one Gui at a time: the app's, made and torn down with it.
 // Its surfaces must go before it does.
 
+#include <RmlUi/Core/ObserverPtr.h>
+
 #include <SDL3/SDL_gpu.h>
 #include <SDL3/SDL_keycode.h>
 
@@ -36,6 +38,7 @@
 namespace Rml
 {
 class Context;
+class Element;
 class ElementDocument;
 class EventListener;
 class FontEngineInterface;
@@ -187,6 +190,10 @@ public:
     void render(SDL_GPUCommandBuffer* commands);
 
     // The pointer (mouse, or a ray on the panel) in the page's pixels.
+    // Pressed (the left button, a trigger) in something that scrolls and
+    // moved, it drags it along, as a finger on a phone; a press that moves
+    // that far clicks nothing. Not from a text field, a scroll bar, or
+    // what follows the pointer itself (the map).
     void pointerMove(glm::vec2 pixel);
     void pointerLeave();
     // Buttons: 0 left (a trigger), 1 right, 2 middle.
@@ -220,6 +227,19 @@ private:
     int modifiers_ = 0; // RmlUi's, from the last key
     // Hears the page's clicks (for setClick's sound).
     std::unique_ptr<Rml::EventListener> clicks_;
+    // Where the pointer last was, and a press that may drag what scrolls:
+    // what, where it went down and how far that was scrolled then, and
+    // whether it's moved far enough to be dragging (no longer a click).
+    glm::vec2 pointer_{0.0f};
+    struct DragScroll
+    {
+        Rml::ObserverPtr<Rml::Element> target;
+        glm::vec2 from{0.0f};
+        glm::vec2 scrolledFrom{0.0f};
+        bool dragging = false;
+    };
+    std::optional<DragScroll> dragScroll_;
+    std::optional<DragScroll> dragScrollAt() const; // what a press now would drag
 };
 
 } // namespace viewer::gui
