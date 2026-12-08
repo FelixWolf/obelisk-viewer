@@ -1,5 +1,6 @@
 #include "WorldMapView.hpp"
 
+#include <RmlUi/Core/Context.h>
 #include <RmlUi/Core/Element.h>
 #include <RmlUi/Core/ElementDocument.h>
 #include <RmlUi/Core/Event.h>
@@ -147,7 +148,23 @@ void WorldMapView::bind(Rml::DataModelConstructor& model)
            }
            down_.reset();
        });
-    on("mapOut", [this](Rml::Event&) { down_.reset(); });
+    // Off the map (not just from one of its tiles or labels to another:
+    // their mouseouts come up to it too), a drag ends.
+    on("mapOut",
+       [this](Rml::Event& event)
+       {
+           const Rml::Element* map = event.GetCurrentElement();
+           Rml::Context* context = map ? map->GetContext() : nullptr;
+           for(const Rml::Element* e = context ? context->GetHoverElement() : nullptr; e;
+               e = e->GetParentNode())
+           {
+               if(e == map)
+               {
+                   return;
+               }
+           }
+           down_.reset();
+       });
     on("mapWheel",
        [this](Rml::Event& event)
        {
