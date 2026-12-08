@@ -8034,6 +8034,10 @@ void App::updateMainMenu()
         keyboardForMedia_ = false;
         controls_.openKeyboard();
     }
+    if(mainMenu_->takeQuit())
+    {
+        running_ = false; // as closing the window
+    }
     if(mainMenu_->takeLogOut() && session_)
     {
         mainMenu_->setOpen(false);

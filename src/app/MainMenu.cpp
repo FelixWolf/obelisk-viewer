@@ -9,6 +9,7 @@
 #include <SDL3/SDL_timer.h>
 #include <SDL3/SDL_version.h>
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <exception>
@@ -66,6 +67,23 @@ Clocks clocks()
     return c;
 }
 
+// A section's name, as the page's title (the bar's keys have their own).
+Rml::String sectionName(const Rml::String& section)
+{
+    static const std::pair<const char*, const char*> kNames[] = {
+        {"home", "Home"},           {"social", "Social"},     {"explore", "Explore"},
+        {"inventory", "Inventory"}, {"outfits", "Outfits"},   {"settings", "Settings"},
+        {"quit", "Quit"}};
+    for(const auto& [id, name] : kNames)
+    {
+        if(section == id)
+        {
+            return name;
+        }
+    }
+    return section;
+}
+
 // 1234567 as "1,234,567".
 std::string groupThousands(int32_t value)
 {
@@ -98,10 +116,18 @@ std::unique_ptr<MainMenu> MainMenu::create(gui::Gui& gui, Destinations& destinat
     {
         return nullptr;
     }
-    menu->tabs_ = {{"home", "Home"},         {"profile", "Profile"}, {"chat", "Chat"},
-                   {"people", "People"},     {"explore", "Explore"}, {"inventory", "Inventory"},
-                   {"outfits", "Outfits"},   {"parcel", "Parcel"},   {"media", "Media"},
-                   {"settings", "Settings"}, {"about", "About"}};
+    menu->tabs_ = {{"home", "Home", "home"},
+                   {"people", "People", "social"},
+                   {"chat", "Chat", "social"},
+                   {"profile", "Profile", "social"},
+                   {"explore", "Explore", "explore"},
+                   {"parcel", "This parcel", "explore"},
+                   {"media", "Media", "explore"},
+                   {"inventory", "Inventory", "inventory"},
+                   {"outfits", "Outfits", "outfits"},
+                   {"settings", "Settings", "settings"},
+                   {"about", "About", "settings"},
+                   {"quit", "Quit", "quit"}};
     menu->readLicenses();
     menu->tabName_ = "Home";
 
@@ -117,6 +143,7 @@ std::unique_ptr<MainMenu> MainMenu::create(gui::Gui& gui, Destinations& destinat
     {
         tab.RegisterMember("id", &Tab::id);
         tab.RegisterMember("name", &Tab::name);
+        tab.RegisterMember("section", &Tab::section);
     }
     model.RegisterArray<std::vector<Tab>>();
     MainMenu* m = menu.get();
@@ -125,6 +152,35 @@ std::unique_ptr<MainMenu> MainMenu::create(gui::Gui& gui, Destinations& destinat
     model.Bind("tabs", &m->tabs_);
     model.Bind("tab", &m->tab_);
     model.Bind("tabName", &m->tabName_);
+    model.Bind("section", &m->section_);
+    model.Bind("sectionName", &m->sectionName_);
+    // A section's key on the bar: the tab last shown in it (else its first).
+    model.BindEventCallback(
+        "showSection",
+        [m](Rml::DataModelHandle, Rml::Event&, const Rml::VariantList& args)
+        {
+            if(args.empty())
+            {
+                return;
+            }
+            const std::string section = args[0].Get<Rml::String>();
+            std::string tab;
+            if(const auto it = m->sectionTabs_.find(section); it != m->sectionTabs_.end())
+            {
+                tab = it->second;
+            }
+            for(const Tab& t : m->tabs_)
+            {
+                if(tab.empty() && t.section == section)
+                {
+                    tab = t.id;
+                }
+            }
+            if(!tab.empty())
+            {
+                m->showTab(tab);
+            }
+        });
     model.Bind("viewerFps", &m->viewerFps_);
     model.Bind("regionFps", &m->regionFps_);
     model.Bind("dilation", &m->dilation_);
@@ -453,8 +509,26 @@ std::unique_ptr<MainMenu> MainMenu::create(gui::Gui& gui, Destinations& destinat
                             { m->setOpen(false); });
     model.BindEventCallback("logOut", [m](Rml::DataModelHandle, Rml::Event&,
                                           const Rml::VariantList&) { m->logOut_ = true; });
+    // The strip's Quit: asked first (Log out, or quit the viewer); Cancel
+    // goes back to the page it was asked from.
+    model.BindEventCallback("askQuit",
+                            [m](Rml::DataModelHandle, Rml::Event&, const Rml::VariantList&)
+                            {
+                                if(m->tab_ != "quit")
+                                {
+                                    m->quitFrom_ = m->tab_;
+                                }
+                                m->showTab("quit");
+                            });
+    model.BindEventCallback("cancelQuit",
+                            [m](Rml::DataModelHandle, Rml::Event&, const Rml::VariantList&)
+                            { m->showTab(m->quitFrom_); });
+    model.BindEventCallback("quit", [m](Rml::DataModelHandle, Rml::Event&,
+                                        const Rml::VariantList&) { m->quit_ = true; });
     m->chat_.bind(model);
     m->people_.bind(model);
+    model.Bind("homeNearby", &m->homeNearby_); // (PeopleView's rows, registered by it)
+    model.Bind("homeNearbyCount", &m->homeNearbyCount_);
     m->worldMap_.bind(model);
     m->search_.bind(model);
     model.Bind("exploreTab", &m->exploreTab_);
@@ -1439,6 +1513,26 @@ void MainMenu::update(const Status& status)
     if(tab_ == "home")
     {
         updateMap(status);
+        // Who's around: the nearest few.
+        constexpr size_t kHomeNearby = 4;
+        std::vector<PeopleView::Row> near;
+        if(status.friends && status.nearby && status.names)
+        {
+            near = PeopleView::nearbyRows(*status.friends, *status.nearby, status.names,
+                                          status.here);
+        }
+        const int count = static_cast<int>(near.size());
+        near.resize(std::min(near.size(), kHomeNearby));
+        if(near != homeNearby_)
+        {
+            homeNearby_ = std::move(near);
+            model_.DirtyVariable("homeNearby");
+        }
+        if(count != homeNearbyCount_)
+        {
+            homeNearbyCount_ = count;
+            model_.DirtyVariable("homeNearbyCount");
+        }
     }
     if(tab_ == "people" && status.friends && status.nearby && status.names)
     {
@@ -1480,13 +1574,26 @@ void MainMenu::update(const Status& status)
         licensesModel_.DirtyVariable("chunks");
         licenseFromTop_ = true;
     }
-    // The chosen tab's name (the page sets which).
+    // The chosen tab's name and section (the page sets which), and that
+    // it's the one the section's key goes back to.
     for(const Tab& t : tabs_)
     {
-        if(t.id == tab_ && t.name != tabName_)
+        if(t.id != tab_)
+        {
+            continue;
+        }
+        sectionTabs_[t.section] = t.id;
+        if(t.name != tabName_)
         {
             tabName_ = t.name;
             model_.DirtyVariable("tabName");
+        }
+        if(t.section != section_)
+        {
+            section_ = t.section;
+            model_.DirtyVariable("section");
+            sectionName_ = sectionName(section_);
+            model_.DirtyVariable("sectionName");
         }
     }
 

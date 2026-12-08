@@ -214,6 +214,52 @@ void PeopleView::act(Action::Kind kind, int32_t rights, Render render)
     }
 }
 
+std::vector<PeopleView::Row> PeopleView::nearbyRows(const Friends& friends, const Nearby& nearby,
+                                                    const Names& names,
+                                                    std::optional<glm::dvec3> here,
+                                                    const Voice& voice)
+{
+    struct Sorted
+    {
+        Row row;
+        std::string key;
+        double distance = 0.0;
+    };
+    std::vector<Sorted> sorted;
+    for(const Nearby::Person& p : nearby.all())
+    {
+        const AvatarName* n = names(p.id);
+        const auto v = voice ? voice(p.id) : std::nullopt;
+        Sorted s;
+        s.row.id = p.id.toString();
+        s.row.name = n ? n->displayName : "Loading…";
+        s.row.online = true;
+        s.row.voice = !v ? "" : v->moderatorMuted ? "muted" : v->speaking ? "speaking" : "in";
+        s.row.isFriend = friends.find(p.id) != nullptr;
+        if(here)
+        {
+            glm::dvec3 where = globalPosition(p.regionHandle, p.position);
+            if(!p.heightKnown)
+            {
+                where.z = here->z; // only across, then
+            }
+            s.distance = glm::length(where - *here);
+            s.row.detail = distanceText(s.distance);
+        }
+        s.key = lowered(s.row.name);
+        sorted.push_back(std::move(s));
+    }
+    std::ranges::sort(sorted, [](const Sorted& a, const Sorted& b)
+                      { return std::tie(a.distance, a.key) < std::tie(b.distance, b.key); });
+    std::vector<Row> rows;
+    rows.reserve(sorted.size());
+    for(Sorted& s : sorted)
+    {
+        rows.push_back(std::move(s.row));
+    }
+    return rows;
+}
+
 void PeopleView::update(const Friends& friends, const Nearby& nearby, const Names& names,
                         std::optional<glm::dvec3> here, const Voice& voice,
                         const RenderingOf& rendering, const Search* found)
@@ -272,31 +318,8 @@ void PeopleView::update(const Friends& friends, const Nearby& nearby, const Name
     }
     else if(list_ == "nearby")
     {
-        for(const Nearby::Person& p : nearby.all())
-        {
-            const auto [name, username] = nameOf(p.id);
-            Sorted s;
-            s.row.id = p.id.toString();
-            s.row.name = name;
-            s.row.online = true;
-            s.row.voice = voiceOf(p.id);
-            s.row.isFriend = friends.find(p.id) != nullptr;
-            if(here)
-            {
-                glm::dvec3 where = globalPosition(p.regionHandle, p.position);
-                if(!p.heightKnown)
-                {
-                    where.z = here->z; // only across, then
-                }
-                s.distance = glm::length(where - *here);
-                s.row.detail = distanceText(s.distance);
-            }
-            s.key = lowered(name);
-            sorted.push_back(std::move(s));
-        }
-        std::ranges::sort(sorted, [](const Sorted& a, const Sorted& b)
-                          { return std::tie(a.distance, a.key) < std::tie(b.distance, b.key); });
-        note = sorted.empty() ? (here ? "Nobody else is around." : "Not in the world.") : "";
+        rows = nearbyRows(friends, nearby, names, here, voice);
+        note = rows.empty() ? (here ? "Nobody else is around." : "Not in the world.") : "";
     }
     else
     {

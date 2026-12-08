@@ -1,5 +1,6 @@
-/* The main menu: a frame (who we are along the top, the tabs down the
-   left) around the chosen tab's page, sunk into it (theme.rcss's look). */
+/* The main menu: a frame with the status strip along the top and the bar
+   of sections along the bottom, around the chosen tab's page, sunk into it
+   (theme.rcss's look). */
 
 body
 {
@@ -16,45 +17,50 @@ body
     flex-direction: column;
 }
 
-/* The top: picture, name, L$ and frame rate. */
+/* The status strip: picture, name and where on the left; a call, the
+   time, frame rate, L$, hidden HUDs, the microphone, Quit and Close on the
+   right. Big enough to point at in a headset. */
 #top
 {
     display: flex;
     flex-direction: row;
+    align-items: center;
     flex-shrink: 0;
-    height: 118dp;
+    height: 84dp;
+    padding: 0 18dp;
+    border-bottom: 1dp var(--divider-strong);
+    position: relative; /* over the page, as the bar is */
+    z-index: 1;
 }
 #portrait
 {
-    width: 214dp;
     flex-shrink: 0;
-    display: flex;
-    justify-content: center;
-    align-items: center;
+    margin-right: 14dp;
+    cursor: pointer;
 }
 /* The picture, on a round rim (theme.rcss) raised out of the frame; with
    none, a calling card in its place. */
 #portrait .rim
 {
-    width: 92dp;
-    height: 92dp;
+    width: 58dp;
+    height: 58dp;
 }
 #portrait .picture.none
 {
     display: block;
-    width: 60dp;
-    height: 60dp;
-    margin: 16dp;
+    width: 38dp;
+    height: 38dp;
+    margin: 10dp;
     image-color: var(--placeholder-image);
 }
 #who
 {
     flex: 1 1 0;
-    padding: 30dp 0 0 8dp;
+    min-width: 0;
 }
 #who .name
 {
-    font-size: 40dp;
+    font-size: 26dp;
     color: var(--text-title);
     font-effect: shadow(0 2dp var(--frame-emboss));
     white-space: nowrap;
@@ -62,111 +68,149 @@ body
 }
 #who .where
 {
-    font-size: 16dp;
+    font-size: 15dp;
     color: var(--text-subtitle);
-    text-transform: uppercase;
-    letter-spacing: 1dp;
-}
-/* The microphone's key, as the tabs' but blue: the same width whatever it
-   says, halfway down the header. */
-#voice
-{
-    flex-shrink: 0;
-    width: 214dp;
-    padding: 38dp 24dp 0 0;
-}
-#voice .key { white-space: nowrap; }
-/* A call: what it's doing over its Hang up key. */
-#call
-{
-    flex-shrink: 0;
-    width: 214dp;
-    padding: 12dp 16dp 0 0;
-}
-#call .call-line
-{
-    font-size: 14dp;
-    color: var(--live);
     white-space: nowrap;
     overflow: hidden;
-    margin-bottom: 6dp;
-    text-align: center;
 }
-#call .key { white-space: nowrap; height: 34dp; line-height: 34dp; border-radius: 8dp; font-size: 18dp; }
-#voice .key.on { color: var(--live); }
 #readouts
 {
     display: flex;
-    flex-direction: column;
-    align-items: flex-end;
-    padding: 14dp 26dp 16dp 0;
-}
-#readouts .spacer { flex: 1; }
-#readouts .balance
-{
-    font-size: 22dp;
-    color: var(--live);
-    font-effect: shadow(0 1dp var(--live-emboss));
-}
-#readouts .fps
-{
-    font-size: 18dp;
+    flex-direction: row;
+    align-items: center;
+    flex-shrink: 0;
+    font-size: 17dp;
     color: var(--text-readout);
     font-effect: shadow(0 1dp var(--frame-emboss));
 }
+#readouts > div { margin-left: 20dp; white-space: nowrap; }
+#readouts .fps.good { color: var(--good); }
+#readouts .fps.fair { color: var(--fair); }
+#readouts .fps.poor { color: var(--poor); }
+#readouts .balance
+{
+    font-size: 19dp;
+    color: var(--live);
+    font-effect: shadow(0 1dp var(--live-emboss));
+}
+#call, #hudsbutton, #voice, #quit, #close
+{
+    flex-shrink: 0;
+    margin-left: 14dp;
+}
+#voice { min-width: 130dp; }
+#top .key
+{
+    height: 40dp;
+    line-height: 40dp;
+    padding: 0 18dp;
+    border-radius: 9dp;
+    font-size: 17dp;
+    white-space: nowrap;
+}
+#voice .key.on, #hudsbutton .key.on { color: var(--live); }
+/* A call: what it's doing over its Hang up key. */
+#call .call-line
+{
+    font-size: 13dp;
+    color: var(--live);
+    white-space: nowrap;
+    overflow: hidden;
+    margin-bottom: 4dp;
+    text-align: center;
+}
+#call .key { height: 30dp; line-height: 30dp; }
 
-/* Below: the tabs, and the page. */
+/* Between the strip and the bar: the page's title and its section's tabs,
+   and the page. */
 #body
 {
     position: relative;
     flex: 1 1 0;
-    display: flex;
-    flex-direction: row;
-}
-
-#tabs
-{
+    min-height: 0;
     display: flex;
     flex-direction: column;
-    width: 214dp;
-    flex-shrink: 0;
-    padding: 2dp 0 0 0;
 }
-#tabs .spacer { flex: 1; }
-
-#tabs .well { margin: 0 22dp 7dp 22dp; }
-/* The tabs: orange keys; the chosen one stays pushed in. */
-.tab, #foot .key, #voice .key
-{
-    height: 34dp;
-    line-height: 34dp;
-    border-radius: 8dp;
-    font-size: 18dp;
-}
-
-#foot
+#page-head
 {
     display: flex;
     flex-direction: row;
-    padding: 12dp 16dp 14dp 16dp;
-    border-radius: 0 0 0 20dp;
-    background-color: var(--foot-bg);
-    border-top: 1dp var(--foot-edge);
+    align-items: center;
+    flex-shrink: 0;
+    padding: 12dp 24dp 10dp 24dp;
 }
-#foot .well
+#page-head h1
 {
-    flex: 1 1 0;
-    margin: 0 4dp;
+    margin: 0 24dp 0 0;
+    font-size: 32dp;
+    color: var(--text-title);
+    font-effect: shadow(0 2dp var(--frame-emboss));
+}
+.sub-tabs
+{
+    display: flex;
+    flex-direction: row;
+}
+.sub-tabs .well { margin-right: 8dp; }
+.sub-tab
+{
+    height: 40dp;
+    line-height: 40dp;
+    padding: 0 18dp;
+    border-radius: 9dp;
+    font-size: 17dp;
+    white-space: nowrap;
 }
 /* The page: sunk into the frame, lit from below. */
 #page
 {
+    /* No taller than the room between the strip and the bar (else a page
+       that fills it, as the map does, runs on under the bar). */
     flex: 1 1 0;
-    margin: 0 12dp 12dp 0;
-    padding: 24dp 26dp;
+    min-height: 0;
+    margin: 0 16dp 12dp 16dp;
+    padding: 20dp 24dp;
     overflow-y: auto;
-    border-radius: 18dp 6dp 6dp 6dp;
+    border-radius: 16dp;
 }
+
+/* The bar of sections: keys with an icon over their name; along the
+   bottom, where a hand rests. */
+#bar
+{
+    display: flex;
+    flex-direction: row;
+    justify-content: center;
+    align-items: center;
+    flex-shrink: 0;
+    height: 112dp;
+    border-top: 1dp var(--divider-strong);
+    /* Over the page, for the pointer too (its absolute parts, the map's
+       tiles, are otherwise tried before the bar). */
+    position: relative;
+    z-index: 1;
+}
+#bar .well { margin: 0 5dp; border-radius: 15dp; }
+.key.section
+{
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    width: 118dp;
+    height: 78dp;
+    border-radius: 12dp;
+    font-size: 16dp;
+    padding: 0;
+}
+.section-icon
+{
+    width: 30dp;
+    height: 30dp;
+    margin-bottom: 5dp;
+    image-color: var(--key-text);
+}
+.key.orange.active .section-icon { image-color: var(--accent-text-pressed); }
 
 /* Home: cards, some side by side in rows. */
 .card { margin-bottom: 20dp; }
@@ -177,16 +221,6 @@ body
 }
 .row .card { flex: 1 1 0; }
 .row .card + .card { margin-left: 20dp; }
-
-.clock
-{
-    display: flex;
-    flex-direction: row;
-}
-.clock > div { flex: 1 1 0; }
-.clock .time { font-size: 44dp; color: var(--text-bright); }
-.clock .zone { font-size: 15dp; color: var(--text-muted); }
-.clock .date { font-size: 15dp; color: var(--text-muted); }
 
 .stat
 {
@@ -203,28 +237,89 @@ body
 
 .region-name { font-size: 26dp; color: var(--text-bright); }
 
-.card.region
+/* Cards, some side by side in rows (This parcel, Media). */
+.card { margin-bottom: 20dp; }
+.row
 {
     display: flex;
     flex-direction: row;
 }
-.region-text { flex: 1 1 0; }
+.row .card { flex: 1 1 0; }
+.row .card + .card { margin-left: 20dp; }
 
-/* Home's map: 5 by 3 regions of 120dp, ours in the middle, and the people
-   on it; as tall as fits without Home scrolling. */
+/* Home: who's around and the conversations down the left, where we are
+   (and the map) on the right; filling the page. */
+.home
+{
+    height: 100%;
+    display: flex;
+    flex-direction: row;
+}
+.home .card { margin-bottom: 0; }
+.home-side
+{
+    width: 380dp;
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    margin-right: 18dp;
+}
+.home-card
+{
+    flex: 1 1 0;
+    min-height: 0;
+    overflow: hidden;
+}
+.home-card + .home-card { margin-top: 16dp; }
+.home-card-head
+{
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    margin-bottom: 8dp;
+}
+.home-card-head h3 { flex: 1; margin: 0; }
+.home-card-head h3 .count { color: var(--text-count); }
+.home-card .quiet { color: var(--text-dim); padding: 14dp 4dp; }
+.home-card .conversation { margin-bottom: 4dp; padding: 10dp 12dp; }
+.person.friend .dot { background-color: var(--map-friend); }
+
+.card.region
+{
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+}
+.region-head
+{
+    display: flex;
+    flex-direction: row;
+    align-items: flex-start;
+    flex-shrink: 0;
+}
+.region-text { flex: 1 1 0; }
+.region-stats { width: 250dp; flex-shrink: 0; }
+.region-stats .stat { padding: 3dp 0; }
+
+/* Home's map: 5 by 3 regions, ours in the middle, and the people on it. */
 .minimap
 {
     position: relative;
-    flex: 0 0 600dp;
-    width: 600dp;
-    height: 360dp;
-    margin-left: 20dp;
+    /* At most 550 by 330, shorter if the page is (so Home never scrolls). */
+    flex: 1 1 330dp;
+    min-height: 0;
+    max-height: 330dp;
+    width: 550dp;
+    margin: 12dp auto 0 auto;
     border-radius: 10dp;
     overflow: hidden;
     background-color: var(--map-water); /* water, where there's no region */
 }
 .minimap.empty
 {
+    flex: 0 0 140dp;
     height: 140dp;
     decorator: linear-gradient(135deg, var(--empty-face));
     color: var(--text-dim);
@@ -283,8 +378,16 @@ body
     border: 2dp var(--map-self-edge);
     background-color: var(--map-self);
 }
-.map-key { margin-top: 14dp; font-size: 15dp; color: var(--text-muted); }
-.map-key > div { margin-top: 4dp; }
+.map-key
+{
+    display: flex;
+    flex-direction: row;
+    margin-top: 10dp;
+    font-size: 15dp;
+    color: var(--text-muted);
+}
+.map-key > span { margin-right: 18dp; }
+.map-key .map-local { flex: 1; margin-right: 0; text-align: right; }
 .map-key .dot
 {
     display: inline-block;
@@ -843,9 +946,11 @@ input.chat-field
    what it does, and its control (a check box before it; a number, choices
    or Reset after it; a text field under it). */
 .settings-pages { display: flex; flex-direction: column; }
+/* More pages than fit: they scroll, the file's name stays under them. */
+.settings-page-list { flex: 1 1 0; min-height: 0; overflow-y: auto; padding-right: 6dp; }
 .settings-file
 {
-    margin-top: auto;
+    flex-shrink: 0;
     padding: 10dp 6dp 0 6dp;
     font-size: 12dp;
     color: var(--text-faint);
@@ -1059,6 +1164,7 @@ input.field.invalid, input.field.invalid:focus { border-color: var(--poor); }
 {
     position: relative;
     flex: 1;
+    min-height: 0;
     overflow: hidden;
     background-color: #1d4a7a;
     border-radius: 12dp;
@@ -1130,3 +1236,33 @@ input.field.invalid, input.field.invalid:focus { border-color: var(--poor); }
 /* People, Search: the name to look for over the list. */
 .people-find { display: flex; flex-direction: row; align-items: center; margin-bottom: 8dp; }
 .people-find .field { flex: 1; margin: 0 8dp 0 0; }
+
+/* Quit: asked first; or Log out instead. */
+.quit
+{
+    height: 100%;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+.quit-card
+{
+    width: 460dp;
+    padding: 28dp;
+    text-align: center;
+}
+.quit-keys
+{
+    display: flex;
+    flex-direction: row;
+    justify-content: center;
+    margin-top: 22dp;
+}
+.quit-keys .well { margin: 0 8dp; }
+.quit-keys .key
+{
+    height: 44dp;
+    line-height: 44dp;
+    padding: 0 30dp;
+    font-size: 18dp;
+}

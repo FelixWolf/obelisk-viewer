@@ -8,8 +8,9 @@
 </head>
 <body>
 <div id="menu" class="frame" data-model="menu">
-    <!-- Who we are on the left (the picture over the tabs), what we have
-         and how fast we're drawing on the right. -->
+    <!-- The status strip: who we are and where on the left; a call, the
+         microphone, hidden HUDs, the time, frame rate and L$, Quit and Close
+         on the right. -->
     <header id="top">
         <div id="portrait" data-event-click="tab = 'profile'">
             <div class="rim">
@@ -21,29 +22,32 @@
         <div id="who">
             <div class="name" data-if="displayName != ''">{{ displayName }}</div>
             <div class="name" data-if="displayName == ''">{{ appName }}</div>
-            <div class="where">{{ tabName }}</div>
+            <div class="where" data-if="region != ''">{{ region }} · {{ position }}</div>
         </div>
         <!-- A call: who with, what it's doing; Hang up. -->
         <div id="call" data-if="callLine != ''">
             <div class="call-line">{{ callLine }}</div>
             <div class="well"><div class="key red" data-event-click="callHangUp">Hang up</div></div>
         </div>
-        <!-- Voice: what it's doing; pressed, the microphone on or off. -->
-        <div id="voice" data-if="voice != ''">
-            <div class="well"><div class="key" data-class-on="microphone"
-                 data-event-click="toggleMicrophone">{{ voice }}</div></div>
+        <div id="readouts">
+            <div class="clock-line" data-if="slt != ''">{{ slt }} SLT</div>
+            <div class="fps" data-class-good="viewerFps >= 45" data-class-fair="viewerFps >= 25 &amp;&amp; viewerFps < 45" data-class-poor="viewerFps < 25">{{ viewerFpsText }} fps</div>
+            <div class="balance" data-if="balance != ''">{{ balance }}</div>
         </div>
         <!-- Hidden HUDs (in a headset): how many; pressed, the list of
              them to show again (the others are set on their own title
              bars). -->
         <div id="hudsbutton" data-if="hudBar &amp;&amp; huds.size > 0">
             <div class="well"><div class="key" data-class-on="hudListOpen"
-                 data-event-click="hudListOpen = !hudListOpen">Hidden HUDs: {{ huds.size }}</div></div>
+                 data-event-click="hudListOpen = !hudListOpen">HUDs: {{ huds.size }}</div></div>
         </div>
-        <div id="readouts">
-            <div class="balance" data-if="balance != ''">{{ balance }}</div>
-            <div class="spacer"></div>
-            <div class="fps">{{ viewerFpsText }} fps</div>
+        <!-- Voice: what it's doing; pressed, the microphone on or off. -->
+        <div id="voice" data-if="voice != ''">
+            <div class="well"><div class="key" data-class-on="microphone"
+                 data-event-click="toggleMicrophone">{{ voice }}</div></div>
+        </div>
+        <div id="quit">
+            <div class="well"><div class="key red" data-class-active="tab == 'quit'" data-event-click="askQuit">Quit</div></div>
         </div>
     </header>
 
@@ -57,61 +61,74 @@
             <div class="toggle key" data-event-click="hudShow(hi)">Show</div>
         </div>
     </div>
-    <!-- The tabs: each a raised button sunk into a well in the frame. -->
-    <nav id="tabs">
-        <div class="well" data-for="t : tabs">
-            <div class="tab key orange" data-class-active="t.id == tab"
-                 data-event-click="tab = t.id; category = ''; chosen = -1"><span>{{ t.name }}</span></div>
+
+    <!-- The page's title (its section's), and the section's tabs as keys,
+         each sunk into a well. -->
+    <div id="page-head">
+        <h1>{{ sectionName }}</h1>
+        <div class="sub-tabs" data-if="section == 'social'">
+            <div class="well"><div class="key orange sub-tab" data-class-active="tab == 'people'" data-event-click="tab = 'people'">People</div></div>
+            <div class="well"><div class="key orange sub-tab" data-class-active="tab == 'chat'" data-event-click="tab = 'chat'">Chat</div></div>
+            <div class="well"><div class="key orange sub-tab" data-class-active="tab == 'profile'" data-event-click="tab = 'profile'">Profile</div></div>
         </div>
-        <div class="spacer"></div>
-        <footer id="foot">
-            <div class="well"><div class="key close" data-event-click="close">Close</div></div>
-            <div class="well" data-if="inWorld"><div class="key red logout" data-event-click="logOut">Log out</div></div>
-        </footer>
-    </nav>
+        <div class="sub-tabs" data-if="section == 'explore'">
+            <div class="well"><div class="key orange sub-tab" data-class-active="tab == 'explore' &amp;&amp; exploreTab == 'map'" data-event-click="tab = 'explore'; exploreTab = 'map'">Map</div></div>
+            <div class="well"><div class="key orange sub-tab" data-class-active="tab == 'explore' &amp;&amp; exploreTab == 'search'" data-event-click="tab = 'explore'; exploreTab = 'search'">Search</div></div>
+            <div class="well"><div class="key orange sub-tab" data-class-active="tab == 'explore' &amp;&amp; exploreTab == 'guide'" data-event-click="tab = 'explore'; exploreTab = 'guide'">Guide</div></div>
+            <div class="well"><div class="key orange sub-tab" data-class-active="tab == 'parcel'" data-event-click="tab = 'parcel'">This parcel</div></div>
+            <div class="well"><div class="key orange sub-tab" data-class-active="tab == 'media'" data-event-click="tab = 'media'">Media</div></div>
+        </div>
+        <div class="sub-tabs" data-if="section == 'settings'">
+            <div class="well"><div class="key orange sub-tab" data-class-active="tab == 'settings'" data-event-click="tab = 'settings'">Settings</div></div>
+            <div class="well"><div class="key orange sub-tab" data-class-active="tab == 'about'" data-event-click="tab = 'about'">About</div></div>
+        </div>
+    </div>
 
     <div id="page" class="inset">
-        <div data-if="tab == 'home'">
-            <div class="row">
-                <div class="card">
-                    <h3>Time</h3>
-                    <div class="clock">
-                        <div>
-                            <div class="time">{{ slt }}</div>
-                            <div class="zone">SLT (Pacific)</div>
-                            <div class="date">{{ sltDate }}</div>
-                        </div>
-                        <div>
-                            <div class="time">{{ local }}</div>
-                            <div class="zone">Local</div>
-                            <div class="date">{{ localDate }}</div>
-                        </div>
+        <!-- Home: who's around and the conversations on the left, where we
+             are on the right; each opens its tab. -->
+        <div data-if="tab == 'home'" class="home">
+            <div class="home-side">
+                <div class="card home-card">
+                    <div class="home-card-head">
+                        <h3>Nearby<span class="count" data-if="homeNearbyCount > 0"> · {{ homeNearbyCount }}</span></h3>
+                        <div class="toggle key" data-event-click="tab = 'people'; peopleList = 'nearby'">All</div>
+                    </div>
+                    <div class="quiet" data-if="homeNearby.size == 0">{{ inWorld ? 'Nobody else is around.' : 'Not in the world.' }}</div>
+                    <div data-for="r : homeNearby"
+                         data-attr-class="'conversation person online' + (r.isFriend ? ' friend' : '')"
+                         data-event-click="tab = 'people'; peopleList = 'nearby'; peopleChosen = r.id">
+                        <span class="dot"></span>
+                        <span class="conversation-name">{{ r.name }}</span>
+                        <span class="person-detail">{{ r.detail }}</span>
                     </div>
                 </div>
-
-                <div class="card">
-                    <h3>Performance</h3>
-                    <div class="stat" data-class-good="viewerFps >= 45" data-class-fair="viewerFps >= 25 && viewerFps < 45" data-class-poor="viewerFps < 25">
-                        <span>Viewer FPS</span><span class="value">{{ viewerFpsText }}</span>
+                <div class="card home-card">
+                    <div class="home-card-head">
+                        <h3>Conversations</h3>
+                        <div class="toggle key" data-event-click="tab = 'chat'">Open</div>
                     </div>
-                    <div class="stat" data-class-good="regionFps >= 40" data-class-fair="regionFps >= 20 && regionFps < 40" data-class-poor="regionFps < 20">
-                        <span>Region FPS</span><span class="value">{{ regionFpsText }}</span>
-                    </div>
-                    <div class="stat" data-class-good="dilation >= 0.95" data-class-fair="dilation >= 0.8 && dilation < 0.95" data-class-poor="dilation < 0.8">
-                        <span>Time dilation</span><span class="value">{{ dilationText }}</span>
+                    <div data-for="c : chatConversations" class="conversation"
+                         data-event-click="tab = 'chat'; chatOpen = c.id">
+                        <span class="conversation-name">{{ c.name }}</span>
+                        <span class="unread" data-if="c.unread > 0">{{ c.unread }}</span>
                     </div>
                 </div>
             </div>
 
             <div class="card region">
-                <div class="region-text">
-                    <h3>Region</h3>
-                    <div class="region-name">{{ region }}</div>
-                    <div class="muted">{{ position }}</div>
-                    <div class="map-key" data-if="mapShown">
-                        <div><span class="dot self"></span>You</div>
-                        <div><span class="dot friend"></span>Friends</div>
-                        <div><span class="dot other"></span>Others</div>
+                <div class="region-head">
+                    <div class="region-text">
+                        <div class="region-name">{{ region }}</div>
+                        <div class="muted">{{ position }}</div>
+                    </div>
+                    <div class="region-stats">
+                        <div class="stat" data-class-good="regionFps >= 40" data-class-fair="regionFps >= 20 &amp;&amp; regionFps < 40" data-class-poor="regionFps < 20">
+                            <span>Region FPS</span><span class="value">{{ regionFpsText }}</span>
+                        </div>
+                        <div class="stat" data-class-good="dilation >= 0.95" data-class-fair="dilation >= 0.8 &amp;&amp; dilation < 0.95" data-class-poor="dilation < 0.8">
+                            <span>Time dilation</span><span class="value">{{ dilationText }}</span>
+                        </div>
                     </div>
                 </div>
                 <!-- Our region in the middle of its neighbours (north up),
@@ -126,17 +143,18 @@
                          data-style-left="d.left" data-style-top="d.top"></div>
                 </div>
                 <div class="minimap empty" data-if="!mapShown">{{mapEmpty}}</div>
+                <div class="map-key" data-if="mapShown">
+                    <span><span class="dot self"></span>You</span>
+                    <span><span class="dot friend"></span>Friends</span>
+                    <span><span class="dot"></span>Others</span>
+                    <span class="map-local">{{ local }} local · {{ localDate }}</span>
+                </div>
             </div>
         </div>
 
         <div data-if="tab == 'explore'" class="explore">
-            <!-- Explore: the world map, search, and the Destination Guide. -->
-            <div class="profile-tabs explore-tabs">
-                <div class="well"><div class="key profile-tab" data-class-active="exploreTab == 'map'" data-event-click="exploreTab = 'map'">Map</div></div>
-                <div class="well"><div class="key profile-tab" data-class-active="exploreTab == 'search'" data-event-click="exploreTab = 'search'">Search</div></div>
-                <div class="well"><div class="key profile-tab" data-class-active="exploreTab == 'guide'" data-event-click="exploreTab = 'guide'">Guide</div></div>
-            </div>
-
+            <!-- Explore: the world map, search, and the Destination Guide
+                 (their keys are above the page). -->
             <!-- The map: dragged to move, the wheel to zoom, a click to
                  choose a spot; us and the spot chosen on it. -->
             <div class="world" data-if="exploreTab == 'map'">
@@ -623,10 +641,12 @@
              number with - and +, a text field, or keys for its choices. -->
         <div data-if="tab == 'settings'" class="chat settings">
             <div class="chat-list settings-pages">
-                <div data-for="p, pi : settingPages"
-                     data-attr-class="'conversation' + (pi == settingPage ? ' active' : '')"
-                     data-event-click="settingPage = pi">
-                    <span class="conversation-name">{{ p }}</span>
+                <div class="settings-page-list">
+                    <div data-for="p, pi : settingPages"
+                         data-attr-class="'conversation' + (pi == settingPage ? ' active' : '')"
+                         data-event-click="settingPage = pi">
+                        <span class="conversation-name">{{ p }}</span>
+                    </div>
                 </div>
                 <div class="settings-file">Saved in {{ settingsFile }}</div>
             </div>
@@ -767,13 +787,38 @@
             </div>
         </div>
 
-        <div data-if="tab != 'home' &amp;&amp; tab != 'profile' &amp;&amp; tab != 'chat' &amp;&amp; tab != 'people' &amp;&amp; tab != 'explore' &amp;&amp; tab != 'inventory' &amp;&amp; tab != 'outfits' &amp;&amp; tab != 'parcel' &amp;&amp; tab != 'media' &amp;&amp; tab != 'settings' &amp;&amp; tab != 'about'" class="soon">
+        <!-- Quit: logging out, asked first (out of the world, there's
+             nothing to leave). -->
+        <div data-if="tab == 'quit'" class="quit">
+            <div class="card quit-card">
+                <div class="region-name">Quit?</div>
+                <div class="muted" data-if="inWorld">Log out to go back to the login screen, or quit to close the viewer.</div>
+                <div class="muted" data-if="!inWorld">The viewer will close.</div>
+                <div class="quit-keys">
+                    <div class="well"><div class="key" data-event-click="cancelQuit">Cancel</div></div>
+                    <div class="well" data-if="inWorld"><div class="key" data-event-click="logOut">Log out</div></div>
+                    <div class="well"><div class="key red" data-event-click="quit">Quit</div></div>
+                </div>
+            </div>
+        </div>
+
+        <div data-if="tab != 'quit' &amp;&amp; tab != 'home' &amp;&amp; tab != 'profile' &amp;&amp; tab != 'chat' &amp;&amp; tab != 'people' &amp;&amp; tab != 'explore' &amp;&amp; tab != 'inventory' &amp;&amp; tab != 'outfits' &amp;&amp; tab != 'parcel' &amp;&amp; tab != 'media' &amp;&amp; tab != 'settings' &amp;&amp; tab != 'about'" class="soon">
             <h2>{{ tabName }}</h2>
             <p>Not built yet.</p>
         </div>
     </div>
     </div>
 
+    <!-- The sections: keys with an icon over their name, each sunk into a
+         well. -->
+    <nav id="bar">
+        <div class="well"><div class="key orange section" data-class-active="section == 'home'" data-event-click="showSection('home'); category = ''; chosen = -1"><svg class="section-icon" src="icons/nav-home.svg"></svg><div>Home</div></div></div>
+        <div class="well"><div class="key orange section" data-class-active="section == 'social'" data-event-click="showSection('social'); category = ''; chosen = -1"><svg class="section-icon" src="icons/nav-social.svg"></svg><div>Social</div></div></div>
+        <div class="well"><div class="key orange section" data-class-active="section == 'explore'" data-event-click="showSection('explore'); category = ''; chosen = -1"><svg class="section-icon" src="icons/nav-explore.svg"></svg><div>Explore</div></div></div>
+        <div class="well"><div class="key orange section" data-class-active="section == 'inventory'" data-event-click="showSection('inventory'); category = ''; chosen = -1"><svg class="section-icon" src="icons/nav-inventory.svg"></svg><div>Inventory</div></div></div>
+        <div class="well"><div class="key orange section" data-class-active="section == 'outfits'" data-event-click="showSection('outfits'); category = ''; chosen = -1"><svg class="section-icon" src="icons/nav-outfits.svg"></svg><div>Outfits</div></div></div>
+        <div class="well"><div class="key orange section" data-class-active="section == 'settings'" data-event-click="showSection('settings'); category = ''; chosen = -1"><svg class="section-icon" src="icons/nav-settings.svg"></svg><div>Settings</div></div></div>
+    </nav>
 </div>
 </body>
 </rml>

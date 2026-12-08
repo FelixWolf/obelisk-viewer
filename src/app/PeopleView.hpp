@@ -125,6 +125,12 @@ public:
         bool operator==(const Card&) const = default;
     };
 
+    // Who's around, nearest first (Nearby's list, and Home's): `here` is
+    // where we are on the grid (nothing: no distances, by name).
+    static std::vector<Row> nearbyRows(const Friends& friends, const Nearby& nearby,
+                                       const Names& names, std::optional<glm::dvec3> here,
+                                       const Voice& voice = {});
+
 private:
     void act(Action::Kind kind, int32_t rights = 0, Render render = Render::Normal);
 

@@ -1,22 +1,24 @@
 #pragma once
 
-// The main menu: tabs (Home, Destinations, Inventory, Outfits, Parcel,
-// Media, Settings, About) and the chosen one's page, an interface page
+// The main menu: who we are, where, the time and frame rate, Quit and
+// Close along the top; a bar of sections along the bottom (Home, Social,
+// Explore, Inventory, Outfits, Settings), and the chosen tab's page between,
+// with the section's tabs as keys above it. An interface page
 // (assets/ui/main_menu.rml) shown over the window on the desktop, or on a
-// panel in VR (and first person). Home shows the clocks (SLT and local),
-// the viewer's and the region's performance and where we are (with a map
-// of our region and its neighbours, and who's on it: RegionMap); Destinations,
-// the Destination Guide's categories (What's Hot Now first), a category's
-// places, and a place alone, to teleport to; Parcel, the one we're on (its
-// picture, owner, group, size, rules, description, and its estate);
-// Inventory, its folders as a file explorer shows them, and an item's
-// details; Profile, ours (ProfileView; the header's picture opens it:
-// others' open on a page of their own, ProfilePage); Chat, local chat and
-// instant messages; People, friends and who's nearby; Media, the parcel's
-// music (playing it, what's on) and video, and the media on prims around;
-// Settings, the viewer's settings page by page (SettingsView); About, the
-// version and the licenses of everything in the viewer (gathered by the
-// build: cmake/Licenses.cmake). The other tabs are still to come.
+// panel in VR (and first person). Home shows who's around, the
+// conversations, and where we are (with a map of our region and its
+// neighbours, and who's on it: RegionMap). Social: People (friends and
+// who's nearby: PeopleView), Chat (local chat and instant messages) and
+// our Profile (ProfileView; the header's picture opens it too: others'
+// open on a page of their own, ProfilePage). Explore: the world map,
+// search, the Destination Guide (its categories, a category's places, a
+// place alone, to teleport to), the parcel we're on (its picture, owner,
+// group, size, rules, description, and its estate) and Media (the
+// parcel's music and video, and the media on prims around). Inventory,
+// its folders as a file explorer shows them, and an item's details;
+// Outfits; Settings, page by page (SettingsView), and About, the version
+// and the licenses of everything in the viewer (gathered by the build:
+// cmake/Licenses.cmake). Quit asks first, and offers logging out instead.
 //
 // The app gives it what it shows (update()); what it looks like is the
 // documents' (they can be reloaded while running: reload()).
@@ -46,6 +48,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <unordered_map>
 #include <unordered_set>
 #include <utility>
 #include <vector>
@@ -196,6 +199,8 @@ public:
     std::optional<std::string> takeLink() { return std::exchange(link_, std::nullopt); }
     // Log out was pressed, once.
     bool takeLogOut() { return std::exchange(logOut_, false); }
+    // Quit (the viewer) was pressed, once.
+    bool takeQuit() { return std::exchange(quit_, false); }
     // An item the page asked to attach or take off, once.
     struct InventoryAction
     {
@@ -271,10 +276,13 @@ public:
     // Reads the document and its style sheets again.
     void reload();
 
+    // A tab, and the section of the bar along the bottom it's under (the
+    // section's other tabs are keys above its page).
     struct Tab
     {
         Rml::String id;
         Rml::String name;
+        Rml::String section;
     };
     // A destination as the page shows it.
     struct Place
@@ -399,6 +407,8 @@ private:
     double populationAt_ = -1.0; // when the numbers were last looked at (seconds)
     std::unique_ptr<gui::Surface> surface_;
     bool logOut_ = false;
+    bool quit_ = false;
+    Rml::String quitFrom_ = "home"; // the tab Quit was asked from
     std::optional<std::string> link_;
     AgentLabels agentLabels_;
     Rml::DataModelHandle model_;
@@ -417,6 +427,13 @@ private:
     std::vector<Tab> tabs_;
     Rml::String tab_ = "home";
     Rml::String tabName_;
+    Rml::String section_ = "home"; // the chosen tab's
+    Rml::String sectionName_ = "Home";
+    // The tab last shown in each section (its key on the bar goes back to it).
+    std::unordered_map<std::string, std::string> sectionTabs_;
+    // Home's: who's around, the nearest few, and how many in all.
+    std::vector<PeopleView::Row> homeNearby_;
+    int homeNearbyCount_ = 0;
     float viewerFps_ = 0.0f;
     float regionFps_ = 0.0f;
     float dilation_ = 1.0f;
