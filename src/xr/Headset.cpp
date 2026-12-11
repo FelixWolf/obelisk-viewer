@@ -137,6 +137,12 @@ struct Headset::Impl
     PFN_xrEnumerateRenderModelPathsFB enumerateRenderModelPaths = nullptr;
     PFN_xrGetRenderModelPropertiesFB getRenderModelProperties = nullptr;
     PFN_xrLoadRenderModelFB loadRenderModel = nullptr;
+    bool handTracking = false;
+    bool handTrackingSource = false; // (says whether it's from a controller)
+    bool handMotionRange = false;
+    PFN_xrCreateHandTrackerEXT createHandTracker = nullptr;
+    PFN_xrDestroyHandTrackerEXT destroyHandTracker = nullptr;
+    PFN_xrLocateHandJointsEXT locateHandJoints = nullptr;
     bool extensionsChosen = false;
     bool renderModelPathsListed = false; // (FB: listed before properties are asked)
     void chooseExtensions();
@@ -158,6 +164,12 @@ struct Headset::Impl
     std::array<XrSpace, 2> aimSpaces{};
     bool createActions();
     void readHands(HeadsetFrame& frame);
+
+    // The fingers (XR_EXT_hand_tracking).
+    std::array<XrHandTrackerEXT, 2> handTrackers{};
+    std::array<bool, 2> fingersTracked{}; // as last logged
+    void createHandTrackers();
+    void readFingers(size_t h, HeadsetFrame::Hand& hand);
 
     // Diagnostics: the controllers the runtime says each hand holds, logged
     // when they change, and the grip and aim poses logged when a trigger is
@@ -267,6 +279,13 @@ struct Headset::Impl
                 destroySpace(space);
             }
         }
+        for(XrHandTrackerEXT tracker : handTrackers)
+        {
+            if(tracker)
+            {
+                destroyHandTracker(tracker);
+            }
+        }
         if(session && destroySession)
         {
             destroySession(session);
@@ -354,12 +373,31 @@ void Headset::Impl::chooseExtensions()
         extensions.push_back(XR_FB_RENDER_MODEL_EXTENSION_NAME);
         fbRenderModel = true;
     }
+    // The wearer's fingers.
+    if(has(XR_EXT_HAND_TRACKING_EXTENSION_NAME))
+    {
+        extensions.push_back(XR_EXT_HAND_TRACKING_EXTENSION_NAME);
+        handTracking = true;
+        if(has(XR_EXT_HAND_TRACKING_DATA_SOURCE_EXTENSION_NAME))
+        {
+            extensions.push_back(XR_EXT_HAND_TRACKING_DATA_SOURCE_EXTENSION_NAME);
+            handTrackingSource = true;
+        }
+        if(has(XR_EXT_HAND_JOINTS_MOTION_RANGE_EXTENSION_NAME))
+        {
+            extensions.push_back(XR_EXT_HAND_JOINTS_MOTION_RANGE_EXTENSION_NAME);
+            handMotionRange = true;
+        }
+    }
     if(extensions.empty())
     {
         SDL_OpenXR_UnloadLibrary();
         return;
     }
-    log::info("OpenXR: asking for {}", extensions.front());
+    for(const char* name : extensions)
+    {
+        log::info("OpenXR: asking for {}", name);
+    }
 }
 
 bool Headset::Impl::load()
@@ -429,6 +467,13 @@ bool Headset::Impl::load()
         optional("xrGetRenderModelPropertiesFB", getRenderModelProperties);
         optional("xrLoadRenderModelFB", loadRenderModel);
         fbRenderModel = enumerateRenderModelPaths && getRenderModelProperties && loadRenderModel;
+    }
+    if(handTracking)
+    {
+        optional("xrCreateHandTrackerEXT", createHandTracker);
+        optional("xrDestroyHandTrackerEXT", destroyHandTracker);
+        optional("xrLocateHandJointsEXT", locateHandJoints);
+        handTracking = createHandTracker && destroyHandTracker && locateHandJoints;
     }
     return ok;
 }
@@ -522,10 +567,17 @@ bool Headset::start(SDL_GPUDevice* device)
                   XR_VERSION_PATCH(instanceProperties.runtimeVersion));
     }
     XrSystemProperties systemProperties = make<XrSystemProperties>(XR_TYPE_SYSTEM_PROPERTIES);
+    XrSystemHandTrackingPropertiesEXT fingers = make<XrSystemHandTrackingPropertiesEXT>(
+        XR_TYPE_SYSTEM_HAND_TRACKING_PROPERTIES_EXT);
+    if(m.handTracking)
+    {
+        systemProperties.next = &fingers;
+    }
     if(XR_SUCCEEDED(m.getSystemProperties(m.instance, m.system, &systemProperties)))
     {
         log::info("OpenXR headset: {}", systemProperties.systemName);
     }
+    m.handTracking = m.handTracking && fingers.supportsHandTracking;
 
     XrSessionCreateInfo sessionInfo = make<XrSessionCreateInfo>(XR_TYPE_SESSION_CREATE_INFO);
     const XrResult created = SDL_CreateGPUXRSession(device, &sessionInfo, &m.session);
@@ -566,6 +618,7 @@ bool Headset::start(SDL_GPUDevice* device)
     {
         log::warn("OpenXR: no controller input");
     }
+    m.createHandTrackers();
     m.ender = std::thread([&m] { m.endLoop(); });
     return true;
 }
@@ -1205,6 +1258,116 @@ void Headset::Impl::readHands(HeadsetFrame& frame)
                       aimTracked ? "" : " (untracked: the grip's)", hand.squeeze);
         }
         triggerHeld[h] = held;
+        readFingers(h, hand);
+    }
+}
+
+void Headset::Impl::createHandTrackers()
+{
+    if(!handTracking)
+    {
+        return;
+    }
+    for(size_t h = 0; h < 2; h++)
+    {
+        XrHandTrackerCreateInfoEXT info =
+            make<XrHandTrackerCreateInfoEXT>(XR_TYPE_HAND_TRACKER_CREATE_INFO_EXT);
+        info.hand = h == 0 ? XR_HAND_LEFT_EXT : XR_HAND_RIGHT_EXT;
+        info.handJointSet = XR_HAND_JOINT_SET_DEFAULT_EXT;
+        // Of the hands themselves or of the controllers in them.
+        std::array<XrHandTrackingDataSourceEXT, 2> sources{
+            XR_HAND_TRACKING_DATA_SOURCE_UNOBSTRUCTED_EXT,
+            XR_HAND_TRACKING_DATA_SOURCE_CONTROLLER_EXT};
+        XrHandTrackingDataSourceInfoEXT from =
+            make<XrHandTrackingDataSourceInfoEXT>(XR_TYPE_HAND_TRACKING_DATA_SOURCE_INFO_EXT);
+        from.requestedDataSourceCount = static_cast<uint32_t>(sources.size());
+        from.requestedDataSources = sources.data();
+        if(handTrackingSource)
+        {
+            info.next = &from;
+        }
+        if(XR_FAILED(createHandTracker(session, &info, &handTrackers[h])))
+        {
+            handTrackers[h] = XR_NULL_HANDLE;
+            log::warn("OpenXR: no finger tracking of the {} hand", h == 0 ? "left" : "right");
+        }
+    }
+}
+
+void Headset::Impl::readFingers(size_t h, HeadsetFrame::Hand& hand)
+{
+    hand.fingers.reset();
+    if(handTrackers[h])
+    {
+        std::array<XrHandJointLocationEXT, XR_HAND_JOINT_COUNT_EXT> joints{};
+        XrHandJointLocationsEXT locations =
+            make<XrHandJointLocationsEXT>(XR_TYPE_HAND_JOINT_LOCATIONS_EXT);
+        locations.jointCount = static_cast<uint32_t>(joints.size());
+        locations.jointLocations = joints.data();
+        XrHandTrackingDataSourceStateEXT source =
+            make<XrHandTrackingDataSourceStateEXT>(XR_TYPE_HAND_TRACKING_DATA_SOURCE_STATE_EXT);
+        if(handTrackingSource)
+        {
+            locations.next = &source;
+        }
+        XrHandJointsLocateInfoEXT locate =
+            make<XrHandJointsLocateInfoEXT>(XR_TYPE_HAND_JOINTS_LOCATE_INFO_EXT);
+        locate.baseSpace = local;
+        locate.time = displayTime;
+        // As the fingers would be with nothing in the hand (the avatar's
+        // holds no controller): a fist closes all the way.
+        XrHandJointsMotionRangeInfoEXT range =
+            make<XrHandJointsMotionRangeInfoEXT>(XR_TYPE_HAND_JOINTS_MOTION_RANGE_INFO_EXT);
+        range.handJointsMotionRange = XR_HAND_JOINTS_MOTION_RANGE_UNOBSTRUCTED_EXT;
+        if(handMotionRange)
+        {
+            locate.next = &range;
+        }
+        // Controllers that don't feel the fingers: what the runtime makes up
+        // for them isn't tracking.
+        const bool guessed = profiles[h] == "/interaction_profiles/htc/vive_controller" ||
+                             profiles[h] == "/interaction_profiles/khr/simple_controller";
+        if(XR_SUCCEEDED(locateHandJoints(handTrackers[h], &locate, &locations)) &&
+           locations.isActive)
+        {
+            const bool seen = handTrackingSource && source.isActive &&
+                              source.dataSource == XR_HAND_TRACKING_DATA_SOURCE_UNOBSTRUCTED_EXT;
+            const auto turned = [&](size_t joint)
+            { return glm::normalize(toViewer(joints[joint].pose.orientation)); };
+            const auto valid = [&](size_t joint)
+            {
+                return (joints[joint].locationFlags & XR_SPACE_LOCATION_ORIENTATION_VALID_BIT) != 0;
+            };
+            // Each finger's first bone beyond the palm (a joint's turned as
+            // the bone beyond it is).
+            constexpr std::array<size_t, 5> kFirst{
+                XR_HAND_JOINT_THUMB_METACARPAL_EXT, XR_HAND_JOINT_INDEX_PROXIMAL_EXT,
+                XR_HAND_JOINT_MIDDLE_PROXIMAL_EXT, XR_HAND_JOINT_RING_PROXIMAL_EXT,
+                XR_HAND_JOINT_LITTLE_PROXIMAL_EXT};
+            bool all = (seen || !guessed) && valid(XR_HAND_JOINT_PALM_EXT);
+            for(size_t f = 0; f < kFirst.size() && all; f++)
+            {
+                all = valid(kFirst[f]) && valid(kFirst[f] + 1) && valid(kFirst[f] + 2);
+            }
+            if(all)
+            {
+                const glm::quat fromPalm = glm::inverse(turned(XR_HAND_JOINT_PALM_EXT));
+                auto& fingers = hand.fingers.emplace();
+                for(size_t f = 0; f < kFirst.size(); f++)
+                {
+                    for(size_t b = 0; b < 3; b++)
+                    {
+                        fingers[f][b] = fromPalm * turned(kFirst[f] + b);
+                    }
+                }
+            }
+        }
+    }
+    if(hand.fingers.has_value() != fingersTracked[h])
+    {
+        fingersTracked[h] = hand.fingers.has_value();
+        log::info("OpenXR: {} fingers {}", h == 0 ? "left" : "right",
+                  fingersTracked[h] ? "tracked" : "not tracked");
     }
 }
 

@@ -1,4 +1,5 @@
 #include "viewer/avatar/BaseAvatar.hpp"
+#include "viewer/avatar/Hands.hpp"
 #include "viewer/avatar/Ik.hpp"
 #include "viewer/avatar/Shape.hpp"
 
@@ -518,4 +519,86 @@ TEST_CASE("IK: with joint limits, a reach behind the back stops where the should
     const float miss = glm::length(at(r, pose, r.joints.leftArm[2]) - goals.leftHand->position);
     CHECK(miss > 0.01f);
     CHECK(miss < glm::length(at(r, rest, r.joints.leftArm[2]) - goals.leftHand->position));
+}
+
+TEST_CASE("IK: the fingers close with the grip and trigger, both hands alike")
+{
+    const Rig r = rig();
+    const Skeleton& s = r.base->skeleton;
+    const auto posed = [&](size_t hand, const HandPose& hands)
+    {
+        IkGoals goals;
+        goals.turns = fingerTurns(s, hand, hands);
+        std::vector<JointPose> pose;
+        applyIk(*r.base, r.shape, r.joints, goals, pose);
+        return pose;
+    };
+    const std::vector<JointPose> rest(s.joints.size());
+    for(const size_t hand : {size_t{0}, size_t{1}})
+    {
+        const std::string side = hand == 0 ? "Left" : "Right";
+        const int index = s.find("mHandIndex3" + side);
+        const int middle = s.find("mHandMiddle3" + side);
+        const int thumb = s.find("mHandThumb3" + side);
+        const int wrist = s.find("mWrist" + side);
+        // Let go: as animated.
+        CHECK(fingerTurns(s, hand, gripPose(hand, 0.0f, 0.0f)).empty());
+        // Gripped: the fingers below the palm, but the index; the wrist
+        // stays.
+        const auto gripped = posed(hand, gripPose(hand, 1.0f, 0.0f));
+        CHECK(at(r, gripped, middle).z < at(r, rest, middle).z - 0.02f);
+        CHECK(at(r, gripped, thumb).z < at(r, rest, thumb).z - 0.02f);
+        CHECK(glm::length(at(r, gripped, index) - at(r, rest, index)) < 1e-4f);
+        CHECK(glm::length(at(r, gripped, wrist) - at(r, rest, wrist)) < 1e-4f);
+        // The trigger: the index.
+        const auto pulled = posed(hand, gripPose(hand, 0.0f, 1.0f));
+        CHECK(at(r, pulled, index).z < at(r, rest, index).z - 0.02f);
+        CHECK(glm::length(at(r, pulled, middle) - at(r, rest, middle)) < 1e-4f);
+        // Half gripped: between.
+        const auto half = posed(hand, gripPose(hand, 0.5f, 0.0f));
+        const int knuckle = s.find("mHandMiddle2" + side); // (past it, a fist folds back up)
+        CHECK(at(r, half, knuckle).z < at(r, rest, knuckle).z - 0.005f);
+        CHECK(at(r, half, knuckle).z > at(r, gripped, knuckle).z + 0.005f);
+        // A thumb across the fingers: nearer the little finger's side than
+        // at rest (the thumb's side is ahead).
+        CHECK(at(r, gripped, thumb).x < at(r, rest, thumb).x - 0.01f);
+    }
+    // The hands mirror each other.
+    const auto left = posed(0, gripPose(0, 1.0f, 1.0f));
+    const auto right = posed(1, gripPose(1, 1.0f, 1.0f));
+    for(const char* name : {"mHandThumb3", "mHandIndex3", "mHandMiddle3", "mHandRing3", "mHandPinky3"})
+    {
+        const glm::vec3 a = at(r, left, s.find(std::string(name) + "Left"));
+        const glm::vec3 b = at(r, right, s.find(std::string(name) + "Right"));
+        CHECK(glm::length(a - b * glm::vec3(1.0f, -1.0f, 1.0f)) < 2e-3f);
+    }
+}
+
+TEST_CASE("IK: tracked fingers held straight point straight ahead of the hand")
+{
+    const Rig r = rig();
+    const Skeleton& s = r.base->skeleton;
+    for(const size_t hand : {size_t{0}, size_t{1}})
+    {
+        HandPose open; // (every bone along the hand's axes)
+        for(HandPose::Finger& f : open.fingers)
+        {
+            f.weight = 1.0f;
+        }
+        IkGoals goals;
+        goals.turns = fingerTurns(s, hand, open);
+        CHECK(goals.turns.size() == kFingers * kFingerBones);
+        std::vector<JointPose> pose;
+        applyIk(*r.base, r.shape, r.joints, goals, pose);
+        const std::string side = hand == 0 ? "Left" : "Right";
+        const glm::vec3 ahead(0.0f, hand == 0 ? 1.0f : -1.0f, 0.0f);
+        // (the skeleton's fingers spread at rest: the little one by 44
+        // degrees)
+        for(const char* name : {"mHandThumb", "mHandIndex", "mHandMiddle", "mHandRing", "mHandPinky"})
+        {
+            const glm::vec3 from = at(r, pose, s.find(std::string(name) + "2" + side));
+            const glm::vec3 to = at(r, pose, s.find(std::string(name) + "3" + side));
+            CHECK(glm::dot(glm::normalize(to - from), ahead) > 0.99f);
+        }
+    }
 }

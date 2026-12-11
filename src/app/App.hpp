@@ -73,6 +73,7 @@
 #include "VrVignette.hpp"
 
 #include "viewer/assets/TextureCache.hpp"
+#include "viewer/avatar/Hands.hpp"
 #include "viewer/core/DiskCache.hpp"
 #include "viewer/core/JobSystem.hpp"
 #include "viewer/core/ProcessLock.hpp"
@@ -317,6 +318,9 @@ private:
         // moves, none standing.
         float headWithAnimation = 0.0f;
         uint64_t headTicks = 0;
+        // Each hand's grip and trigger, eased: how far its fingers are
+        // closed (untracked).
+        std::array<glm::vec2, 2> gripped{glm::vec2(0.0f), glm::vec2(0.0f)};
         VrTurning turning; // vr.turning, vr.snap_angle, vr.turn_speed
         uint64_t turnTicks = 0;
         VrVignette vignette; // vr.vignette; follows vr.turning

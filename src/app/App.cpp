@@ -8621,14 +8621,14 @@ void App::updateVrIk(const render::Scene& scene, const Uuid& self)
     // Moving (walking, running, flying), the head goes with the animation
     // (its lean and bob), the headset's movements on top; standing, where
     // the headset is. Eased, so starting and stopping don't jerk it.
+    const uint64_t now = SDL_GetTicksNS();
+    const float seconds =
+        vr_.headTicks ? std::min(static_cast<float>(now - vr_.headTicks) * 1e-9f, 0.1f) : 0.0f;
+    vr_.headTicks = now;
     {
         constexpr float kMovingFrom = 0.2f; // m/s: none below
         constexpr float kMovingAt = 1.0f;   // all from here
         constexpr float kHalfLife = 0.1f;   // seconds
-        const uint64_t now = SDL_GetTicksNS();
-        const float seconds =
-            vr_.headTicks ? std::min(static_cast<float>(now - vr_.headTicks) * 1e-9f, 0.1f) : 0.0f;
-        vr_.headTicks = now;
         const float speed = glm::length(glm::vec2(me->velocity.x, me->velocity.y));
         const float target =
             me->parentId != 0
@@ -8639,7 +8639,9 @@ void App::updateVrIk(const render::Scene& scene, const Uuid& self)
         goals.headWithAnimation = vr_.headWithAnimation;
     }
 
-    // The hands where the controllers are (unless the arms are as animated).
+    // The hands where the controllers are (unless the arms are as animated),
+    // their fingers as the wearer's: as they're tracked, else closed as the
+    // grip and trigger are (eased: a Vive's grip is only a button).
     const std::array<int, 2> wrists = {skeleton.find("mWristLeft"), skeleton.find("mWristRight")};
     for(size_t h = 0; h < 2; h++)
     {
@@ -8654,6 +8656,29 @@ void App::updateVrIk(const render::Scene& scene, const Uuid& self)
         chain.goal = {wrist.position, wrist.orientation, 1.0f};
         chain.limits = false; // the hands go where the wearer's do
         goals.chains.push_back(chain);
+
+        const xr::HeadsetFrame::Hand& hand = headsetFrame_->hands[h];
+        constexpr float kHalfLife = 0.04f; // seconds
+        vr_.gripped[h] += (glm::vec2(hand.squeeze, hand.trigger) - vr_.gripped[h]) *
+                          (1.0f - std::exp2(-seconds / kHalfLife));
+        if(!settings_->get(setting::kVrFingers))
+        {
+            continue;
+        }
+        avatar::HandPose pose;
+        if(hand.fingers)
+        {
+            for(size_t f = 0; f < avatar::kFingers; f++)
+            {
+                pose.fingers[f] = {(*hand.fingers)[f], 1.0f};
+            }
+        }
+        else
+        {
+            pose = avatar::gripPose(h, vr_.gripped[h].x, vr_.gripped[h].y);
+        }
+        const auto turns = avatar::fingerTurns(skeleton, h, pose);
+        goals.turns.insert(goals.turns.end(), turns.begin(), turns.end());
     }
     // The body under the head, stepping after it (vr.steps); the room
     // follows the head past the leash.
@@ -8670,7 +8695,11 @@ void App::updateVrIk(const render::Scene& scene, const Uuid& self)
                               ? std::nullopt
                               : std::optional(goals));
 
-    // Send motion here: (boneid, position, rotation)
+    // Send motion here: (boneid, position, rotation). goals.head and
+    // goals.chains are in the scene's space; goals.turns (the fingers) are
+    // (joint, rotation from its parent, weight), ready to go as they are,
+    // by Skeleton::boneNumber: whoever receives them gives them back to
+    // setIk for that avatar.
 }
 
 void App::updateControllerModel(size_t h)

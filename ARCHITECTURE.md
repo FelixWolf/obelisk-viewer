@@ -2622,6 +2622,19 @@ before the joints become matrices (so attachments and rigged mesh follow).
   the right stick turns (`VrTurning`: the `vr.turning` setting, `snap` by
   `vr.snap_angle` degrees a flick or `smooth` at up to `vr.turn_speed`
   degrees a second) and recenters when clicked.
+- VR fingers (`vr.fingers`, while the arms follow the controllers): an
+  `avatar::HandPose` (`avatar/Hands.hpp`: each finger bone's turn in the
+  hand's axes, and a weight per finger) made into `IkGoals::turns`
+  (`fingerTurns`: Bento's finger bones, turned from their parents).
+  - Tracked (`HeadsetFrame::Hand::fingers`): XR_EXT_hand_tracking, with the
+    motion range unobstructed where the runtime has that (the avatar holds
+    no controller). Bones are matched by where they point, not by turns from
+    rest: the skeleton's rest has its fingers spread.
+  - Not tracked (Vive wands, whose fingers a runtime would make up from the
+    buttons): `gripPose`, a fist. The grip closes the thumb and the fingers
+    but the index, the trigger the index, eased; open, they're as animated.
+  - Not sent: turns are (joint, rotation, weight), from the parent joint and
+    so the same whoever poses them, kept for sending by bone number.
 - Reaching uses FABRIK (`avatar::fabrik`): the chain's joints moved
   backward from the target and forward from the root, keeping bone lengths,
   until the end is within 0.1 mm; a pole keeps the elbows bending down,

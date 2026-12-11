@@ -613,6 +613,14 @@ void applyIk(const BaseAvatar& base, const Shape& shape, const IkJoints& joints,
         reach(base, shape, joints.rightArm, *goals.rightHand,
               chainPole(joints, joints.rightArm, frames), pose);
     }
+    for(const IkGoals::Turn& t : goals.turns)
+    {
+        if(t.joint >= 0 && static_cast<size_t>(t.joint) < pose.size())
+        {
+            pose[static_cast<size_t>(t.joint)].rotation =
+                nlerp(localOf(pose, base.skeleton, t.joint), t.rotation, t.weight);
+        }
+    }
     for(const IkGoals::Chain& c : goals.chains)
     {
         solveChain(base, shape, joints, c, pose);

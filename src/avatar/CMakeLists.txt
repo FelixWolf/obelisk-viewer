@@ -2,6 +2,7 @@ add_library(viewer_avatar STATIC
   BaseAvatar.cpp
   Shape.cpp
   Ik.cpp
+  Hands.cpp
   JointLimits.cpp
   Animation.cpp
   Constraints.cpp

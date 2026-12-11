@@ -464,6 +464,13 @@ std::vector<SettingDefinition> viewerSettings()
                             "avatar, say). Then the controllers are shown where "
                             "they are, and point from there.",
              .choices = {{"tracked", "Follow the controllers"}, {"animated", "As animated"}}}),
+        defineSetting(kVrFingers, true,
+                      {.page = "VR",
+                       .label = "Fingers",
+                       .description = "Your avatar's fingers follow yours, with controllers "
+                                      "that feel them. With others, the grip closes the hand "
+                                      "and the trigger the index finger. Only you see it. Off, "
+                                      "they're as your animations have them."}),
         defineSetting(kVrSteps, true,
                       {.page = "VR",
                        .label = "Body follows",

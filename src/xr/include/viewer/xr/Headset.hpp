@@ -78,6 +78,12 @@ struct HeadsetFrame
         bool stickClick = false;
         bool primary = false;   // A or X
         bool secondary = false; // B or Y (a Vive's menu button)
+        // The fingers, if they're tracked (by the controller's sensors or
+        // by cameras, not guessed from its buttons): thumb, index, middle,
+        // ring, little; each one's three bones from the knuckle out (the
+        // thumb's from its base). Each bone's turn from the palm's axes:
+        // +X along the bone, +Z out of its back (the nail's side).
+        std::optional<std::array<std::array<glm::quat, 3>, 5>> fingers;
     };
     std::array<Hand, 2> hands;
     // The images to draw each eye into (acquireImages), all this size, of

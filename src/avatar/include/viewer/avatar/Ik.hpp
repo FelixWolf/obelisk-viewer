@@ -95,6 +95,16 @@ struct IkGoals
         bool limits = true;
     };
     std::vector<Chain> chains;
+    // Joints turned from their parents: the fingers (Hands.hpp). Not from
+    // avatar space, so they go with the hand wherever the chains put it.
+    // Before the chains: one that turns the same joint wins.
+    struct Turn
+    {
+        int joint = -1;
+        glm::quat rotation{1.0f, 0.0f, 0.0f, 0.0f};
+        float weight = 1.0f; // 0: the animation, 1: this
+    };
+    std::vector<Turn> turns;
     // Eye tracking: where each eye looks, as directions in the head's space
     // (mHead's: +X forward, +Y left, +Z up as the avatar stands), or both
     // at the point `distance` along their average from between them. After
