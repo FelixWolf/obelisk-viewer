@@ -177,6 +177,7 @@ const render::GpuTexture* TextureManager::get(const Uuid& id, const std::string&
     if(e.url.empty())
     {
         e.url = url;
+        e.ephemeral = true; // a bake: not kept on disk
     }
     return get(id, texels);
 }
@@ -192,6 +193,7 @@ const render::GpuTexture* TextureManager::getLinear(const Uuid& id, const std::s
     if(e.url.empty())
     {
         e.url = url;
+        e.ephemeral = true; // a bake: not kept on disk
     }
     return getLinear(id, texels);
 }
@@ -256,6 +258,7 @@ std::shared_ptr<const image::Plane> TextureManager::mask(const Uuid& id, const s
     if(e.url.empty())
     {
         e.url = url;
+        e.ephemeral = true; // a bake: not kept on disk
     }
     return mask(id);
 }
@@ -507,7 +510,11 @@ void TextureManager::startReads()
             continue;
         }
         if(!cache_.request(assets::TextureRequest{
-               .id = id, .maxDimension = size, .flipRows = true, .wantMask = it->second.wantMask}))
+               .id = id,
+               .maxDimension = size,
+               .flipRows = true,
+               .wantMask = it->second.wantMask,
+               .ephemeral = it->second.ephemeral}))
         {
             it->second.reading = false; // one is in flight already: try again later
             continue;
@@ -737,7 +744,8 @@ void TextureManager::handleDownload(Download& download)
                                           { return std::move(*bytes); },
                                           .maxDimension = e.readSize,
                                           .flipRows = true,
-                                          .wantMask = e.wantMask});
+                                          .wantMask = e.wantMask,
+                                          .ephemeral = e.ephemeral});
 }
 
 TextureManager::Stats TextureManager::stats() const

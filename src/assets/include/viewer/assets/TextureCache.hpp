@@ -11,7 +11,10 @@
 // completed results on their own thread (normally the main thread, which
 // then uploads to the GPU).
 //
-// Entries are stored through a DiskCache (CacheKind::Texture).
+// Entries are stored through a DiskCache (CacheKind::Texture), except
+// ephemeral ones (avatar bakes), which are kept in memory only (MemoryCache,
+// up to kEphemeralLimit): the official viewer doesn't keep bakes either, and
+// each outfit change makes new ones that are never asked for again.
 
 #include "viewer/core/DiskCache.hpp"
 #include "viewer/core/JobSystem.hpp"
@@ -48,6 +51,8 @@ struct TextureRequest
     bool flipRows = false; // the result bottom row first (image::flipRows), on the worker
     // An avatar bake: its morph mask too (TextureData::aux), if it has one.
     bool wantMask = false;
+    // Kept in memory only, never on disk (an avatar bake).
+    bool ephemeral = false;
 };
 
 struct TextureResult
@@ -76,6 +81,9 @@ struct TextureResult
 class TextureCache
 {
 public:
+    // The most ephemeral entries may take in memory.
+    static constexpr uint64_t kEphemeralLimit = 256ull << 20;
+
     // `store` and `jobs` must outlive the cache.
     TextureCache(DiskCache& store, JobSystem& jobs, const image::J2kDecoder& decoder);
 
@@ -99,13 +107,15 @@ public:
 
     size_t inFlight() const;
 
-    // Deletes every cache entry. Requests already in flight are unaffected.
+    // Deletes every cache entry (ephemeral ones too). Requests already in
+    // flight are unaffected.
     void clear();
 
 private:
-    TextureResult process(const TextureRequest& request) const;
+    TextureResult process(const TextureRequest& request);
 
     DiskCache& store_;
+    mutable MemoryCache ephemeral_{kEphemeralLimit}; // its reads are const in spirit
     JobSystem& jobs_;
     const image::J2kDecoder& decoder_;
     MessageQueue<TextureResult> results_;

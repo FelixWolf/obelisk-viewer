@@ -112,8 +112,9 @@ std::optional<image::Plane> unpackMask(const std::vector<uint8_t>& bytes)
 
 } // namespace
 
-TextureResult TextureCache::process(const TextureRequest& request) const
+TextureResult TextureCache::process(const TextureRequest& request)
 {
+    DiskCache& store = request.ephemeral ? static_cast<DiskCache&>(ephemeral_) : store_;
     using Clock = std::chrono::steady_clock;
     const auto start = Clock::now();
 
@@ -143,7 +144,7 @@ TextureResult TextureCache::process(const TextureRequest& request) const
         {
             return;
         }
-        auto bytes = store_.read(maskKey);
+        auto bytes = store.read(maskKey);
         if(!bytes)
         {
             result.maskUnknown = true;
@@ -156,8 +157,8 @@ TextureResult TextureCache::process(const TextureRequest& request) const
     };
     std::optional<image::TextureData> cached;
     // A bake whose mask isn't known, with its bytes at hand: decode them.
-    const bool decodeForMask = request.wantMask && request.source && !store_.contains(maskKey);
-    if(auto file = decodeForMask ? std::nullopt : store_.read(key))
+    const bool decodeForMask = request.wantMask && request.source && !store.contains(maskKey);
+    if(auto file = decodeForMask ? std::nullopt : store.read(key))
     {
         cached = image::readKtx2(*file, {.maxDimension = request.maxDimension});
         if(!cached)
@@ -179,7 +180,7 @@ TextureResult TextureCache::process(const TextureRequest& request) const
     }
 
     // 2. Decode a bigger one: from the J2K kept beside it, else the source.
-    std::optional<std::vector<uint8_t>> j2k = store_.read(sourceKey);
+    std::optional<std::vector<uint8_t>> j2k = store.read(sourceKey);
     const bool kept = j2k.has_value();
     if(!j2k && request.source)
     {
@@ -208,19 +209,19 @@ TextureResult TextureCache::process(const TextureRequest& request) const
     {
         if(kept)
         {
-            store_.remove(sourceKey); // bad bytes: download them again next time
+            store.remove(sourceKey); // bad bytes: download them again next time
         }
         return finish(TextureResult::Status::Failed);
     }
     const std::vector<uint8_t> ktx = image::writeKtx2(*texture);
-    if(ktx.empty() || !store_.write(key, ktx))
+    if(ktx.empty() || !store.write(key, ktx))
     {
         log::warn("texture cache: failed to store {}", request.id.toString());
     }
     // The mask, or that there's none (an empty one), for whoever asks.
     if(!texture->aux.empty() || request.wantMask)
     {
-        store_.write(maskKey, packMask(texture->aux));
+        store.write(maskKey, packMask(texture->aux));
     }
     if(!request.wantMask)
     {
@@ -229,11 +230,11 @@ TextureResult TextureCache::process(const TextureRequest& request) const
     // Keep the J2K while the KTX2 is partial; whole, it's no longer needed.
     if(texture->discardLevel > 0 && !kept)
     {
-        store_.write(sourceKey, *j2k);
+        store.write(sourceKey, *j2k);
     }
     else if(texture->discardLevel == 0 && kept)
     {
-        store_.remove(sourceKey);
+        store.remove(sourceKey);
     }
 
     trimToMaxDimension(*texture, request.maxDimension);
@@ -243,7 +244,8 @@ TextureResult TextureCache::process(const TextureRequest& request) const
 
 bool TextureCache::contains(const Uuid& id) const
 {
-    return store_.contains({CacheKind::Texture, id});
+    return store_.contains({CacheKind::Texture, id}) ||
+           ephemeral_.contains({CacheKind::Texture, id});
 }
 
 size_t TextureCache::inFlight() const
@@ -255,6 +257,7 @@ size_t TextureCache::inFlight() const
 void TextureCache::clear()
 {
     store_.clear(CacheKind::Texture);
+    ephemeral_.clear(CacheKind::Texture);
 }
 
 } // namespace viewer::assets

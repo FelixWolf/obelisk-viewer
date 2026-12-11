@@ -307,3 +307,34 @@ TEST_CASE("FileCache without a limit removes nothing")
     CHECK(entriesSize(dir.path()) == 50 * kEntrySize);
     CHECK_FALSE(fs::exists(dir.path() / "usage"));
 }
+
+TEST_CASE("MemoryCache stores entries and drops the least recently used past its limit")
+{
+    MemoryCache cache(10);
+    const Uuid other = *Uuid::parse("cd345678-2222-3333-4444-555555555555");
+    const CacheKey a{CacheKind::Texture, kId};
+    const CacheKey mask{CacheKind::TextureMask, kId};
+    const CacheKey b{CacheKind::Texture, other};
+
+    REQUIRE(cache.write(a, bytes({1, 2, 3, 4})));
+    REQUIRE(cache.write(mask, bytes({5, 6, 7})));
+    CHECK(cache.read(a) == bytes({1, 2, 3, 4})); // now the most recently used
+    REQUIRE(cache.write(b, bytes({8, 9, 10, 11})));
+    CHECK(cache.size() <= 10);
+    CHECK_FALSE(cache.contains(mask)); // the oldest went
+    CHECK(cache.contains(a));
+    CHECK(cache.contains(b));
+
+    // Replacing counts only the new bytes; one over the limit isn't kept.
+    REQUIRE(cache.write(a, bytes({1})));
+    CHECK(cache.size() == 5);
+    CHECK_FALSE(cache.write(mask, std::vector<uint8_t>(11)));
+    CHECK_FALSE(cache.contains(mask));
+
+    // Clearing one texture kind clears them all.
+    REQUIRE(cache.write(mask, bytes({2})));
+    cache.clear(CacheKind::TextureSource);
+    CHECK_FALSE(cache.contains(a));
+    CHECK_FALSE(cache.contains(mask));
+    CHECK(cache.size() == 0);
+}

@@ -17,12 +17,15 @@
 #include <condition_variable>
 #include <cstdint>
 #include <filesystem>
+#include <list>
+#include <map>
 #include <mutex>
 #include <optional>
 #include <span>
 #include <stop_token>
 #include <string>
 #include <thread>
+#include <tuple>
 #include <vector>
 
 namespace viewer
@@ -159,6 +162,46 @@ private:
     std::condition_variable_any wake_;
     bool limitChanged_ = false; // guarded by wakeMutex_
     std::jthread maintenance_;  // started by the first limit
+};
+
+// Entries kept in this process's memory only, gone when it ends: for assets
+// not worth keeping between sessions (avatar bakes, which are made again
+// whenever an outfit changes and never asked for after). Kept to its limit
+// at once, by dropping the entries read or written longest ago; one bigger
+// than the limit isn't stored. Clearing any texture kind clears all three,
+// as FileCache does.
+class MemoryCache final : public DiskCache
+{
+public:
+    explicit MemoryCache(uint64_t limit = 0) : limit_(limit) {}
+
+    std::optional<std::vector<uint8_t>> read(const CacheKey& key) override;
+    bool write(const CacheKey& key, std::span<const uint8_t> bytes) override;
+    bool contains(const CacheKey& key) override;
+    void remove(const CacheKey& key) override;
+    void clear(CacheKind kind) override;
+    void setLimit(uint64_t bytes) override;
+    std::string describe() const override { return "memory"; }
+
+    // What the entries take, in bytes.
+    uint64_t size() const;
+
+private:
+    using Key = std::tuple<CacheKind, Uuid, int>;
+    using Order = std::list<Key>; // most recently used first
+    struct Stored
+    {
+        std::vector<uint8_t> bytes;
+        Order::iterator used;
+    };
+    void erase(std::map<Key, Stored>::iterator it);
+    void trim(); // to the limit
+
+    mutable std::mutex mutex_;
+    std::map<Key, Stored> entries_;
+    Order order_;
+    uint64_t size_ = 0;
+    uint64_t limit_ = 0;
 };
 
 } // namespace viewer

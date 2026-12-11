@@ -97,7 +97,9 @@ public:
     // many across this use needs (texelsFor).
     const render::GpuTexture* get(const Uuid& id, float texels = kFullSize);
     // The same, downloading from `url` instead of the ViewerAsset capability
-    // (avatar bakes come from the appearance service).
+    // (avatar bakes come from the appearance service). These are bakes: kept
+    // in memory only, not in the disk cache (TextureCache's ephemeral
+    // entries), as the official viewer does.
     const render::GpuTexture* get(const Uuid& id, const std::string& url, float texels = kFullSize);
     // The texture sampled as plain data, not sRGB color: normal maps,
     // metallic-roughness maps. A copy of its own, made only when asked for.
@@ -189,6 +191,7 @@ private:
         uint64_t listedFrame = 0; // when last put in used_
         Uuid id{};
         std::string url; // explicit download URL, if any
+        bool ephemeral = false; // kept in memory, not on disk (a bake)
         int attempts = 0;
         std::chrono::steady_clock::time_point retryAt{};
     };
