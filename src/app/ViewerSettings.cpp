@@ -2,6 +2,7 @@
 
 #include "Bindings.hpp"
 
+#include "viewer/core/Branding.hpp"
 #include "viewer/session/Session.hpp"
 
 #include <cmath>
@@ -776,8 +777,9 @@ std::vector<SettingDefinition> viewerSettings()
                       {.page = "Camera",
                        .section = "Saving",
                        .label = "Photo folder",
-                       .description = "Where saved photos go (empty: Obelisk Viewer in your "
-                                      "Pictures folder).",
+                       .description = std::format("Where saved photos go (empty: {} in your "
+                                                  "Pictures folder).",
+                                                  branding::kName),
                        .maxLength = 1000}),
 
         // --- RLV -------------------------------------------------------------------

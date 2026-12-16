@@ -7,6 +7,7 @@
 #include "PanelGeometry.hpp"
 #include "ViewerSettings.hpp"
 
+#include "viewer/core/Branding.hpp"
 #include "viewer/core/Log.hpp"
 #include "viewer/image/Png.hpp"
 
@@ -728,7 +729,7 @@ void App::cameraAction(const CameraPage::Action& action)
         request.folder = *folder;
         const Stamp when = stampNow();
         request.name = std::format("Photo {} {}", when.date, when.clock);
-        request.description = "Taken with Obelisk Viewer";
+        request.description = std::format("Taken with {}", branding::kName);
         request.price = uploadPrice_;
         photoUpload_->start(*photoPixels_, std::move(request));
         break;
@@ -783,13 +784,13 @@ std::filesystem::path App::photoFolder() const
     }
     if(const char* pictures = SDL_GetUserFolder(SDL_FOLDER_PICTURES))
     {
-        return std::filesystem::path(pictures) / "Obelisk Viewer";
+        return std::filesystem::path(pictures) / branding::kName;
     }
     if(const char* home = SDL_GetUserFolder(SDL_FOLDER_HOME))
     {
-        return std::filesystem::path(home) / "Obelisk Viewer";
+        return std::filesystem::path(home) / branding::kName;
     }
-    return std::filesystem::path("Obelisk Viewer");
+    return std::filesystem::path(branding::kName);
 }
 
 } // namespace viewer

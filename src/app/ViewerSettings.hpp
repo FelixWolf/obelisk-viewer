@@ -123,7 +123,7 @@ inline constexpr SettingKey<std::string> kVrHudDefault{"vr.hud_default"};
 // "landscape" or "portrait", frames a second ("1", "5" .. "30"), degrees
 // across its short side, the timer (seconds, "0": none), where it is
 // ("world", "avatar") and where photos are saved (empty:
-// the platform's pictures folder's Obelisk Viewer).
+// the platform's pictures folder's branding::kName).
 inline constexpr SettingKey<std::string> kCameraResolution{"camera.resolution"};
 inline constexpr SettingKey<std::string> kCameraOrientation{"camera.orientation"};
 inline constexpr SettingKey<std::string> kCameraRate{"camera.rate"};
