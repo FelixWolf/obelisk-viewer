@@ -65,6 +65,31 @@ No, we don't "port" source code. We use the [Official Second Life viewer](https:
 
 However, that said, we are still LGPL licensed, and achnowledge the Official Second Life viewer as the reference source.
 
+### How do I uninstall the viewer?
+#### Windows
+Use the [program uninstaller](https://support.microsoft.com/en-us/windows/apps/uninstall-or-remove-apps-and-programs-in-windows).
+
+**OR**
+Delete the portable zip folder.
+
+#### Linux
+Delete the AppImage.
+
+#### Removing your data
+Uninstalling removes the program but keeps your settings, chat logs, and cache. To remove those too, delete these folders:
+
+| What | Windows | Linux |
+|---|---|---|
+| Settings, saved accounts, chat logs, HUD layouts | `%APPDATA%\obelisk` | `~/.config/obelisk` (or `$XDG_CONFIG_HOME/obelisk`) |
+| Cache (textures, objects, web media, main menu pages) | `%LOCALAPPDATA%\obelisk\cache` | `~/.cache/obelisk` (or `$XDG_CACHE_HOME/obelisk`) |
+| Logs and crash reports | `%LOCALAPPDATA%\obelisk` | `~/.local/state/obelisk` (or `$XDG_STATE_HOME/obelisk`) |
+| Photos | `Pictures\Obelisk Viewer` | `~/Pictures/Obelisk Viewer` |
+
+If you picked a different cache or photo folder in the settings, delete that one instead.
+
+Saved passwords are kept in your system's credential store, not in a file. Remove them from the viewer's login screen before you uninstall, or delete them yourself: on Windows, open **Credential Manager** and remove the **Windows Credentials** entries that start with `obelisk`. On Linux, open your keyring app (such as Seahorse or KWalletManager) and remove the entries named `Second Life login: …`.
+
+
 ## Third-Party Viewer Notice
 
 Obelisk Viewer is developed in accordance with the [Second Life Third-Party Viewer Policy](https://secondlife.com/corporate/third-party-viewers), as established by Linden Research, Inc. ("Linden Lab").
