@@ -125,7 +125,7 @@ public:
 
     // The theme the pages are in, by name: the class theme-NAME on every
     // page's body, which themes.rcss's .theme-NAME (theme.rcss's for
-    // "default") sets the palette for. Pages loaded later get it too.
+    // "classic") sets the palette for. Pages loaded later get it too.
     void setTheme(const std::string& name);
 
     // A surface's image over a window's image (`target`, `targetSize`

@@ -1,4 +1,4 @@
-/* The interface's themes besides the default (theme.rcss's own colours).
+/* The interface's themes besides Classic (theme.rcss's own colours).
    Each is a class setting theme.rcss's palette again, all of it or only
    what it changes. The Theme setting (interface.theme; its choices are in
    ViewerSettings.cpp) puts its class on every page's body (Gui::setTheme);
@@ -11,7 +11,8 @@
        ...
    }
 
-   The default's is .theme-default, with body, in theme.rcss. */
+   Classic's is .theme-classic, with body, in theme.rcss. Flat is the
+   default (kTheme's default value). */
 
 /* Vintage: flat charcoal, outlined in slate blue; its keys periwinkle pills
    in dark grooves, the chosen one ringed in gold. */

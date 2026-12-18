@@ -16,7 +16,7 @@ Obelisk Viewer is an independently developed, VR-first third-party viewer for ac
 * Voice (WebRTC, nearby): V or the pie menu turns your microphone on and off
 * Media on a Prim: web pages and WebM video on objects, with sound
 * OSC / Open Sound Control
-* Multiple themes (Default, Silver, Flat, Retro, Vintage)
+* Multiple themes (Flat, Classic, Silver, Retro, Vintage)
 * Outfits and inventory
 
 ## Planned:

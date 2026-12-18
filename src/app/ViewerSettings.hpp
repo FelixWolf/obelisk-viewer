@@ -139,7 +139,7 @@ inline constexpr SettingKey<double> kVrHudMenuFold{"vr.hud_menu_fold"}; // degre
 // Interface.
 inline constexpr SettingKey<double> kSelectDistance{"interface.select_distance"}; // m
 inline constexpr SettingKey<double> kGrabDistance{"interface.grab_distance"};     // m
-inline constexpr SettingKey<std::string> kTheme{"interface.theme"};               // "default"
+inline constexpr SettingKey<std::string> kTheme{"interface.theme"};               // "flat"
 // The minimap (MinimapPage): shown, and how far across it shows (m).
 inline constexpr SettingKey<bool> kMinimap{"interface.minimap"};
 inline constexpr SettingKey<int32_t> kMinimapRange{"interface.minimap_range"};
